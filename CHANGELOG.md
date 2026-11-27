@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   from `contract-check.json`: core's 10px fallback now equals the contract default.
 - Dev: `@keenmate/web-components-devkit` `^1.0.0-rc16` (CSS-variable controls, value readouts, the resize frame on the
   example pages; `kmwc sync`).
-- Docs: README browser floor Chrome / Edge 119+, Firefox 128+, Safari 18+ (the standalone colour fallbacks use
+- Docs: README browser floor Chrome / Edge 123+, Firefox 128+, Safari 18+ (the standalone colour fallbacks use
   `oklch(from …)` and `light-dark()`, the floor of `@keenmate/base-css-variables` 2.x).
 - Docs: SPEC `runSafely` / `dispatchToListeners` (§12.1) and `deepClosest` / `isDeepInside` (§12.20) described.
 

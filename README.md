@@ -109,7 +109,7 @@ Modern evergreen browsers with native custom elements, shadow DOM, `adoptedStyle
 built in) and CSS `@layer`. The standalone colour fallbacks of `/menu`, `/dialog` and the sheet / drawer chrome use CSS
 relative-colour syntax (`oklch(from …)`) and `light-dark()`, the same floor as `@keenmate/base-css-variables` 2.x:
 
-- Chrome / Edge 119+
+- Chrome / Edge 123+
 - Firefox 128+
 - Safari 18+
 
