@@ -105,9 +105,15 @@ changes coalesces into one `update()`; an invalid value warns, keeps the previou
 
 ## Browser support
 
-Modern evergreen browsers (Chrome, Edge, Firefox, Safari) with native custom elements, shadow
-DOM, `adoptedStyleSheets` (a `<style>` fallback is built in) and CSS `@layer`. SSR-safe: every
-entry point imports without a DOM. No polyfills shipped.
+Modern evergreen browsers with native custom elements, shadow DOM, `adoptedStyleSheets` (a `<style>` fallback is
+built in) and CSS `@layer`. The standalone colour fallbacks of `/menu`, `/dialog` and the sheet / drawer chrome use CSS
+relative-colour syntax (`oklch(from …)`) and `light-dark()`, the same floor as `@keenmate/base-css-variables` 2.x:
+
+- Chrome / Edge 119+
+- Firefox 128+
+- Safari 18+
+
+SSR-safe: every entry point imports without a DOM. No polyfills shipped.
 
 ## About
 

@@ -1064,6 +1064,15 @@ component. Spans for `summary()` are capped (`maxSpans`, default 1000, oldest dr
   pushed as its own level, the old way.
   `getPageLogging()` is the code-side handle. SSR-safe: no `window` → nothing
   published.
+- **Calling code core doesn't own — `runSafely(fn, log)` / `dispatchToListeners(listeners, value, log,
+  isSuperseded?)`** (`src/logging/safe-call.ts`, main index). `runSafely` runs an app callback and returns
+  `{ isOk, value }` / `{ isOk: false, error }`; a throw is logged through `log`, never propagated.
+  `dispatchToListeners` calls every listener with `value`: a throwing listener is logged and skipped, so one bad
+  subscriber can't silence the rest; it iterates a copy (a listener may unsubscribe itself), skips a `Set` listener
+  removed mid-dispatch, and stops when `isSuperseded()` turns true (a newer value is already on its way). Core's own
+  page-wide channels (environment, motion, locale, icons) dispatch through it; components use it for their
+  own subscriber lists. (Named `dispatch*`, not `notify*` — `notify*` is reserved for a visible user message,
+  rulebook D-NC-30.)
 
 ### 12.2 Positioning — IMPLEMENTED (`src/positioning/`)
 
@@ -2580,6 +2589,13 @@ answers: the host's computed style (web-multiselect, web-daterangepicker), the h
 even with two bundled copies of core. For ARIA references (`aria-labelledby`, `aria-controls`,
 `aria-activedescendant`), `<label for>`, log instance tags, new tree keys. Replaces web-multiselect's
 `Math.random()` instance id, web-treeview's and web-dropzone's `Date.now()` + random keys.
+
+**`deepClosest(el, selector)` / `isDeepInside(el, container)`** (`src/dom/composed-tree.ts`) — `Element.closest` and
+containment across shadow roots: both walk the composed tree (a shadow root steps out to its host), the way styles
+and themes cascade. For "is this click / focus inside my panel" when the panel or the target sits in a shadow root,
+and for finding the themed ancestor (`/positioning`'s `inheritTheme`, `isRtl`). Together with `deepActiveElement()`
+and `deepElementFromPoint()` they are the shadow-DOM-aware replacements for `document.activeElement`,
+`elementFromPoint`, `closest` and `contains`.
 
 ### 12.21 Form inputs — IMPLEMENTED (`src/dom/form-inputs.ts`, main index)
 

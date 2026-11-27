@@ -11,6 +11,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone
   from `contract-check.json`: core's 10px fallback now equals the contract default.
+- Dev: `@keenmate/web-components-devkit` `^1.0.0-rc16` (CSS-variable controls, value readouts, the resize frame on the
+  example pages; `kmwc sync`).
+- Docs: README browser floor Chrome / Edge 119+, Firefox 128+, Safari 18+ (the standalone colour fallbacks use
+  `oklch(from …)` and `light-dark()`, the floor of `@keenmate/base-css-variables` 2.x).
+- Docs: SPEC `runSafely` / `dispatchToListeners` (§12.1) and `deepClosest` / `isDeepInside` (§12.20) described.
 
 ## [1.0.0-rc27] - 2026-11-27
 
