@@ -21,6 +21,7 @@ import {
   toFunction,
   toText,
 } from '../src/index.js';
+import { createLabels, createLabelsView } from '../src/locale/index.js';
 import type { InputDef, RenderLoadingCallback, StyleElement } from '../src/index.js';
 
 export const fxLogging = createLoggers('FXPG');
@@ -55,10 +56,19 @@ export class FxPg extends BlissElement {
     this.log.UI!.error('error line (UI)');
   }
 
+  /** The element's labels (`ctx.labels` of the loader hook); a real component has a `labels` input row. */
+  #labels = createLabelsView(createLabels(this, { 'loader.loading': 'Loading…' }, () => null));
+
   startLoading(): void {
     this.flush();
     if (this.#removeLoader || !this.statusElement) return;
-    this.#removeLoader = renderLoader(this, this.statusElement, 'overlay', { label: 'Loading…', prefix: 'fxpg' });
+    this.#removeLoader = renderLoader(this, this.statusElement, 'overlay', {
+      label: this.#labels.text('loader.loading'),
+      prefix: 'fxpg',
+      labels: this.#labels,
+      isReadonly: false,
+      isDisabled: false,
+    });
   }
 
   stopLoading(): void {

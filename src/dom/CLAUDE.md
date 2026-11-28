@@ -168,7 +168,8 @@ jsdom: no animations and no `inert` — tests fake `getComputedStyle`.
 
 ## Loader (`src/dom/render-loader.ts`, SPEC §12.14 — implemented)
 
-`renderLoader(host, container, context, { label, prefix, renderLoadingCallback? })`
+`renderLoader(host, container, context, { label, prefix, labels, isReadonly, isDisabled, renderLoadingCallback? })`
+(`labels` / `isReadonly` / `isDisabled` required → onto the hook's `ctx`, like every render callback's)
 → idempotent `remove()`. Precedence: instance hook (option key present wins, else
 `host.renderLoadingCallback`) > `window.components.renderLoadingCallback` > default
 `<span class="<prefix>__loader" aria-hidden>`. Only the highest present hook runs; if it

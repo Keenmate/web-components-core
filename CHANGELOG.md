@@ -37,6 +37,13 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 - Loggers: `logger.setLevel(level, persist)` → `logger.setLevel(level, { shouldPersist })` (new type
   `SetLevelOptions`; persisting stays the default). The engine's `enableAll` / `disableAll` take the same options.
 
+### Changed — BREAKING: the loader hook's `ctx` carries the component state
+
+- `renderLoader(host, container, context, options)`: `options.labels` (the component's `createLabelsView`),
+  `options.isReadonly` and `options.isDisabled` (its effective disabled state) are now required, and
+  `LoaderRenderContext` carries them — `renderLoadingCallback` (instance and page-wide) reads `ctx.labels.text(key)` /
+  `ctx.isReadonly` / `ctx.isDisabled` like every other render callback (final audit decision 7).
+
 ### Internal
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone

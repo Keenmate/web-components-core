@@ -33,6 +33,7 @@ import {
   toFunction,
   toText,
 } from './src/index.js';
+import { createLabels, createLabelsView } from './src/locale/index.js';
 import type { CustomStylesCallback, CustomStylesHandle, InputDef, RenderLoadingCallback } from './src/index.js';
 
 /** The demo tag's logger bundle (also reachable as `window.components['core-demo-pg'].logging`). */
@@ -113,10 +114,19 @@ export class CoreDemoPg extends BlissElement {
     this.log.UI!.error('error line (UI)');
   }
 
+  /** The element's labels (`ctx.labels` of the loader hook); a real component has a `labels` input row. */
+  #labels = createLabelsView(createLabels(this, { 'loader.loading': 'Loading…' }, () => null));
+
   startLoading(): void {
     this.flush(); // an imperative method: apply pending writes first
     if (this.#removeLoader || !this.statusElement) return;
-    this.#removeLoader = renderLoader(this, this.statusElement, 'overlay', { label: 'Loading…', prefix: 'pgd' });
+    this.#removeLoader = renderLoader(this, this.statusElement, 'overlay', {
+      label: this.#labels.text('loader.loading'),
+      prefix: 'pgd',
+      labels: this.#labels,
+      isReadonly: false,
+      isDisabled: false,
+    });
   }
 
   stopLoading(): void {

@@ -16,6 +16,7 @@
 import { sharedState } from '../global/shared-state.js';
 import { publishPageSetting } from '../global/page-setting.js';
 import { coreLog } from '../logging/element-logger.js';
+import type { LabelsView } from '../locale/labels.js';
 
 /** What a loader render hook receives. */
 export interface LoaderRenderContext {
@@ -29,6 +30,12 @@ export interface LoaderRenderContext {
   element: HTMLElement;
   /** The accessible label set on the container (the component's localized loading text). */
   label: string;
+  /** The component's labels (`ctx.labels.text(key)` / `.html(key)`), the same view its other render callbacks get. */
+  labels: LabelsView<Record<string, string>>;
+  /** The component is readonly. */
+  isReadonly: boolean;
+  /** The component is disabled (its own flag or a disabled `<fieldset>`). */
+  isDisabled: boolean;
 }
 
 /**
@@ -45,6 +52,12 @@ export interface RenderLoaderOptions {
   label: string;
   /** Component CSS prefix — the default element is `<span class="<prefix>__loader">`. */
   prefix: string;
+  /** The component's labels view (`createLabelsView`) → `ctx.labels`. */
+  labels: LabelsView<Record<string, string>>;
+  /** The component's readonly state → `ctx.isReadonly`. */
+  isReadonly: boolean;
+  /** The component's effective disabled state (`isEffectivelyDisabled`) → `ctx.isDisabled`. */
+  isDisabled: boolean;
   /**
    * The instance hook. Omitted → read from `host.renderLoadingCallback` (the
    * generated BlissElement property); pass it explicitly when the component
@@ -110,7 +123,8 @@ function restoreAttribute(el: HTMLElement, name: string, previous: string | null
  *
  * ```ts
  * this._removeLoader = renderLoader(this, overlayEl, 'overlay', {
- *   prefix: 'wtv', label: this.labels.loading,
+ *   prefix: 'wtv', label: this.labels.text('loading'), labels: this.labelsView,
+ *   isReadonly: this.isReadonly, isDisabled: this.isEffectivelyDisabled,
  * });
  * // later
  * this._removeLoader?.();
@@ -122,7 +136,7 @@ export function renderLoader(
   context: string,
   options: RenderLoaderOptions,
 ): () => void {
-  const { label, prefix } = options;
+  const { label, prefix, labels, isReadonly, isDisabled } = options;
   const prevRole = containerElement.getAttribute('role');
   const prevLabel = containerElement.getAttribute('aria-label');
   containerElement.setAttribute('role', 'status');
@@ -149,7 +163,7 @@ export function renderLoader(
   for (const { cb, name } of hooks) {
     if (!cb) continue;
     try {
-      const result = cb({ component: host.localName, context, containerElement, element: host, label });
+      const result = cb({ component: host.localName, context, containerElement, element: host, label, labels, isReadonly, isDisabled });
       if (typeof result === 'function') cleanup = result;
       isDrawn = true;
     } catch (error) {

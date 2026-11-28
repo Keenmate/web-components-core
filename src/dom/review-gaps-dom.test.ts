@@ -5,6 +5,8 @@ import { publishLoaderHook, renderLoader } from './render-loader.js';
 import { scrollIntoContainer } from './scroll-container.js';
 import { createThrottle } from './throttle.js';
 
+const LOADER_STATE = { labels: { text: (k: string) => k, html: (k: string) => k }, isReadonly: false, isDisabled: false };
+
 // Review 2026-11-03 D-29: the uncovered dom-helper scenarios (adopt-styles, render-loader,
 // microtask-scheduler, throttle, scroll-container). Positioning: src/positioning/review-gaps-positioning.test.ts.
 
@@ -49,7 +51,7 @@ describe('renderLoader — D-29 gaps', () => {
       containerElement.append('partial');
       throw new Error('page boom');
     };
-    renderLoader(host, box, 'overlay', { prefix: 'x', label: 'L' });
+    renderLoader(host, box, 'overlay', { ...LOADER_STATE, prefix: 'x', label: 'L' });
     expect(error).toHaveBeenCalled();
     expect(box.textContent).toBe('');
     expect(box.querySelector('.x__loader')).not.toBeNull();
@@ -57,7 +59,7 @@ describe('renderLoader — D-29 gaps', () => {
 
   it('a throwing cleanup is logged; the nodes are still removed and role restored', () => {
     const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const remove = renderLoader(host, box, 'overlay', {
+    const remove = renderLoader(host, box, 'overlay', { ...LOADER_STATE,
       prefix: 'x',
       label: 'L',
       renderLoadingCallback: ({ containerElement }) => {
@@ -74,7 +76,7 @@ describe('renderLoader — D-29 gaps', () => {
   });
 
   it('an async hook counts as drawn (no default loader); nodes it appends later are its own job', async () => {
-    const remove = renderLoader(host, box, 'overlay', {
+    const remove = renderLoader(host, box, 'overlay', { ...LOADER_STATE,
       prefix: 'x',
       label: 'L',
       // Not the declared shape (returns a Promise, not a cleanup) — but a common thing to write.
@@ -104,12 +106,12 @@ describe('renderLoader — D-29 gaps', () => {
     expect(window.components!.renderLoadingCallback).toBe(hook);
     expect(Object.keys(window.components!)).not.toContain('renderLoadingCallback');
 
-    other.renderLoader(host, box, 'a', { prefix: 'x', label: '' });
+    other.renderLoader(host, box, 'a', { ...LOADER_STATE, prefix: 'x', label: '' });
     expect(hook).toHaveBeenCalledTimes(1);
 
     const replaced = vi.fn();
     window.components!.renderLoadingCallback = replaced; // assigned after the second publish
-    renderLoader(host, box, 'b', { prefix: 'x', label: '' }); // the FIRST copy sees it
+    renderLoader(host, box, 'b', { ...LOADER_STATE, prefix: 'x', label: '' }); // the FIRST copy sees it
     expect(replaced).toHaveBeenCalledTimes(1);
   });
 });

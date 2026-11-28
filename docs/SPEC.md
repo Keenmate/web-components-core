@@ -2233,8 +2233,10 @@ in, so the look is a **token contract** (`--base-loader-icon` / `-rotate` /
 `-duration` / `-size`, base-css-variables) for single-colour mask loaders, plus
 **one render hook** for anything richer. No `<km-loader>` element.
 
-**API.** `renderLoader(host, containerElement, context, { label, prefix,
-renderLoadingCallback? }) → remove()`. Precedence, highest first:
+**API.** `renderLoader(host, containerElement, context, { label, prefix, labels,
+isReadonly, isDisabled, renderLoadingCallback? }) → remove()`. `labels` (the component's
+`createLabelsView`), `isReadonly` and `isDisabled` (its effective disabled state) are required:
+the loader hook's `ctx` carries them like every other render callback's (rulebook C-CA, rc28). Precedence, highest first:
 
 1. the **instance `renderLoadingCallback`** — same name in every component. Taken
    from the option when the key is present (`null` = none), else from
@@ -2244,7 +2246,7 @@ renderLoadingCallback? }) → remove()`. Precedence, highest first:
    the component's CSS.
 
 Both hooks are `RenderLoadingCallback = (ctx: LoaderRenderContext) => void | (() => void)`
-with `ctx = { component (tag name), context, containerElement, element (host), label }`.
+with `ctx = { component (tag name), context, containerElement, element (host), label, labels, isReadonly, isDisabled }`.
 `context` names the loading state per component (`'overlay' | 'row' | 'search' |
 'upload' | 'summary' | …`). The hook fills `containerElement`; an optional returned
 function is its cleanup. The container always gets `role="status"` + `aria-label`

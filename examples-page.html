@@ -149,7 +149,7 @@ window.components.logging.getCategories();          // ['CORE:ELEMENT', …, 'PG
             <h2>PG03 · The shared loader</h2>
             <p>
                 Components draw every loading state with
-                <code>renderLoader(host, container, context, { label, prefix })</code>, which returns an idempotent
+                <code>renderLoader(host, container, context, { label, prefix, labels, isReadonly, isDisabled })</code>, which returns an idempotent
                 <code>remove()</code>. Precedence, highest first: the <strong>instance</strong>
                 <code>renderLoadingCallback</code> (same name in every component, read from the host), then the
                 <strong>page-wide</strong> <code>window.components.renderLoadingCallback</code>, then the
@@ -157,7 +157,7 @@ window.components.logging.getCategories();          // ['CORE:ELEMENT', …, 'PG
                 component draws with its own CSS — core ships none; the demo copies SPEC §12.14's drawing rule with
                 <code>--pgd-loader-*</code> tokens chained to <code>--base-loader-*</code>. Only the highest present hook
                 runs; a hook that throws is logged and the default is drawn instead, so a loading state is never blank.
-                Hooks get <code>{ component, context, containerElement, element, label }</code> and may return a cleanup.
+                Hooks get <code>{ component, context, containerElement, element, label, labels, isReadonly, isDisabled }</code> and may return a cleanup.
                 The container always gets <code>role="status"</code> (+ <code>aria-label</code>); <code>remove()</code>
                 runs the cleanup, removes what the render added and restores the previous attributes. The page hook is a
                 non-enumerable accessor shared by every bundled core copy; a plain value assigned before any component
@@ -196,7 +196,11 @@ window.components.logging.getCategories();          // ['CORE:ELEMENT', …, 'PG
                 </div>
             </div>
             <div class="code-block" data-language="js"><pre><code>// component side
-startLoading() { this.#remove = renderLoader(this, this.statusEl, 'overlay', { label: 'Loading…', prefix: 'pgd' }); }
+startLoading() {
+  this.#remove = renderLoader(this, this.statusEl, 'overlay', {
+    label: this.#labels.text('loader.loading'), prefix: 'pgd', labels: this.#labels, isReadonly: false, isDisabled: false,
+  });
+}
 stopLoading()  { this.#remove?.(); }
 
 // page side — every component's loaders, one look (inside shadow DOM: style inline / SVG)
@@ -493,7 +497,7 @@ window.components.security = { shouldEscapeLabels: true };</code></pre></div>
                     <tr><td><code>setLogPersistKeyPrefix(prefix)</code> · <code>getLogPersistKeyPrefix()</code></td><td>The <code>localStorage</code> key prefix for levels saved by <code>logger.setLevel(x)</code>: <code>${prefix}:${loggerName}</code>, default <code>km-log</code>. Page-wide; existing loggers re-read their level.</td></tr>
                     <tr><td><code>LOG_LEVELS</code> · <code>isLogLevel(x)</code></td><td>Level ranks (<code>TRACE</code> 0 … <code>SILENT</code> 5); is <code>x</code> a level name (either case) or rank.</td></tr>
                     <tr><td><code>getCoreLogging()</code> · <code>CORE_LOG_CATEGORIES</code></td><td>Core's own bundle: <code>CORE:ELEMENT</code> / <code>ACTIONS</code> / <code>MENU</code> / <code>THEME</code>, created on first use (importing core has no side effect).</td></tr>
-                    <tr><td><code>renderLoader(host, container, context, { label, prefix, renderLoadingCallback? })</code></td><td>Draws a loading state (instance hook &gt; page hook &gt; default span) and returns an idempotent <code>remove()</code>.</td></tr>
+                    <tr><td><code>renderLoader(host, container, context, { label, prefix, labels, isReadonly, isDisabled, renderLoadingCallback? })</code></td><td>Draws a loading state (instance hook &gt; page hook &gt; default span) and returns an idempotent <code>remove()</code>.</td></tr>
                     <tr><td><code>window.components.renderLoadingCallback</code></td><td>Page-wide loader hook (non-enumerable accessor; a non-function reads as unset).</td></tr>
                     <tr><td><code>adoptStyles(root, ...css)</code></td><td>A component's own static CSS: shared, cached constructable sheets, deduplicated per root. Keep it in <code>@layer component</code> so custom CSS can override it.</td></tr>
                     <tr><td><code>createStyleElement(root, { position?, cssClass? })</code></td><td>A replaceable per-instance <code>&lt;style&gt;</code>: <code>set(css)</code> / <code>clear()</code> / <code>destroy()</code>, read-only <code>element</code>.</td></tr>
