@@ -83,6 +83,10 @@ test.describe('scroll lock', () => {
     await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
     const result = await page.evaluate(async () => {
       const core = (window as any).fixture.core;
+      const scrollY = window.scrollY;
+      // `top: -scrollY px` as the browser stores it (Firefox keeps CSS lengths at float precision)
+      const probe = document.createElement('div').style;
+      probe.top = `${-scrollY}px`;
       const release = core.lockBodyScroll();
       const panel = document.createElement('div');
       panel.style.cssText = 'position: fixed; left: 0; right: 0; top: 0; height: 100dvh; display: flex; flex-direction: column;';
@@ -92,6 +96,8 @@ test.describe('scroll lock', () => {
       const vv = window.visualViewport!;
       const rect = panel.getBoundingClientRect();
       const out = {
+        scrollY,
+        pinnedTop: probe.top,
         bodyTop: document.body.style.top,
         top: panel.style.top,
         height: panel.style.height,
@@ -105,7 +111,10 @@ test.describe('scroll lock', () => {
       release();
       return out;
     });
-    expect(result.bodyTop).toBe('-1200px'); // pinned
+    // Firefox keeps sub-pixel scroll offsets: after the viewport resize its scrollTo(1200) lands on a fraction
+    // (1199.8 / 1200.2 seen); Chromium and WebKit land on 1200. The lock pins at whatever the offset is.
+    expect(result.scrollY).toBeCloseTo(1200, 0);
+    expect(result.bodyTop).toBe(result.pinnedTop); // pinned at exactly the page's offset
     expect(result.top).toBe(`${result.vvOffsetTop}px`);
     expect(result.height).toBe(`${(await page.evaluate(() => window.visualViewport!.height))}px`);
     expect(result.rectTop).toBe(result.vvOffsetTop); // not shifted by the body's negative top

@@ -24,7 +24,9 @@ test('10 000 rows: only the visible ones + overscan are in the DOM; the scroll h
 
 test('wheel scrolling renders the rows under the viewport, positioned where they belong', async ({ page }) => {
   await page.locator('#list').hover();
-  await page.mouse.wheel(0, 24 * 500);
+  // 500 rows down in notches of 10 rows: Firefox scrolls at most one page (≈ the list's height, 268px here)
+  // per wheel event, whatever its delta — a single 12 000px wheel moves it 268px (Chromium / WebKit: 12 000).
+  for (let notch = 0; notch < 50; notch++) await page.mouse.wheel(0, 24 * 10);
   await expect.poll(() => vw(page, (v) => v.range.start)).toBeGreaterThan(400);
   const check = await page.locator('#list').evaluate((list) => {
     const box = list.getBoundingClientRect();

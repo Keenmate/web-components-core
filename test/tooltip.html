@@ -2,6 +2,9 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
+    <!-- The phone (isMobile) test: without it the page is laid out 980px wide and shrunk to fit, and Playwright's
+         WebKit then sends touches in screen px while hit-testing in CSS px — every tap misses (scale 0.918). -->
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Test — tooltip (core /positioning)</title>
     <style>
         body { margin: 0; font-family: system-ui, sans-serif; }

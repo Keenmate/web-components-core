@@ -41,16 +41,25 @@ test.beforeEach(async ({ page }) => {
 test.describe('phone (touch, 390 x 844)', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
-  test('the close chip shows no hover tint on touch (it sticks after a tap); pressing tints it', async ({ page }) => {
-    await actionsButton(page).tap();
-    await animated(page);
-    const closeButton = files(page).locator('.km-sheet-close');
-    const bg = () => closeButton.evaluate((el) => getComputedStyle(el).backgroundColor);
-    await closeButton.hover();
-    expect(await bg()).toBe('rgba(0, 0, 0, 0)');
-    await page.mouse.down();
-    expect(await bg()).not.toBe('rgba(0, 0, 0, 0)');
-    await page.mouse.up();
+  test.describe('the press', () => {
+    // Playwright has no touch press-and-hold, so the press is a mouse button held down. Under Firefox's isMobile
+    // emulation that press is a bare `mousedown` (no `pointerdown`) and nothing ever matches :active, not even a
+    // plain <button> on a bare page (Firefox 157); without isMobile it is a normal press. hasTouch alone already
+    // makes Firefox a touch phone here: (hover: none), and openMenu's 'auto' picks the sheet.
+    test.use({ isMobile: async ({ browserName }, use) => use(browserName !== 'firefox') });
+
+    test('the close chip shows no hover tint on touch (it sticks after a tap); pressing tints it', async ({ page }) => {
+      await actionsButton(page).tap();
+      await animated(page);
+      expect(await page.evaluate(() => matchMedia('(hover: none)').matches)).toBe(true);
+      const closeButton = files(page).locator('.km-sheet-close');
+      const bg = () => closeButton.evaluate((el) => getComputedStyle(el).backgroundColor);
+      await closeButton.hover();
+      expect(await bg()).toBe('rgba(0, 0, 0, 0)');
+      await page.mouse.down();
+      expect(await bg()).not.toBe('rgba(0, 0, 0, 0)');
+      await page.mouse.up();
+    });
   });
 
   test('the dropdown opens as a bottom sheet: full width, header, touch-size rows, page locked; an item runs', async ({ page }) => {
@@ -290,10 +299,16 @@ test.describe('desktop', () => {
     expect(box.y).toBe(0);
     expect(box.height).toBe(viewport.height);
     expect(box.width).toBe(320);
+    // The closing class lives only as long as the slide-out: record it in the page as it is set — polled from
+    // the spec, a loaded machine (a full WebKit run) can see the sheet already gone.
+    await sheet(page).evaluate((el) => {
+      const seen: string[] = ((window as any).fixture.sheetClassesSeen = []);
+      new MutationObserver(() => seen.push(el.className)).observe(el, { attributeFilter: ['class'] });
+    });
     await files(page).locator('.km-sheet-close').click();
     // closing plays out (inert meanwhile), then the sheet leaves the DOM
-    await expect(sheet(page)).toHaveClass(/km-menu-sheet--closing/);
     await expect(sheet(page)).toHaveCount(0);
+    expect(await page.evaluate(() => (window as any).fixture.sheetClassesSeen.some((c: string) => /\bkm-menu-sheet--closing\b/.test(c)))).toBe(true);
     expect(await details(page, 'onClose')).toEqual(['close-button']);
 
     await files(page).evaluate((el) => (el.dataset.side = 'end'));

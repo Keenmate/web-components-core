@@ -46,21 +46,26 @@ test.describe('startModalSession (a component panel in a shadow root)', () => {
     expect(await focusedId(page)).toBe('open-own');
   });
 
-  test('a dropdown portaled to <body> from inside works and closes first on Escape', async ({ page }) => {
+  test('a dropdown portaled to <body> from inside works and closes first on Escape', async ({ page, browserName }) => {
     await page.click('#open-own');
     await page.locator('#host').evaluate((h) => (h.shadowRoot!.getElementById('open-dropdown') as HTMLElement).click());
     const item = page.locator('#dropdown-item');
     await expect(item).toBeVisible();
     expect(await item.evaluate((el) => !!el.closest('[inert]'))).toBe(false);
-    // it is clickable (above the backdrop: dropdown tier > modal tier)
+    expect(await focusedId(page)).toBe('dropdown-item'); // the dropdown focused its item
+    // it is clickable (above the backdrop: dropdown tier > modal tier): the click reaches the item
     await item.click();
-    expect(await focusedId(page)).toBe('dropdown-item');
+    expect(await log(page)).toEqual(['dropdown-item']);
+    // Chromium and Firefox keep focus on a clicked button; WebKit (like Safari on macOS) never focuses a
+    // button on a mouse click, so the press moves focus off the item to <body>.
+    if (browserName === 'webkit') expect(await page.evaluate(() => document.activeElement === document.body)).toBe(true);
+    else expect(await focusedId(page)).toBe('dropdown-item');
 
     await page.keyboard.press('Escape');
-    expect(await log(page)).toEqual(['dropdown:escape']);
+    expect(await log(page)).toEqual(['dropdown-item', 'dropdown:escape']);
     await expect(item).toHaveCount(0);
     await page.keyboard.press('Escape');
-    expect(await log(page)).toEqual(['dropdown:escape', 'dismiss:escape']);
+    expect(await log(page)).toEqual(['dropdown-item', 'dropdown:escape', 'dismiss:escape']);
   });
 
   test('page scroll is locked while open', async ({ page }) => {

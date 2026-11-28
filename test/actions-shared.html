@@ -7,7 +7,7 @@
 </head>
 <body>
     <h1>/actions shared-item fixture</h1>
-    <p>Targeted by <code>e2e/review-gaps-actions.spec.ts</code>. Both toolbars get the SAME <code>items</code> array (same item objects); "Slow" takes <code>window.fixture.slowMs</code> to finish. Steps, hooks and <code>action</code> events are recorded on the devkit timeline (<code>window.fixture.events</code> / <code>calls</code>).</p>
+    <p>Targeted by <code>e2e/review-gaps-actions.spec.ts</code>. Both toolbars get the SAME <code>items</code> array (same item objects); "Slow" runs until the spec calls <code>window.fixture.finishSlowRuns()</code>. Steps, hooks and <code>action</code> events are recorded on the devkit timeline (<code>window.fixture.events</code> / <code>calls</code>).</p>
 
     <div class="fixture">
         <div class="fixture-label">toolbar A</div>
@@ -23,13 +23,16 @@
         import { attachEventRecorder, createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-        window.fixture.slowMs = 800;
+        // "Slow" runs until window.fixture.finishSlowRuns() — not for a fixed time: on a loaded machine the
+        // spec's clicks took longer than a timed run, so A's run ended before the spec clicked B / A again.
+        let finishSlowRuns;
+        const slowRunsFinished = new Promise((resolve) => { finishSlowRuns = resolve; });
+        window.fixture.finishSlowRuns = () => finishSlowRuns();
 
         const shared = [
             // Recorded as "onClick start" (the toolbar's id) when called, "onClick end" when its work is done.
             { id: 'slow', text: 'Slow', onClick: createCallRecorder('onClick start', async (d) => {
-                await wait(window.fixture.slowMs);
+                await slowRunsFinished;
                 recordStep('onClick end', d.element.id);
             }, { mapArgs: (d) => [d.element.id] }) },
             { action: 'add', text: '+1' },

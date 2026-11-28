@@ -44,6 +44,7 @@
         // What the page's callbacks were called with, in order (getRecordedCalls).
         const recordDismiss = createCallRecorder('dismiss');
         const recordDropdownDismiss = createCallRecorder('dropdown');
+        const recordDropdownItem = createCallRecorder('dropdown-item');
         const recordPagePopoverDismiss = createCallRecorder('page-popover');
         const recordPressDismiss = createCallRecorder('press-dismiss');
         const recordPressOpen = createCallRecorder('press-open');
@@ -94,6 +95,7 @@
                 const close = () => { overlay.destroy(); el.remove(); this.dropdown = null; };
                 overlay.activate({ trigger });
                 this.dropdown = { close };
+                el.querySelector('button').onclick = () => recordDropdownItem();
                 el.querySelector('button').focus();
             }
         }

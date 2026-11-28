@@ -77,7 +77,9 @@
         };
 
         adoptStyles(document, SHEET_CHROME_CSS);
-        const openDrawer = (side, dir) => {
+        // `trigger` = the opener: focus returns to it. WebKit (like Safari on macOS) does not focus a button on a
+        // mouse click, so "whatever had focus" at open is <body> there — a component passes its trigger.
+        const openDrawer = (trigger, side, dir) => {
             const panel = document.createElement('div');
             panel.className = `km-drawer km-drawer--${side}`;
             panel.id = 'drawer';
@@ -88,11 +90,11 @@
                 session.end();
                 animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () => panel.remove() });
             };
-            const session = startModalSession(panel, { backdrop: true, dismissCallback: close });
+            const session = startModalSession(panel, { backdrop: true, dismissCallback: close, trigger });
             panel.querySelector('#drawer-close').addEventListener('click', close);
         };
-        document.getElementById('open-drawer').addEventListener('click', () => openDrawer('end'));
-        document.getElementById('open-drawer-rtl').addEventListener('click', () => openDrawer('start', 'rtl'));
+        document.getElementById('open-drawer').addEventListener('click', (e) => openDrawer(e.currentTarget, 'end'));
+        document.getElementById('open-drawer-rtl').addEventListener('click', (e) => openDrawer(e.currentTarget, 'start', 'rtl'));
         document.getElementById('open-panel-drawer').addEventListener('click', (e) => {
             const panel = document.createElement('div');
             panel.className = 'km-drawer km-drawer--end';
@@ -109,7 +111,7 @@
             });
             panel.querySelector('#panel-close').addEventListener('click', close);
         });
-        document.getElementById('open-sheet').addEventListener('click', () => {
+        document.getElementById('open-sheet').addEventListener('click', (e) => {
             const sheet = document.createElement('div');
             sheet.className = 'km-sheet';
             sheet.id = 'sheet';
@@ -123,7 +125,7 @@
             };
             sheet.append(createSheetHeader({ title: 'Sheet', closeLabel: 'Close', closeCallback: close }).header, body);
             document.body.append(sheet);
-            const session = startModalSession(sheet, { dismissCallback: close, shouldFitToVisibleViewport: true });
+            const session = startModalSession(sheet, { dismissCallback: close, shouldFitToVisibleViewport: true, trigger: e.currentTarget });
         });
 
         markFixtureReady();

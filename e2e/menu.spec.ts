@@ -1,4 +1,4 @@
-import { test, expect, loadFixture, getRecordedTimeline, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, getRecordedTimeline, clearRecordings, expectUnchanged } from './fixtures';
 import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -131,7 +131,7 @@ test('keyboard: Shift+F10 opens with focus, arrows skip disabled, → / ← subm
   await expect(row(page, 'renamed-budget.xlsx')).toBeFocused(); // focus returned to the row, kept across the re-render
 });
 
-test('the native contextmenu after a keyboard open is swallowed; a right-click still opens a menu (G21)', async ({ page }) => {
+test('the native contextmenu after a keyboard open is swallowed; a right-click still opens a menu (G21)', async ({ page, browserName }) => {
   // Record every native contextmenu at the window (capture: runs before openMenu's document listener).
   // A plain listener kept under window.fixture, not attachEventRecorder: the spec-side recorder
   // listens on document (no window, no capture phase) and records at dispatch time, while this needs
@@ -153,8 +153,20 @@ test('the native contextmenu after a keyboard open is swallowed; a right-click s
     await row(page, 'contract.docx').focus();
     await page.keyboard.press(keys);
     await expect(item(page, 'Open')).toBeFocused();
-    // Chromium raises it with button -1 (Shift+F10 on keydown, the ContextMenu key on keyup).
-    await expect.poll(native).toEqual([{ button: -1, isPrevented: true }]);
+    if (browserName === 'chromium') {
+      // Chromium raises it with button -1 (Shift+F10 on keydown, the ContextMenu key on keyup).
+      await expect.poll(native).toEqual([{ button: -1, isPrevented: true }]);
+    } else {
+      // Playwright's Firefox and WebKit key input never reaches the platform's context-menu path: a pressed
+      // Shift+F10 / ContextMenu key raises keydown / keyup only, no contextmenu (checked on a bare page, Firefox
+      // 157 / WebKit 27.2; a right-click does raise one there). So raise the one a real keyboard open brings
+      // (Gecko: button 0, no pointer press before it) at the row, whose own listener would re-open the menu.
+      expect(await expectUnchanged(native)).toEqual([]);
+      await row(page, 'contract.docx').evaluate((li) =>
+        li.dispatchEvent(new MouseEvent('contextmenu', { button: 0, bubbles: true, cancelable: true, composed: true })),
+      );
+      expect(await native()).toEqual([{ button: 0, isPrevented: true }]);
+    }
     expect(await steps(page)).toEqual(['openMenu()']); // the row's contextmenu listener never re-opened it
     await expect(menus(page)).toHaveCount(1);
     await page.keyboard.press('Escape');

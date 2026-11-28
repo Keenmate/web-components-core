@@ -60,19 +60,32 @@ test('hover intent: a diagonal path across a sibling parent keeps the open subme
   const target = (await item(page, 'ltr', 'p4').boundingBox())!;
   const q = (await item(page, 'ltr', 'q').boundingBox())!;
   expect(target.y).toBeGreaterThan(q.y + q.height / 2); // the path really crosses Q
-  await page.mouse.move(target.x + 8, target.y + target.height / 2, { steps: 12 });
+  // Hover intent is a timer (150 ms from entering Q, or the leaf below it, to entering the submenu), so the
+  // pointer runs on the page's clock: one step per 16 ms frame, like a 60 Hz mouse. A real-time
+  // mouse.move({ steps }) is paced by the engine's input round trips instead — Playwright's Firefox stalls a
+  // single step for 130+ ms now and then, long enough for the intent delay to run out mid-path.
+  const now = await page.evaluate(() => Date.now());
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now + 1000); // ahead of the page's flowing clock, whatever this round trip took
+  const from = { x: p.x + p.width / 2, y: p.y + p.height / 2 };
+  const moveAtFrameRate = async (start: { x: number; y: number }, x: number, y: number, steps: number) => {
+    for (let step = 1; step <= steps; step++) {
+      await page.mouse.move(start.x + ((x - start.x) * step) / steps, start.y + ((y - start.y) * step) / steps);
+      await page.clock.runFor(16);
+    }
+  };
+  await moveAtFrameRate(from, target.x + 8, target.y + target.height / 2, 12);
   await expect(item(page, 'ltr', 'p4')).toBeVisible();
   // Held past the hover-intent delay (150 ms): P's submenu stays, Q's never opens.
-  expect(
-    await expectUnchanged(async () => ({
-      isP4Visible: await item(page, 'ltr', 'p4').isVisible(),
-      q1Count: await item(page, 'ltr', 'q1').count(),
-    })),
-  ).toEqual({ isP4Visible: true, q1Count: 0 });
+  await page.clock.runFor(300);
+  await expect(item(page, 'ltr', 'p4')).toBeVisible();
+  await expect(item(page, 'ltr', 'q1')).toHaveCount(0);
   await expect(item(page, 'ltr', 'p4')).toBeFocused();
 
   // Resting on Q opens its submenu (after the delay) instead.
-  await page.mouse.move(q.x + q.width / 2, q.y + q.height / 2, { steps: 4 });
+  await moveAtFrameRate({ x: target.x + 8, y: target.y + target.height / 2 }, q.x + q.width / 2, q.y + q.height / 2, 4);
+  await expect(item(page, 'ltr', 'q1')).toHaveCount(0); // not yet: still inside the delay
+  await page.clock.runFor(150);
   await expect(item(page, 'ltr', 'q1')).toBeVisible();
   await expect(item(page, 'ltr', 'p1')).toHaveCount(0);
 });

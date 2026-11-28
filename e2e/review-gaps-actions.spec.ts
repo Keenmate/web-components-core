@@ -25,6 +25,9 @@ test('a shared item runs in both instances at once; each instance guards only it
   await slow(page, 'b').click(); // A is still running
   await expect(slow(page, 'b')).toHaveAttribute('aria-busy', 'true');
   await slow(page, 'a').click(); // a second activation in A while A runs → ignored
+  await expect.poll(async () => (await log(page)).filter((s) => s.startsWith('resolved'))).toEqual(['resolved|false']);
+  // Both runs are still going (the fixture's "Slow" ends only when told to) — now let them finish.
+  await page.evaluate(() => (window as any).fixture.finishSlowRuns());
 
   await expect.poll(async () => (await log(page)).filter((s) => s.startsWith('action event'))).toEqual([
     'action event|a:slow',
