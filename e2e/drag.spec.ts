@@ -1,8 +1,8 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/drag.html';
+const PAGE = 'drag';
 
-const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __log: string[] }).__log);
+const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).fixture.log);
 const center = async (page: Page, selector: string) => {
   const b = (await page.locator(selector).boundingBox())!;
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
@@ -10,7 +10,7 @@ const center = async (page: Page, selector: string) => {
 const order = (page: Page): Promise<string[]> => page.locator('#list li').evaluateAll((els) => els.slice(0, 5).map((e) => e.textContent ?? ''));
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
 });
 
 test('mouse: drag Item 0 onto Item 3 reorders; the drop is not also a click', async ({ page }) => {

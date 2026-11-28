@@ -9,7 +9,7 @@
         // Runs BEFORE any module: pre-create a registry entry; registerComponent() must ADOPT it.
         window.components = window.components || {};
         window.components['fx-pg-early'] = { note: 'set before core loaded' };
-        window.__earlyEntry = window.components['fx-pg-early'];
+        (window.fixture ??= {}).earlyEntry = window.components['fx-pg-early'];
     </script>
 </head>
 <body>
@@ -42,6 +42,9 @@
         import { getConnectedTags, getInstances, getCoreLogging, LOG_LEVELS } from '/src/index.ts';
         import { captureConsole } from '/test/capture-console.ts';
         import { fxLogging } from '/test/page-wide-fixtures.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
 
         await customElements.whenDefined('fx-pg');
 
@@ -89,8 +92,10 @@
         };
 
         const ids = (list) => list.map((e) => e.id);
-        window.fx = { captureConsole, levels, getConnectedTags, getInstances, ids, loaderHooks, loaderState, hookLog };
-        document.body.dataset.ready = 'true';
+        window.fixture.fx = { captureConsole, levels, getConnectedTags, getInstances, ids, loaderHooks, loaderState, hookLog };
+
+        // fx-pg-early stays undefined until a spec calls its entry's register() (shouldAutoDefine: false).
+        markFixtureReady({ shouldAwaitDefinitions: false });
     </script>
 </body>
 </html>

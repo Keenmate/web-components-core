@@ -56,6 +56,9 @@
         import { BlissElement, define, toBool } from '/src/index.ts';
         import { captureConsole } from '/test/capture-console.ts';
         import '/test/forms-fixtures.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
 
         /** Every submit / invalid / change event, in order (mirrored to #log). */
         const events = [];
@@ -84,8 +87,8 @@
             .filter((l) => l.level === 'warn').map((l) => l.text);
 
         await customElements.whenDefined('fx-field');
-        window.fx = { events, entries, captureConsole, createBad };
-        document.body.dataset.ready = 'true';
+        window.fixture.fx = { events, entries, captureConsole, createBad };
+        markFixtureReady();
     </script>
 </body>
 </html>

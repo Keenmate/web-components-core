@@ -7,7 +7,7 @@
 </head>
 <body>
     <h1>emit() + twins + before-callbacks fixtures</h1>
-    <p>Targeted by <code>e2e/events.spec.ts</code>. Steps are recorded in <code>window.fx.log</code>.</p>
+    <p>Targeted by <code>e2e/events.spec.ts</code>. Steps are recorded in <code>window.fixture.fx.log</code>.</p>
 
     <div class="fixture">
         <div class="fixture-label">light-DOM emitter inside a parent div</div>
@@ -26,19 +26,22 @@
 
     <script type="module">
         import '/test/interaction-fixtures.ts';
-        const fx = window.fx;
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+        const fx = window.fixture.fx;
 
         // ── emit(): twins + listeners ────────────────────────────────────
         const el = document.getElementById('emitter');
         const parent = document.getElementById('parent');
         const shell = document.getElementById('shell');
-        window.shouldTwinThrow = false;
+        window.fixture.shouldTwinThrow = false;
         let twinDetail = null;
 
         /** The last event a listener saw on el / the shell's shadow root, flattened for the spec. */
         const inspect = (e) => {
             const d = e.detail;
-            window.lastEvent = {
+            window.fixture.lastEvent = {
                 type: e.type,
                 bubbles: e.bubbles,
                 composed: e.composed,
@@ -54,7 +57,7 @@
         el.onPing = (detail) => {
             twinDetail = detail;
             fx.step('onPing twin');
-            if (window.shouldTwinThrow) throw new Error('fixture: onPing twin threw');
+            if (window.fixture.shouldTwinThrow) throw new Error('fixture: onPing twin threw');
         };
         el.onPingWide = (detail) => {
             twinDetail = detail;
@@ -83,7 +86,7 @@
 
         await el.whenReady();
         await guarded.whenReady();
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

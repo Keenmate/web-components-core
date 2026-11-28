@@ -12,14 +12,20 @@
     <input id="search" aria-label="search">
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { observeTextInput, isImeEnter } from '/src/index.ts';
         const input = document.getElementById('search');
         const log = [];
-        window.__log = log;
+        window.fixture.log = log;
         observeTextInput(input, (value) => log.push(`text:${value}`));
         input.addEventListener('keydown', (e) => {
             if (e.key === 'Enter') log.push(isImeEnter(e) ? 'enter:ime' : 'enter:submit');
         });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

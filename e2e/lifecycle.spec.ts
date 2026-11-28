@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 // The BlissElement lifecycle (SPEC §6.3 / §6.5): first build reinit → connect →
@@ -9,17 +9,16 @@ import type { Page } from './fixtures';
 // and idempotent; a throwing reinit() is rethrown, owed and retried, with no
 // connect()/ready before a successful build.
 //
-// Every <fx-lifecycle> hook lands in the page-wide `window.lc` log; `act()` resets
+// Every <fx-lifecycle> hook lands in the page-wide `window.fixture.lc` log; `act()` resets
 // it, so `hooks()` lists what one action caused.
 //
 // Fixture: test/lifecycle.html (element in test/lifecycle-fixtures.ts)
 
-const PAGE = '/test/lifecycle.html';
+const PAGE = 'lifecycle';
 const FIRST_BUILD = ['reinit', 'connect', 'onReady twin', 'ready event', 'whenReady()'];
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await page.waitForFunction(() => document.body.dataset.ready !== undefined);
+  await loadFixture(page, PAGE);
 });
 
 /**
@@ -31,13 +30,13 @@ async function act<R = unknown>(page: Page, body: string): Promise<R> {
   return page.evaluate(async (body) => {
     const AsyncFn = Object.getPrototypeOf(async () => {}).constructor;
     const w = window as any;
-    w.lc.reset();
-    const $ = (id: string) => w.cards.get(id) ?? document.getElementById(id);
-    return new AsyncFn('$', 'makeCard', 'lc', 'stage', body)($, w.makeCard, w.lc, $('stage'));
+    w.fixture.lc.reset();
+    const $ = (id: string) => w.fixture.cards.get(id) ?? document.getElementById(id);
+    return new AsyncFn('$', 'makeCard', 'lc', 'stage', body)($, w.fixture.makeCard, w.fixture.lc, $('stage'));
   }, body) as Promise<R>;
 }
 
-const hooks = (page: Page) => page.evaluate(() => (window as any).lc.hooks() as string[]);
+const hooks = (page: Page) => page.evaluate(() => (window as any).fixture.lc.hooks() as string[]);
 
 const state = (page: Page, id: string) =>
   page.evaluate((id) => {
@@ -56,7 +55,7 @@ test('reinit → connect → ready (event, twin, whenReady) on the microtask; re
   );
   expect(ready).toEqual({ sync: false, microtask: true });
   await expect.poll(() => hooks(page)).toEqual(FIRST_BUILD);
-  expect(await page.evaluate(() => (window as any).lc.entries.find((e: any) => e.hook === 'ready event').detail)).toBe(
+  expect(await page.evaluate(() => (window as any).fixture.lc.entries.find((e: any) => e.hook === 'ready event').detail)).toBe(
     'detail.element === el: true',
   );
 
@@ -88,7 +87,7 @@ test('defer holds the first build; release() builds once with everything; latche
 
   await act(page, "$('c2').release();");
   await expect.poll(() => hooks(page)).toEqual(FIRST_BUILD);
-  expect(await page.evaluate(() => (window as any).lc.entries[0].detail)).toBe('label="Configured"');
+  expect(await page.evaluate(() => (window as any).fixture.lc.entries[0].detail)).toBe('label="Configured"');
 
   await act(page, "const el = $('c2'); el.shouldDefer = true; el.batch(() => { el.label = 'Again'; });");
   expect(await hooks(page)).toEqual(['reinit']); // defer no longer holds
@@ -125,7 +124,7 @@ test('moves re-activate without rebuilding; detached config applies before conne
   expect(await hooks(page)).not.toContain('reinit');
   await act(page, "const el = $('c4'); $('box-a').append(el); await el.whenSettled();");
   expect(await hooks(page)).toEqual(['reinit', 'connect']);
-  expect(await page.evaluate(() => (window as any).lc.entries[0].detail)).toBe('label="Changed while detached"');
+  expect(await page.evaluate(() => (window as any).fixture.lc.entries[0].detail)).toBe('label="Changed while detached"');
   expect((await transient()).text).toBe(''); // a real rebuild resets it
 });
 

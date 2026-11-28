@@ -1,4 +1,4 @@
-import { definePlaywrightConfig, devices } from '@keenmate/web-components-devkit/playwright';
+import { definePlaywrightConfig } from '@keenmate/web-components-devkit/playwright';
 
 /**
  * Playwright config for the core package's end-to-end tests.
@@ -17,19 +17,10 @@ import { definePlaywrightConfig, devices } from '@keenmate/web-components-devkit
  * `npm run dev` web server come from package.json#kmwc.ports.dev (the devkit preset).
  *
  * Commands:
- *   npm run test:e2e:install   # one-time: download the chromium browser binary
- *   npm run test:e2e           # headless run
+ *   npm run test:e2e:install   # one-time: download the browser binaries
+ *   npm run test:e2e           # headless run (chromium)
+ *   npm run test:e2e:all       # chromium + firefox + webkit
  *   npm run test:e2e:ui        # Playwright Test UI (debugging)
  *   npm run test:e2e:headed    # watch the browser
  */
-export default definePlaywrightConfig({
-  projects: [
-    {
-      name: 'chromium',
-      use: {
-        ...devices['Desktop Chrome'],
-        viewport: { width: 1280, height: 900 },
-      },
-    },
-  ],
-});
+export default definePlaywrightConfig();

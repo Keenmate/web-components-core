@@ -28,6 +28,9 @@
     <script type="module">
         import { getEnvironment, classifyDevice, resolvePresentation } from '/src/index.ts';
         import '/test/responsive-fixtures.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
 
         await customElements.whenDefined('fx-rs-layers');
         const map = document.getElementById('rs-map');
@@ -40,8 +43,8 @@
             const env = getEnvironment();
             return { device: classifyDevice(env), breakpoint: env.breakpoint, isTouchPrimary: env.isTouchPrimary, width: env.viewportWidth };
         };
-        window.fx = { getEnvironment, classifyDevice, resolvePresentation, snapshot, probe };
-        document.body.dataset.ready = 'true';
+        window.fixture.fx = { getEnvironment, classifyDevice, resolvePresentation, snapshot, probe };
+        markFixtureReady();
     </script>
 </body>
 </html>

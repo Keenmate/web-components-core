@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // emit() (SPEC §12.5) and before-callbacks (runBeforeCallback / runBeforeCallbackEager):
@@ -10,15 +10,14 @@ import type { Page } from '@playwright/test';
 //     awaited, a throw rejects + logs; the eager variant stays synchronous for a sync hook.
 //
 // Fixture: test/events.html (elements from test/interaction-fixtures.ts). Steps are read from
-// window.fx.log.
+// window.fixture.fx.log.
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fx.steps() as string[]);
-const reset = (page: Page) => page.evaluate(() => (window as any).fx.reset());
-const lastEvent = (page: Page) => page.evaluate(() => (window as any).lastEvent);
+const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
+const reset = (page: Page) => page.evaluate(() => (window as any).fixture.fx.reset());
+const lastEvent = (page: Page) => page.evaluate(() => (window as any).fixture.lastEvent);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/events.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'events');
 });
 
 test.describe('emit()', () => {
@@ -47,7 +46,7 @@ test.describe('emit()', () => {
 
   test('a throwing twin is logged and the DOM event still fires', async ({ page }) => {
     await page.evaluate(() => {
-      (window as any).shouldTwinThrow = true;
+      (window as any).fixture.shouldTwinThrow = true;
       (document.getElementById('emitter') as any).controller.fire('ping');
     });
     expect(await steps(page)).toEqual([
@@ -59,7 +58,7 @@ test.describe('emit()', () => {
       'bubbled to parent div',
       'document listener',
     ]);
-    const errors = await page.evaluate(() => (window as any).fx.log.filter((e: any) => e.step === 'console.error'));
+    const errors = await page.evaluate(() => (window as any).fixture.fx.log.filter((e: any) => e.step === 'console.error'));
     expect(errors[0].detail).toContain('fixture: onPing twin threw');
   });
 
@@ -93,7 +92,7 @@ test.describe('before-callbacks', () => {
   /** Install a beforeRenameCallback (by mode) that logs its call, then rename('alpha'). */
   const rename = (page: Page, mode: string) =>
     page.evaluate(async (mode) => {
-      const fx = (window as any).fx;
+      const fx = (window as any).fixture.fx;
       const el = document.getElementById('guarded') as any;
       const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
       const hooks: Record<string, ((ctx: unknown) => unknown) | null> = {
@@ -136,7 +135,7 @@ test.describe('before-callbacks', () => {
     expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'renamed', 'item-rename event']);
     await expect(label(page, 'alpha')).toHaveText('Approved name');
     // ctx carries the element (withContext).
-    const hook = await page.evaluate(() => (window as any).fx.log.find((e: any) => e.step === 'beforeRenameCallback'));
+    const hook = await page.evaluate(() => (window as any).fixture.fx.log.find((e: any) => e.step === 'beforeRenameCallback'));
     expect(hook.detail).toBe('true');
   });
 
@@ -146,7 +145,7 @@ test.describe('before-callbacks', () => {
 
     expect(await rename(page, 'throw')).toBe(false);
     expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'console.error']);
-    const err = await page.evaluate(() => (window as any).fx.log.find((e: any) => e.step === 'console.error'));
+    const err = await page.evaluate(() => (window as any).fixture.fx.log.find((e: any) => e.step === 'console.error'));
     expect(err.detail).toContain('fixture: beforeRenameCallback threw');
   });
 
@@ -155,7 +154,7 @@ test.describe('before-callbacks', () => {
     const select = (mode: string, id: string) =>
       page.evaluate(
         ([mode, id]) => {
-          const fx = (window as any).fx;
+          const fx = (window as any).fixture.fx;
           const el = document.getElementById('guarded') as any;
           const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
           const hooks: Record<string, () => unknown> = {

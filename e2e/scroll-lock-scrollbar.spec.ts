@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // lockBodyScroll (SPEC §12.9) scrollbar compensation in a real browser. Fixtures:
 // test/scroll-lock.html (desktop, tall page) and test/scroll-lock-phone.html (phone, page wider
@@ -14,15 +14,14 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 // horizontal overflow (web-grid phone sheets saw a 651px padding-right).
 test.describe('desktop: a classic scrollbar', () => {
   test('is compensated, and the content does not shift', async ({ page }) => {
-    await page.goto('/test/scroll-lock.html');
-    await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+    await loadFixture(page, 'scroll-lock');
     const result = await page.evaluate(() => {
       const root = document.documentElement;
       const scrollbar = window.innerWidth - root.clientWidth;
       const markerWidth = () => document.getElementById('marker')!.getBoundingClientRect().width;
       const widthBefore = markerWidth();
       const paddingBefore = parseFloat(getComputedStyle(document.body).paddingRight);
-      const release = (window as any).core.lockBodyScroll();
+      const release = (window as any).fixture.core.lockBodyScroll();
       const padding = document.body.style.paddingRight;
       const widthLocked = markerWidth();
       release();
@@ -39,8 +38,7 @@ test.describe('phone: a page wider than the screen', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 3 });
 
   test('no padding-right while locked, and the layout does not shift', async ({ page }) => {
-    await page.goto('/test/scroll-lock-phone.html');
-    await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+    await loadFixture(page, 'scroll-lock-phone');
     const result = await page.evaluate(() => {
       const root = document.documentElement;
       const marker = document.getElementById('marker')!;
@@ -48,7 +46,7 @@ test.describe('phone: a page wider than the screen', () => {
       const overflow = window.innerWidth - root.clientWidth;
       const before = rect();
       const paddingBefore = getComputedStyle(document.body).paddingRight;
-      const release = (window as any).core.lockBodyScroll();
+      const release = (window as any).fixture.core.lockBodyScroll();
       const padding = getComputedStyle(document.body).paddingRight;
       const inline = document.body.style.paddingRight;
       const locked = rect();

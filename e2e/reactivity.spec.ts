@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 // Reactivity of the input table (SPEC §5 / §6 / §12.7): `on: 'update'` inputs send
@@ -10,11 +10,10 @@ import type { Page } from './fixtures';
 //
 // Fixture: test/reactivity.html (elements in test/reactivity-fixtures.ts)
 
-const PAGE = '/test/reactivity.html';
+const PAGE = 'reactivity';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await page.waitForFunction(() => document.body.dataset.ready !== undefined);
+  await loadFixture(page, PAGE);
 });
 
 type HookCall = { hook: 'reinit' | 'update'; partial?: Record<string, unknown> };
@@ -29,7 +28,7 @@ async function run<R = unknown>(page: Page, id: string, body: string): Promise<{
       const AsyncFn = Object.getPrototypeOf(async () => {}).constructor;
       const el = document.getElementById(id)!;
       let out: unknown;
-      const calls = await (window as any).recordHooks(el, async (calls: unknown[]) => {
+      const calls = await (window as any).fixture.recordHooks(el, async (calls: unknown[]) => {
         out = await new AsyncFn('el', 'calls', body)(el, calls);
       });
       return { calls, out: out as any };

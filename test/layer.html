@@ -26,6 +26,10 @@
     <input id="page-field" aria-label="page field">
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { startModalSession, startPanelSession, animateOut, SHEET_CHROME_CSS, adoptStyles, createSheetHeader, registerComponent, createCustomStyles } from '/src/index.ts';
         import { createLayer } from '/src/positioning/index.ts';
 
@@ -39,18 +43,18 @@
                      :host([data-theme="dark"]) .cover { outline: 3px solid black; }
                      @layer component { :host([data-theme="dark"]) { color-scheme: dark; } }
                      .cover { border-color: var(--fx-instance-border, transparent); border-style: solid; border-width: 2px; }`;
-        window.__openCover = () => {
+        window.fixture.openCover = () => {
             const layer = createLayer(host, { css: CSS, className: 'cover', cssVars: ['--fx-instance-border'] });
             layer.element.textContent = 'drop files here';
             const r = host.getBoundingClientRect();
             layer.place({ top: r.top, left: r.left, width: r.width, height: 120 });
-            window.__layer = layer;
+            window.fixture.layer = layer;
         };
-        window.__openInTransformed = () => {
+        window.fixture.openInTransformed = () => {
             const box = document.getElementById('transformed');
             const layer = createLayer(host, { container: box, className: 'cover', css: CSS });
             layer.place({ top: 300, left: 100, width: 50, height: 20 });
-            window.__layer2 = layer;
+            window.fixture.layer2 = layer;
         };
 
         // G2: a component's custom CSS (page-wide + instance) reaches its layer via customStylesOptions.
@@ -64,12 +68,12 @@
             setInstanceCss(css) { this.instanceCss = css; this.styles.refresh(); }
         }
         registerComponent('fx-layer-styled', FxLayerStyled, { config: { name: 'fx', version: '0.0.0' } });
-        window.__openStyledLayer = () => {
+        window.fixture.openStyledLayer = () => {
             const el = document.getElementById('styled');
             const layer = createLayer(el, { className: 'ghost', customStylesOptions: el.customStylesOptions });
             layer.element.textContent = 'ghost';
             layer.place({ top: 400, left: 10, width: 100, height: 30 });
-            window.__styledLayer = layer;
+            window.fixture.styledLayer = layer;
         };
 
         adoptStyles(document, SHEET_CHROME_CSS);
@@ -89,7 +93,7 @@
         };
         document.getElementById('open-drawer').addEventListener('click', () => openDrawer('end'));
         document.getElementById('open-drawer-rtl').addEventListener('click', () => openDrawer('start', 'rtl'));
-        window.__panelReasons = [];
+        window.fixture.panelReasons = [];
         document.getElementById('open-panel-drawer').addEventListener('click', (e) => {
             const panel = document.createElement('div');
             panel.className = 'km-drawer km-drawer--end';
@@ -102,7 +106,7 @@
             };
             const session = startPanelSession(panel, {
                 trigger: e.currentTarget,
-                dismissCallback: (reason) => { window.__panelReasons.push(reason); close(); },
+                dismissCallback: (reason) => { window.fixture.panelReasons.push(reason); close(); },
             });
             panel.querySelector('#panel-close').addEventListener('click', close);
         });
@@ -122,6 +126,8 @@
             document.body.append(sheet);
             const session = startModalSession(sheet, { dismissCallback: close, shouldFitToVisibleViewport: true });
         });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

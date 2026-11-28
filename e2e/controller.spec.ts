@@ -1,7 +1,7 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 test('the facade answers empty before the build, forwards after it, rides on event details, hides the engine', async ({ page }) => {
-  await page.goto('/test/controller.html');
+  await loadFixture(page, 'controller');
   const result = await page.evaluate(async () => {
     type C = { increment(): number; count: number };
     const el = document.getElementById('counter') as HTMLElement & { controller: C; release(): void; whenReady(): Promise<void>; bump(): void };

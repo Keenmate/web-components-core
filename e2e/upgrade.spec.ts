@@ -1,19 +1,18 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // Upgrade order in a real browser (review 2026-11-03, WP3): the custom-element reaction
 // queue — constructor, the replay of the initial attributes, connectedCallback,
 // formDisabledCallback — is browser behaviour jsdom only approximates.
 //
-// Fixture: test/upgrade.html (exposes core on window.core)
+// Fixture: test/upgrade.html (exposes core on window.fixture.core)
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/upgrade.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'upgrade');
 });
 
 test('properties assigned before upgrade win over the initial attributes; core properties too', async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { BlissElement, define, toText } = (window as any).core;
+    const { BlissElement, define, toText } = (window as any).fixture.core;
     class PreUpgrade extends BlissElement {
       static inputs = [{ configKey: 'label', attribute: 'label', converter: toText({ default: '' }) }];
     }
@@ -47,7 +46,7 @@ test('properties assigned before upgrade win over the initial attributes; core p
 
 test('a setAttribute() after upgrade but before the first connect still applies', async ({ page }) => {
   const label = await page.evaluate(() => {
-    const { BlissElement, define, toText } = (window as any).core;
+    const { BlissElement, define, toText } = (window as any).fixture.core;
     class Detached extends BlissElement {
       static inputs = [{ configKey: 'label', attribute: 'label', converter: toText({ default: '' }) }];
     }
@@ -64,7 +63,7 @@ test('a setAttribute() after upgrade but before the first connect still applies'
 
 test('appended into a <fieldset disabled>: the first build already sees it disabled, and update() never runs first', async ({ page }) => {
   const result = await page.evaluate(() => {
-    const { BlissElement, define, toBool } = (window as any).core;
+    const { BlissElement, define, toBool } = (window as any).fixture.core;
     const calls: string[] = [];
     class Fielded extends BlissElement {
       static formAssociated = true;
@@ -94,7 +93,7 @@ test('the component\'s own accessors (value, items) assigned before upgrade reac
   // A string, so Playwright doesn't transpile the #private field the setter writes (the real case:
   // a setter that needs the subclass constructed).
   const result = await page.evaluate(`(async () => {
-    const { BlissElement, define } = window.core;
+    const { BlissElement, define } = window.fixture.core;
     class OwnValue extends BlissElement {
       #value = [];
       built = null;

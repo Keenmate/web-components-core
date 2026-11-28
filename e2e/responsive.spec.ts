@@ -1,4 +1,4 @@
-import { test, expect, devices } from './fixtures';
+import { test, expect, devices, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 /**
@@ -25,12 +25,11 @@ import type { Page } from './fixtures';
  * (both carry the viewport meta tag so touch emulation applies — SPEC §12.7).
  */
 
-const ENV = '/test/environment.html';
-const RESP = '/test/responsive.html';
+const ENV = 'environment';
+const RESP = 'responsive';
 
-async function open(page: Page, url: string): Promise<void> {
-  await page.goto(url);
-  await expect(page.locator('body[data-ready="true"]')).toHaveCount(1);
+async function open(page: Page, area: string): Promise<void> {
+  await loadFixture(page, area);
 }
 
 type Snap = { device: string; breakpoint: string; isTouchPrimary: boolean; width: number };
@@ -52,11 +51,11 @@ type El = HTMLElement & Record<string, unknown> & {
   whenSettled(): Promise<void>;
 };
 
-const snapshot = (page: Page) => page.evaluate(() => (window as unknown as { fx: Fx }).fx.snapshot());
-const counts = (page: Page) => page.evaluate(() => ({ ...(window as unknown as { fx: Fx }).fx.counts }));
+const snapshot = (page: Page) => page.evaluate(() => (window as any).fixture.fx.snapshot());
+const counts = (page: Page) => page.evaluate(() => ({ ...(window as any).fixture.fx.counts }));
 const livePresentation = (page: Page, map: Record<string, string>) =>
   page.evaluate((m) => {
-    const { fx } = window as unknown as { fx: Fx };
+    const { fx } = (window as unknown as { fixture: { fx: Fx } }).fixture;
     return fx.resolvePresentation('auto', fx.getEnvironment(), m);
   }, map);
 
@@ -75,6 +74,9 @@ const LAYER_KEYS = ['accent', 'density', 'label', 'badge'] as const;
 
 // Desktop Chrome project (1280 × 900, mouse) unless a describe block emulates touch.
 test.describe('desktop (mouse)', () => {
+  // The breakpoint tests move the lines around this width (1300 → mobile, defaults → desktop).
+  test.use({ viewport: { width: 1280, height: 900 } });
+
   test('RS01: snapshot — mouse device is desktop at any width; breakpoint follows the width', async ({ page }) => {
     await open(page, ENV);
     expect(await snapshot(page)).toMatchObject({ device: 'desktop', breakpoint: 'desktop', isTouchPrimary: false });
@@ -103,7 +105,7 @@ test.describe('desktop (mouse)', () => {
   test('RS01: classifyDevice on simulated snapshots — touch short side decides, mouse is desktop', async ({ page }) => {
     await open(page, ENV);
     const classes = await page.evaluate(() => {
-      const { fx } = window as unknown as { fx: Fx };
+      const { fx } = (window as unknown as { fixture: { fx: Fx } }).fixture;
       return ['phone-portrait', 'phone-landscape', 'ipad-portrait', 'desktop-narrowed', 'desktop', 'tablet-landscape-keyboard'].map((n) =>
         fx.classifyDevice(fx.sim(n)),
       );
@@ -113,9 +115,9 @@ test.describe('desktop (mouse)', () => {
 
   test('RS01: configureBreakpoints moves the lines globally; restoring the defaults restores the bucket', async ({ page }) => {
     await open(page, ENV);
-    await page.evaluate(() => (window as unknown as { fx: Fx }).fx.configureBreakpoints({ mobile: 1300, tablet: 1600, desktop: Infinity }));
+    await page.evaluate(() => (window as any).fixture.fx.configureBreakpoints({ mobile: 1300, tablet: 1600, desktop: Infinity }));
     expect((await snapshot(page)).breakpoint).toBe('mobile');
-    await page.evaluate(() => (window as unknown as { fx: Fx }).fx.resetBreakpoints());
+    await page.evaluate(() => (window as any).fixture.fx.resetBreakpoints());
     expect((await snapshot(page)).breakpoint).toBe('desktop');
   });
 
@@ -124,7 +126,7 @@ test.describe('desktop (mouse)', () => {
     const resolve = (mode: string, map: Record<string, string>) =>
       page.evaluate(
         ([m, mp]) => {
-          const { fx } = window as unknown as { fx: Fx };
+          const { fx } = (window as unknown as { fixture: { fx: Fx } }).fixture;
           const envs = ['phone-portrait', 'ipad-portrait', 'desktop'].map((n) => fx.sim(n));
           return [...envs, fx.getEnvironment()].map((e) => fx.resolvePresentation(m as string, e, mp as Record<string, string>));
         },
@@ -153,7 +155,7 @@ test.describe('desktop (mouse)', () => {
       el.setAttribute('columns', '5');
       await el.whenSettled();
     });
-    expect(await page.evaluate(() => (window as unknown as { fx: Fx }).fx.probe.base?.columns)).toBe(5);
+    expect(await page.evaluate(() => (window as any).fixture.fx.probe.base?.columns)).toBe(5);
     expect((await eff(page, 'rs-map', ['columns'])).columns).toBe(1);
 
     await page.setViewportSize({ width: 1280, height: 900 });

@@ -23,13 +23,17 @@
     <output id="log"></output>
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { createPointerDrag, observePageDrag, setDropActiveState } from '/src/index.ts';
         const list = document.getElementById('list');
         let items = Array.from({ length: 30 }, (_, i) => `Item ${i}`);
         const render = () => { list.innerHTML = items.map((t) => `<li data-key="${t}">${t}</li>`).join(''); };
         render();
         const log = [];
-        window.__log = log;
+        window.fixture.log = log;
 
         customElements.define('fx-shadow-target', class extends HTMLElement {
             connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<div id="inner" style="padding:8px;background:#fde">inside a shadow root</div>'; }
@@ -61,6 +65,8 @@
 
         const zone = document.getElementById('zone');
         observePageDrag({ onDropActiveChange: (isDropActive) => setDropActiveState(zone, null, isDropActive) });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

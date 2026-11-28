@@ -1,13 +1,13 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // The system clipboard is never touched (headless Chromium on Windows shares it): the fixture captures
 // navigator.clipboard.writeText and execCommand('copy'), and a paste is a constructed ClipboardEvent.
-const PAGE = '/test/clipboard.html';
+const PAGE = 'clipboard';
 const TEXT = 'row 1\tvalue\nrow 2\tvalue';
-const written = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __written: string[] }).__written);
+const written = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).fixture.written);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
 });
 
 test('copyText through the Clipboard API', async ({ page }) => {

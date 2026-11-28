@@ -22,8 +22,9 @@
     <script type="module">
         import { createPopover, createTooltip } from '/src/positioning/index.ts';
         import { openMenu } from '/src/menu/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
         window.fixture = { createPopover, createTooltip, openMenu };
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

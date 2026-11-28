@@ -17,18 +17,22 @@
     <output id="pasted"></output>
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { copyText, readPasteText } from '/src/index.ts';
         // Capture instead of writing the real clipboard.
-        window.__written = [];
+        window.fixture.written = [];
         let isBroken = false;
         Object.defineProperty(navigator, 'clipboard', {
             configurable: true,
-            value: { writeText: (t) => (isBroken ? Promise.reject(new Error('denied')) : (window.__written.push(`api:${t}`), Promise.resolve())) },
+            value: { writeText: (t) => (isBroken ? Promise.reject(new Error('denied')) : (window.fixture.written.push(`api:${t}`), Promise.resolve())) },
         });
         document.execCommand = (cmd) => {
             if (cmd !== 'copy') return false;
             const el = document.activeElement;
-            window.__written.push(`exec:${el.value.slice(el.selectionStart, el.selectionEnd)}`);
+            window.fixture.written.push(`exec:${el.value.slice(el.selectionStart, el.selectionEnd)}`);
             return true;
         };
         document.getElementById('break-api').addEventListener('change', (e) => { isBroken = e.target.checked; });
@@ -40,6 +44,8 @@
             e.preventDefault();
             document.getElementById('pasted').textContent = JSON.stringify(readPasteText(e));
         });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

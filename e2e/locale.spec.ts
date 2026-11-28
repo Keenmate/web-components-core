@@ -1,11 +1,11 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
-const PAGE = '/test/locale.html';
+const PAGE = 'locale';
 
 test.use({ locale: 'en-US' });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   await expect(page.locator('#a .month')).toHaveText('January');
 });
 
@@ -62,7 +62,7 @@ test('shouldEscapeLabels: an HTML label becomes text', async ({ page }) => {
 
 test('parseNumber with the resolved separators', async ({ page }) => {
   const parse = (text: string, locale: string): Promise<number | null> =>
-    page.evaluate(([t, l]) => (window as unknown as { __parseNumber(t: string, s: object): number | null }).__parseNumber(t, { locale: l }), [text, locale]);
+    page.evaluate(([t, l]) => (window as any).fixture.parseNumber(t, { locale: l }), [text, locale]);
   expect(await parse('1 234,5', 'cs-CZ')).toBe(1234.5);
   expect(await parse('1.234,5', 'de-DE')).toBe(1234.5);
   expect(await parse('1,234.5', 'en-US')).toBe(1234.5);

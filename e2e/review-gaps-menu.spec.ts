@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // Review 2026-11-03 A-27 (e2e gaps of /menu openMenu, SPEC §12.13), in a real browser:
@@ -15,12 +15,11 @@ import type { Page } from '@playwright/test';
 const opener = (page: Page, id: string) => page.locator(`#${id}`).locator('button.open');
 const menus = (page: Page, id: string) => page.locator(`#${id}`).locator('.km-menu');
 const item = (page: Page, id: string, itemId: string) => page.locator(`#${id}`).locator(`.km-menu__item[data-id="${itemId}"]`);
-const closes = (page: Page) => page.evaluate(() => (window as any).closes as string[]);
-const deepFocus = (page: Page) => page.evaluate(() => (window as any).deepFocus() as string | null);
+const closes = (page: Page) => page.evaluate(() => (window as any).fixture.closes as string[]);
+const deepFocus = (page: Page) => page.evaluate(() => (window as any).fixture.deepFocus() as string | null);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/menu-review-gaps.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'menu-review-gaps');
 });
 
 test('RTL: the submenu opens to the left of its owner; ← opens and → goes back', async ({ page }) => {
@@ -109,7 +108,7 @@ test('shadow-DOM opener: Escape and a keyboard-run item return focus inside the 
   await expect(item(page, 'ltr', 'r')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menus(page, 'ltr')).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).ran)).toEqual(['r']);
+  expect(await page.evaluate(() => (window as any).fixture.ran)).toEqual(['r']);
   expect(await deepFocus(page)).toBe('ltr:open');
   expect(await closes(page)).toEqual(['ltr:escape', 'ltr:action']);
 });

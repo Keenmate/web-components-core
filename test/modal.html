@@ -32,13 +32,17 @@
     <div class="tall"></div>
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { startModalSession, registerOverlay, announce } from '/src/index.ts';
-        window.__announce = announce;
+        window.fixture.announce = announce;
         import { promptDialog, confirmDialog } from '/src/dialog/index.ts';
 
         const result = document.getElementById('result');
         const log = [];
-        window.__log = log;
+        window.fixture.log = log;
 
         // A component that renders its own modal panel in its shadow root.
         class FxModalHost extends HTMLElement {
@@ -137,6 +141,8 @@
                 title: 'Delete row?', message: 'This cannot be undone.', isDanger: true, confirmLabel: 'Delete', trigger: e.currentTarget,
             }));
         };
+
+        markFixtureReady();
     </script>
 </body>
 </html>

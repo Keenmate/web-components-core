@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // Container scroll (SPEC §12.15) in a real browser — layout, borders, scrollbars,
 // scroll-padding / scroll-margin, shadow DOM and smooth scrolling, none of which jsdom has:
@@ -16,8 +16,7 @@ import { test, expect, type Page } from './fixtures';
 // Fixture: test/scroll.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/scroll.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'scroll');
 });
 
 /** The row's box relative to the container's visible (client) box. */
@@ -51,7 +50,7 @@ test('finds the light-DOM scroller around a shadow host; the page never moves', 
   const found = await page.evaluate(
     (rowExpr) => {
       const row = eval(rowExpr);
-      const container = (window as any).core.scrollIntoContainer(row, { block: 'center' });
+      const container = (window as any).fixture.core.scrollIntoContainer(row, { block: 'center' });
       return container?.id ?? null;
     },
     SHADOW_ROW(40),
@@ -72,7 +71,7 @@ test('native scrollIntoView moves the page; scrollIntoContainer does not (same r
     const nativeY = window.scrollY;
     window.scrollTo(0, 20);
     document.getElementById('light')!.scrollTop = 0;
-    (window as any).core.scrollIntoContainer(row, { block: 'start' });
+    (window as any).fixture.core.scrollIntoContainer(row, { block: 'start' });
     return { nativeY, ourY: window.scrollY };
   }, SHADOW_ROW(45));
   expect(result.nativeY).not.toBe(20);
@@ -83,37 +82,37 @@ test('a slotted row scrolls the shadow scroller around its slot', async ({ page 
   const scrollerExpr = `document.getElementById('slot-list').shadowRoot.querySelector('.inner')`;
   const rowExpr = `document.querySelector('#slot-list .row[data-i="35"]')`;
   const isInner = await page.evaluate(
-    ([s, r]) => (window as any).core.findScrollContainer(eval(r)) === eval(s),
+    ([s, r]) => (window as any).fixture.core.findScrollContainer(eval(r)) === eval(s),
     [scrollerExpr, rowExpr],
   );
   expect(isInner).toBe(true);
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r), { block: 'start' }), rowExpr);
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r), { block: 'start' }), rowExpr);
   const p = await placement(page, scrollerExpr, rowExpr);
   expect(Math.abs(p.top)).toBeLessThanOrEqual(1);
   expect(p.pageY).toBe(0);
 });
 
 test('nearest: a row below aligns its bottom inside the borders; a visible row stays put', async ({ page }) => {
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r)), SHADOW_ROW(20));
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r)), SHADOW_ROW(20));
   let p = await placement(page, `document.getElementById('light')`, SHADOW_ROW(20));
   expect(Math.abs(p.bottom - p.clientHeight)).toBeLessThanOrEqual(1);
 
   const before = p.scrollTop;
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r)), SHADOW_ROW(18));
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r)), SHADOW_ROW(18));
   p = await placement(page, `document.getElementById('light')`, SHADOW_ROW(18));
   expect(p.scrollTop).toBe(before);
 });
 
 test('scroll-padding-top keeps the row clear of a sticky header', async ({ page }) => {
   const rowExpr = `document.querySelector('#sticky .row[data-i="25"]')`;
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r), { block: 'start' }), rowExpr);
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r), { block: 'start' }), rowExpr);
   const p = await placement(page, `document.getElementById('sticky')`, rowExpr);
   expect(Math.abs(p.top - 40)).toBeLessThanOrEqual(1);
 });
 
 test('scroll-margin-top on the row is honoured', async ({ page }) => {
   const rowExpr = `document.querySelector('#margin .row.target')`;
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r), { block: 'start' }), rowExpr);
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r), { block: 'start' }), rowExpr);
   const p = await placement(page, `document.getElementById('margin')`, rowExpr);
   expect(Math.abs(p.top - 12)).toBeLessThanOrEqual(1);
 });
@@ -127,7 +126,7 @@ test('nearest on a row that is already visible issues no scrollTo at all', async
       count++;
       return (original as any)(...args);
     };
-    const { scrollIntoContainer } = (window as any).core;
+    const { scrollIntoContainer } = (window as any).fixture.core;
     scrollIntoContainer(box.querySelector('.row[data-i="2"]'), { container: box });
     const visibleCalls = count;
     scrollIntoContainer(box.querySelector('.row[data-i="40"]'), { container: box });
@@ -139,7 +138,7 @@ test('nearest on a row that is already visible issues no scrollTo at all', async
 test('right-to-left horizontal scroller: inline start brings a far cell into view', async ({ page }) => {
   const rowExpr = `document.querySelector('#rtl .cell[data-i="15"]')`;
   const found = await page.evaluate(
-    (r) => (window as any).core.scrollIntoContainer(eval(r), { axis: 'x', inline: 'start' })?.id ?? null,
+    (r) => (window as any).fixture.core.scrollIntoContainer(eval(r), { axis: 'x', inline: 'start' })?.id ?? null,
     rowExpr,
   );
   expect(found).toBe('rtl');
@@ -150,10 +149,10 @@ test('right-to-left horizontal scroller: inline start brings a far cell into vie
 
 test('shouldRevealContainer brings a container far down the page into view; off by default', async ({ page }) => {
   const rowExpr = `document.querySelector('#far .row[data-i="30"]')`;
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r), { block: 'center' }), rowExpr);
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r), { block: 'center' }), rowExpr);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
 
-  await page.evaluate((r) => (window as any).core.scrollIntoContainer(eval(r), { block: 'center', shouldRevealContainer: true }), rowExpr);
+  await page.evaluate((r) => (window as any).fixture.core.scrollIntoContainer(eval(r), { block: 'center', shouldRevealContainer: true }), rowExpr);
   const inView = await page.evaluate((r) => {
     const box = document.getElementById('far')!.getBoundingClientRect();
     const row = (eval(r) as HTMLElement).getBoundingClientRect();
@@ -168,7 +167,7 @@ test('shouldRevealContainer brings a container far down the page into view; off 
 test('no container → the page gets the same request: block center centres the row in the window', async ({ page }) => {
   const result = await page.evaluate(() => {
     const row = document.getElementById('page-row')!;
-    const container = (window as any).core.scrollIntoContainer(row, { block: 'center' });
+    const container = (window as any).fixture.core.scrollIntoContainer(row, { block: 'center' });
     const rect = row.getBoundingClientRect();
     return { container, offset: (rect.top + rect.bottom) / 2 - document.documentElement.clientHeight / 2, y: window.scrollY };
   });
@@ -182,7 +181,7 @@ test('an element inside an iframe: its scroller is found and scrolled, the page 
     const frameDoc = (document.getElementById('frame') as HTMLIFrameElement).contentDocument!;
     const box = frameDoc.getElementById('box')!;
     const row = box.querySelector('.row[data-i="30"]')!;
-    const { findScrollContainer, scrollIntoContainer } = (window as any).core;
+    const { findScrollContainer, scrollIntoContainer } = (window as any).fixture.core;
     const found = findScrollContainer(row) === box;
     const scrolled = scrollIntoContainer(row, { block: 'start' }) === box;
     return { found, scrolled, scrollTop: box.scrollTop, pageY: window.scrollY };
@@ -192,7 +191,7 @@ test('an element inside an iframe: its scroller is found and scrolled, the page 
 
 test('scrollContainerToBox: a virtual-list row by index (not rendered), same block rules, synchronous', async ({ page }) => {
   const result = await page.evaluate(() => {
-    const core = (window as any).core;
+    const core = (window as any).fixture.core;
     const box = document.createElement('div');
     box.style.cssText = 'height:200px;overflow:auto;scroll-padding-top:10px';
     const spacer = document.createElement('div');

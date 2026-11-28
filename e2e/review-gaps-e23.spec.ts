@@ -1,17 +1,16 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // Review 2026-11-03 E-23 (e2e part): browser semantics jsdom only approximates.
 //
-// Fixture: test/upgrade.html (a blank page that exposes core on window.core)
+// Fixture: test/upgrade.html (a blank page that exposes core on window.fixture.core)
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/upgrade.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'upgrade');
 });
 
 test('E-23 e2e #2: moving a form-associated element between fieldsets flips disabled without a rebuild', async ({ page }) => {
   const result = await page.evaluate(() => {
-    const { BlissElement, define, toBool } = (window as any).core;
+    const { BlissElement, define, toBool } = (window as any).fixture.core;
     const calls: string[] = [];
     class Moved extends BlissElement {
       static formAssociated = true;
@@ -54,7 +53,7 @@ test('E-23 e2e #2: moving a form-associated element between fieldsets flips disa
 
 test('E-23 #12: adoptNode into an iframe document adopts the motion presets there; no removedCallback', async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { BlissElement, define } = (window as any).core;
+    const { BlissElement, define } = (window as any).fixture.core;
     let removed = 0;
     const calls: string[] = [];
     class Travelling extends BlissElement {

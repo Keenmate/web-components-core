@@ -20,6 +20,7 @@
 
     <script type="module">
         import { BlissElement, define, toText } from '/src/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         const DEFAULT_CLASS = 'focus-default';
 
@@ -55,7 +56,7 @@
         }
         define('fx-nullclear', FxNullclear);
         await Promise.all([...document.querySelectorAll('fx-nullclear')].map((el) => el.whenReady()));
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

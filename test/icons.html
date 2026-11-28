@@ -21,6 +21,7 @@
     <script type="module">
         import { renderIcon, ICON_CSS, adoptStyles, BlissElement, define, toObject, isIconMap } from '/src/index.ts';
         import { openMenu } from '/src/menu/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
         adoptStyles(document, ICON_CSS);
         // The page-wide hook maps app names; null = not mine. Built-ins never reach it.
         window.components = window.components ?? {};
@@ -52,6 +53,8 @@
             }
         }
         define('fx-iconed', FxIconed);
+
+        markFixtureReady();
     </script>
 </body>
 </html>

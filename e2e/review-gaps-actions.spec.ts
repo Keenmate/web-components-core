@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // Review 2026-11-03 A-27 (e2e gap of /actions, SPEC §12.12): one item object shared by two
@@ -9,12 +9,11 @@ import type { Page } from '@playwright/test';
 // Fixture: test/actions-shared.html (two <fx-toolbar> from test/interaction-fixtures.ts with
 // the same items array).
 
-const log = (page: Page) => page.evaluate(() => (window as any).fx.log.map((e: any) => `${e.step}|${e.detail}`) as string[]);
+const log = (page: Page) => page.evaluate(() => (window as any).fixture.fx.log.map((e: any) => `${e.step}|${e.detail}`) as string[]);
 const slow = (page: Page, bar: string) => page.locator(`#${bar}`).locator('.bar button[data-id="slow"]');
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/actions-shared.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'actions-shared');
 });
 
 test('a shared item runs in both instances at once; each instance guards only its own run', async ({ page }) => {

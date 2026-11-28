@@ -13,6 +13,7 @@
 
     <script type="module">
         import { BlissElement, define, createControllerFacade } from '/src/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
         class Engine {
             count = 0;
             increment() { return ++this.count; }
@@ -32,6 +33,8 @@
             bump() { this.emit('changed', { count: this.controller.increment() }); }
         }
         define('fx-counter', FxCounter);
+
+        markFixtureReady();
     </script>
 </body>
 </html>

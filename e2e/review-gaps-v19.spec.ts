@@ -15,7 +15,6 @@ test.use({ launchOptions: { ignoreDefaultArgs: ['--hide-scrollbars'] } });
 
 async function gotoReady(page: Page, url: string): Promise<void> {
   await page.goto(url);
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
 }
 
 /** Put one motion-probe inside a plain (non-Bliss) shadow root under `wrapperHtml`'s #slot; read it. */
@@ -29,7 +28,7 @@ async function probeInPlainShadow(page: Page, wrapperHtml: string) {
     slot.appendChild(host);
     const root = host.attachShadow({ mode: 'open' });
     root.innerHTML = '<motion-probe></motion-probe>';
-    return (window as any).readProbe(root.querySelector('motion-probe'));
+    return (window as any).fixture.readProbe(root.querySelector('motion-probe'));
   }, wrapperHtml);
 }
 
@@ -72,7 +71,7 @@ test.describe('scroll lock', () => {
       });
     const before = await box();
     await page.evaluate(() => {
-      (window as any).release = (window as any).core.lockBodyScroll();
+      (window as any).release = (window as any).fixture.core.lockBodyScroll();
     });
     expect(await box()).toEqual(before);
     await page.evaluate(() => (window as any).release());
@@ -83,7 +82,7 @@ test.describe('scroll lock', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
     const result = await page.evaluate(async () => {
-      const core = (window as any).core;
+      const core = (window as any).fixture.core;
       const release = core.lockBodyScroll();
       const panel = document.createElement('div');
       panel.style.cssText = 'position: fixed; left: 0; right: 0; top: 0; height: 100dvh; display: flex; flex-direction: column;';

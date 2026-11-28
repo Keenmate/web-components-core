@@ -7,7 +7,7 @@
 </head>
 <body>
     <h1>/search fixture</h1>
-    <p>Targeted by <code>e2e/search.spec.ts</code>. <code>window.runSearch(opts)</code> filters + highlights <code>PLACES</code> into <code>#results</code> like a component's built-in search; the module is on <code>window.search</code>.</p>
+    <p>Targeted by <code>e2e/search.spec.ts</code>. <code>window.fixture.runSearch(opts)</code> filters + highlights <code>PLACES</code> into <code>#results</code> like a component's built-in search; the module is on <code>window.fixture.search</code>.</p>
 
     <div class="fixture">
         <div class="fixture-label">results</div>
@@ -16,25 +16,28 @@
 
     <script type="module">
         import * as search from '/src/search/index.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
         const { createRegexCompiler, findHighlightRanges, matchesSearchTerm, normalizeSearchText, prepareSearchTerm, wrapRanges } = search;
-        window.search = search;
+        window.fixture.search = search;
 
         const escapeHtml = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-        window.escapeHtml = escapeHtml;
+        window.fixture.escapeHtml = escapeHtml;
 
         const PLACES = [
             'Praha', 'Brno', 'České Budějovice', 'Český Krumlov', 'Ústí nad Labem', 'Ústí nad Orlicí',
             'Nové Město nad Metují', 'Nový Jičín', 'Zli\u0301n (NFD)', 'Kraków', 'Łódź', 'Straße des 17. Juni',
         ];
         const regex = createRegexCompiler(); // one per "instance": keeps the last valid pattern
-        window.stats = { prepared: 0 };
+        window.fixture.stats = { prepared: 0 };
 
         /**
          * Built-in search over PLACES: prepare the term, match each item (prepared value passed
          * LAZILY so the spec can see when normalization is skipped), highlight hits into #results.
          * `prepare: 'parts'` installs a getSearchTermCallback that builds a separator-insensitive regex.
          */
-        window.runSearch = ({ term, behavior = 'normalized', match = 'contains', prepare, items = PLACES }) => {
+        window.fixture.runSearch = ({ term, behavior = 'normalized', match = 'contains', prepare, items = PLACES }) => {
             const getSearchTermCallback = prepare === 'parts'
                 ? (t) => {
                     const parts = t.split(/[^a-z0-9]+/i).filter(Boolean);
@@ -45,7 +48,7 @@
             const ul = document.getElementById('results');
             const hits = [];
             ul.innerHTML = items.map((label) => {
-                const prepared = () => { window.stats.prepared++; return normalizeSearchText(label, behavior); };
+                const prepared = () => { window.fixture.stats.prepared++; return normalizeSearchText(label, behavior); };
                 if (!matchesSearchTerm(active, match, prepared, label)) return '';
                 hits.push(label);
                 const r = findHighlightRanges(label, active, { behavior, match });
@@ -53,7 +56,7 @@
             }).join('');
             return { kind: active.kind, hits };
         };
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

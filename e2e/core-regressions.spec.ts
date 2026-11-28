@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // Real-browser regressions for core behaviour jsdom can't reproduce:
 //   - el.form on a non-form-associated BlissElement is null (no throw, no internals attached);
@@ -6,18 +6,17 @@ import { test, expect } from './fixtures';
 //   - one throwing theme listener doesn't stop the others.
 //   - setProperties() warns about a key that isn't an input (a renamed `data` → `nodes` once
 //     left web-treeview's performance page with an empty tree and no error).
-// Each test builds its own elements against core (window.core, loaded from /src).
+// Each test builds its own elements against core (window.fixture.core, loaded from /src).
 //
 // Fixture: test/regressions.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/regressions.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'regressions');
 });
 
 test('el.form is null on a BlissElement that is NOT form-associated (no throw, no internals)', async ({ page }) => {
   const result = await page.evaluate(async () => {
-    const { BlissElement, define } = (window as any).core;
+    const { BlissElement, define } = (window as any).fixture.core;
     class PlainEl extends BlissElement {}
     class FormEl extends BlissElement {
       static formAssociated = true;
@@ -60,7 +59,7 @@ test('el.form is null on a BlissElement that is NOT form-associated (no throw, n
 test('a throwing environment listener does not stop the others (discrete + viewport channels)', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(async () => {
-    const { observeEnvironment, observeViewport } = (window as any).core;
+    const { observeEnvironment, observeViewport } = (window as any).fixture.core;
     const w = window as unknown as { seen: { discrete: string[]; viewport: number[] }; errors: string[] };
     w.seen = { discrete: [], viewport: [] };
     w.errors = [];
@@ -90,7 +89,7 @@ test('a throwing environment listener does not stop the others (discrete + viewp
 
 test('a throwing theme listener does not stop the others', async ({ page }) => {
   await page.evaluate(async () => {
-    const { observeThemeContext } = (window as any).core;
+    const { observeThemeContext } = (window as any).fixture.core;
     const w = window as unknown as { themes: (string | null)[] };
     w.themes = [];
     const a = document.createElement('div');
@@ -108,7 +107,7 @@ test('a throwing theme listener does not stop the others', async ({ page }) => {
 
 test('setProperties() warns about a key that is not an input instead of dropping it silently', async ({ page }) => {
   const result = await page.evaluate(() => {
-    const { BlissElement, define, toText } = (window as any).core;
+    const { BlissElement, define, toText } = (window as any).fixture.core;
     class RenamedEl extends BlissElement {
       static inputs = [{ configKey: 'label', attribute: 'label', converter: toText({ default: '' }) }];
       updates: unknown[] = [];
@@ -138,7 +137,7 @@ test('setProperties() warns about a key that is not an input instead of dropping
 for (const when of ['upgrade', 'defined'] as const) {
   test(`an invalid motion attribute first in markup keeps the attributes after it (${when})`, async ({ page }) => {
     const result = await page.evaluate((when) => {
-      const { BlissElement, define, toText, toInt } = (window as any).core;
+      const { BlissElement, define, toText, toInt } = (window as any).fixture.core;
       const tag = `regression-motion-${when}`;
       class MotionFirst extends BlissElement {
         static inputs = [
@@ -167,7 +166,7 @@ for (const when of ['upgrade', 'defined'] as const) {
 // Review V-15: sizeChanged / observeElementSize report the LAYOUT size, not the transformed box.
 test('observeElementSize reports the layout size of a scaled element (first fire and on resize)', async ({ page }) => {
   const seen = await page.evaluate(async () => {
-    const { observeElementSize } = (window as any).core;
+    const { observeElementSize } = (window as any).fixture.core;
     const el = document.createElement('div');
     el.style.cssText = 'width: 200px; height: 40px; transform: scale(0.5); transform-origin: 0 0';
     document.body.appendChild(el);

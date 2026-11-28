@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // Review 2026-11-03 D-29 — the browser-only positioning / scroll scenarios jsdom can't show:
 //   - a panel inside a transformed / contained ancestor lands on target (shouldUseFixedContainingBlock),
@@ -13,8 +13,7 @@ import { test, expect } from './fixtures';
 // Fixture: test/positioning-gaps.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/positioning-gaps.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'positioning-gaps');
 });
 
 test('shouldUseFixedContainingBlock: a fixed panel inside a transformed, bordered ancestor lands on target, no drift', async ({ page }) => {
@@ -29,8 +28,8 @@ test('shouldUseFixedContainingBlock: a fixed panel inside a transformed, bordere
     const ref = document.getElementById('ref')!;
     const panel = document.getElementById('panel')!;
     const drifts: unknown[] = [];
-    w.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 8, shouldUseFixedContainingBlock: true, onPositionDrift: (d: unknown) => drifts.push(d) });
-    await w.frames(3);
+    w.fixture.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 8, shouldUseFixedContainingBlock: true, onPositionDrift: (d: unknown) => drifts.push(d) });
+    await w.fixture.frames(3);
     const a = ref.getBoundingClientRect();
     const b = panel.getBoundingClientRect();
     return { dx: b.left - a.left, dy: b.top - a.bottom, drifts: drifts.length };
@@ -52,8 +51,8 @@ test('shouldUseFixedContainingBlock: a contain:paint ancestor is recognised — 
     const ref = document.getElementById('ref')!;
     const panel = document.getElementById('panel')!;
     const drifts: unknown[] = [];
-    w.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 8, shouldUseFixedContainingBlock: true, onPositionDrift: (d: unknown) => drifts.push(d) });
-    await w.frames(3);
+    w.fixture.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 8, shouldUseFixedContainingBlock: true, onPositionDrift: (d: unknown) => drifts.push(d) });
+    await w.fixture.frames(3);
     const a = ref.getBoundingClientRect();
     const b = panel.getBoundingClientRect();
     return { dx: b.left - a.left, dy: b.top - a.bottom, drifts: drifts.length };
@@ -77,9 +76,9 @@ test('a real drift (platform says "viewport", a transformed ancestor traps the p
     const culprit = document.getElementById('culprit')!;
     const drifts: any[] = [];
     // A platform that wrongly claims the viewport is the offset parent → real drift.
-    const platform = { ...w.pos.platform, getOffsetParent: () => window };
-    w.pos.anchor(panel, ref, { placement: 'bottom-start', platform, onPositionDrift: (d: unknown) => drifts.push(d) });
-    await w.frames(3);
+    const platform = { ...w.fixture.pos.platform, getOffsetParent: () => window };
+    w.fixture.pos.anchor(panel, ref, { placement: 'bottom-start', platform, onPositionDrift: (d: unknown) => drifts.push(d) });
+    await w.fixture.frames(3);
     const box = culprit.getBoundingClientRect();
     const d = drifts[0];
     return {
@@ -116,8 +115,8 @@ test('no sugar: floating-ui compensates for a transformed ancestor itself — pa
     const ref = document.getElementById('ref')!;
     const panel = document.getElementById('panel')!;
     const drifts: unknown[] = [];
-    w.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 8, onPositionDrift: (d: unknown) => drifts.push(d) });
-    await w.frames(3);
+    w.fixture.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 8, onPositionDrift: (d: unknown) => drifts.push(d) });
+    await w.fixture.frames(3);
     const a = ref.getBoundingClientRect();
     const b = panel.getBoundingClientRect();
     return { dx: b.left - a.left, dy: b.top - a.bottom, drifts: drifts.length };
@@ -138,19 +137,19 @@ test("lockPlacement:'freeze' flips once near the viewport bottom and doesn't jum
       const panel = document.getElementById('panel')!;
       // Put the reference 60px above the viewport bottom: no room below → flip to top.
       window.scrollTo(0, ref.getBoundingClientRect().top + window.scrollY - (innerHeight - 90));
-      await w.frames(2);
+      await w.fixture.frames(2);
       const placements: string[] = [];
       w.handle?.destroy();
-      w.handle = w.pos.anchor(panel, ref, {
+      w.handle = w.fixture.pos.anchor(panel, ref, {
         placement: 'bottom',
         ...(isFrozen ? { lockPlacement: 'freeze' } : {}),
         onPlaced: (p: string) => placements.push(p),
       });
-      await w.frames(3);
+      await w.fixture.frames(3);
       const first = placements.at(-1);
       // Scroll so the reference sits near the TOP: plenty of room below now.
       window.scrollTo(0, ref.getBoundingClientRect().top + window.scrollY - 300);
-      await w.frames(4);
+      await w.fixture.frames(4);
       const a = ref.getBoundingClientRect();
       const b = panel.getBoundingClientRect();
       return { first, last: placements.at(-1), panelAbove: b.bottom <= a.top + 1, gap: a.top - b.bottom };
@@ -178,8 +177,8 @@ test("matchWidth 'min' floors and 'max' caps the panel at the reference width", 
       panel.className = 'fx-panel';
       panel.innerHTML = `<div style="width: ${contentWidth}px; height: 10px"></div>`;
       document.body.append(panel);
-      const h = w.pos.anchor(panel, ref, { matchWidth: mode, shift: false, shouldFlip: false });
-      await w.frames(3);
+      const h = w.fixture.pos.anchor(panel, ref, { matchWidth: mode, shift: false, shouldFlip: false });
+      await w.fixture.frames(3);
       const width = panel.getBoundingClientRect().width;
       h.destroy();
       panel.remove();
@@ -210,8 +209,8 @@ test('maxHeight caps the panel to the space below on a short viewport', async ({
     window.scrollTo(0, 0);
     const ref = document.getElementById('ref')!;
     const panel = document.getElementById('panel')!;
-    w.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 4, shouldFlip: false, maxHeight: { padding: 8 } });
-    await w.frames(3);
+    w.fixture.pos.anchor(panel, ref, { placement: 'bottom-start', offset: 4, shouldFlip: false, maxHeight: { padding: 8 } });
+    await w.fixture.frames(3);
     const b = panel.getBoundingClientRect();
     return { top: b.top, bottom: b.bottom, refBottom: ref.getBoundingClientRect().bottom, vh: innerHeight };
   });
@@ -231,10 +230,10 @@ test('the arrow moves to the bottom edge after a flip to top, pointing at the re
     const panel = document.getElementById('panel')!;
     const arrowEl = document.getElementById('arrow')!;
     window.scrollTo(0, ref.getBoundingClientRect().top + window.scrollY - (innerHeight - 80));
-    await w.frames(2);
+    await w.fixture.frames(2);
     let placed = '';
-    w.pos.anchor(panel, ref, { placement: 'bottom', offset: 8, arrow: { element: arrowEl }, onPlaced: (p: string) => (placed = p) });
-    await w.frames(3);
+    w.fixture.pos.anchor(panel, ref, { placement: 'bottom', offset: 8, arrow: { element: arrowEl }, onPlaced: (p: string) => (placed = p) });
+    await w.fixture.frames(3);
     const a = ref.getBoundingClientRect();
     const p = panel.getBoundingClientRect();
     const arrowLeft = parseFloat(arrowEl.style.left);
@@ -263,9 +262,9 @@ test('a tooltip mounted in a ShadowRoot picks up the shadow-scoped CSS and host 
     const shadow = host.attachShadow({ mode: 'open' });
     shadow.innerHTML = `<style>.tip { color: rgb(1, 2, 3); background: var(--tip-bg); }</style><button id="t">trigger</button>`;
     const trigger = shadow.getElementById('t')!;
-    const tip = w.pos.createTooltip({ trigger, content: 'hi', container: shadow, cssClass: 'tip' });
+    const tip = w.fixture.pos.createTooltip({ trigger, content: 'hi', container: shadow, cssClass: 'tip' });
     tip.show();
-    await w.frames(2);
+    await w.fixture.frames(2);
     const cs = getComputedStyle(tip.element);
     return { inShadow: tip.element.getRootNode() === shadow, color: cs.color, bg: cs.backgroundColor };
   });
@@ -277,7 +276,7 @@ test('a tooltip whose trigger is removed while it shows is torn down (real autoU
     const w = window as any;
     const stage = document.getElementById('stage')!;
     stage.innerHTML = `<button id="t" style="margin: 100px">trigger</button>`;
-    w.tip = w.pos.createTooltip({ trigger: document.getElementById('t'), content: 'gone soon', cssClass: 'fx-panel' });
+    w.tip = w.fixture.pos.createTooltip({ trigger: document.getElementById('t'), content: 'gone soon', cssClass: 'fx-panel' });
   });
   await page.locator('#t').hover();
   await expect(page.locator('[role="tooltip"]')).toBeVisible();
@@ -290,7 +289,7 @@ test('Escape dismisses a hovered tooltip without moving the pointer', async ({ p
     const w = window as any;
     const stage = document.getElementById('stage')!;
     stage.innerHTML = `<button id="t" style="margin: 100px">trigger</button>`;
-    w.tip = w.pos.createTooltip({ trigger: document.getElementById('t'), content: 'esc me', cssClass: 'fx-panel' });
+    w.tip = w.fixture.pos.createTooltip({ trigger: document.getElementById('t'), content: 'esc me', cssClass: 'fx-panel' });
   });
   await page.locator('#t').hover();
   await expect(page.locator('[role="tooltip"]')).toBeVisible();
@@ -308,8 +307,8 @@ test('scrollIntoContainer never shifts an overflow:hidden wrapper that has no sc
     const clip = document.getElementById('clip')!;
     const row = document.getElementById('row')!;
     const native = { before: clip.scrollTop };
-    const result = w.core.scrollIntoContainer(row, { block: 'center' });
-    await w.frames(2);
+    const result = w.fixture.core.scrollIntoContainer(row, { block: 'center' });
+    await w.fixture.frames(2);
     return { result, clipTop: clip.scrollTop, before: native.before };
   });
   expect(r.result).toBeNull();
@@ -323,9 +322,9 @@ test('stopAt with no scroller below it leaves the page still (D-04)', async ({ p
     const stage = document.getElementById('stage')!;
     stage.innerHTML = `<div id="root"><div style="height: 2000px"></div><div id="row" style="height: 30px">row</div></div>`;
     window.scrollTo(0, 0);
-    await w.frames(1);
-    const result = w.core.scrollIntoContainer(document.getElementById('row'), { stopAt: document.getElementById('root'), block: 'center' });
-    await w.frames(2);
+    await w.fixture.frames(1);
+    const result = w.fixture.core.scrollIntoContainer(document.getElementById('row'), { stopAt: document.getElementById('root'), block: 'center' });
+    await w.fixture.frames(2);
     return { result, y: window.scrollY };
   });
   expect(r.result).toBeNull();

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // The null-clear engine-config contract (SPEC §6.1): removing a nullable input's attribute
@@ -10,8 +10,7 @@ import type { Page } from '@playwright/test';
 // Fixture: test/nullclear.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/nullclear.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'nullclear');
 });
 
 const setAttr = (page: Page, id: string, value: string | null) =>

@@ -1,10 +1,10 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/text-input.html';
-const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __log: string[] }).__log);
+const PAGE = 'text-input';
+const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).fixture.log);
 
 test('plain typing: one callback per keystroke', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   await page.locator('#search').pressSequentially('ab');
   await page.keyboard.press('Enter');
   expect(await log(page)).toEqual(['text:a', 'text:ab', 'enter:submit']);
@@ -12,7 +12,7 @@ test('plain typing: one callback per keystroke', async ({ page }) => {
 
 test('an IME composition: no callback for the intermediate states, one for the committed text', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'chromium', 'CDP IME');
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   await page.locator('#search').focus();
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Input.imeSetComposition', { text: 'k', selectionStart: 1, selectionEnd: 1 });

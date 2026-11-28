@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /menu openMenu() (SPEC §12.13) on a minimal file list:
@@ -17,10 +17,10 @@ import type { Page } from '@playwright/test';
 // Fixture: test/menu.html (<fx-files> from test/interaction-fixtures.ts). The fixture fits the
 // viewport so nothing scrolls: an open menu closes on any page scroll (reason "scroll").
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fx.steps() as string[]);
-const reset = (page: Page) => page.evaluate(() => (window as any).fx.reset());
+const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
+const reset = (page: Page) => page.evaluate(() => (window as any).fixture.fx.reset());
 const details = (page: Page, step: string) =>
-  page.evaluate((s) => (window as any).fx.log.filter((e: any) => e.step === s).map((e: any) => e.detail) as string[], step);
+  page.evaluate((s) => (window as any).fixture.fx.log.filter((e: any) => e.step === s).map((e: any) => e.detail) as string[], step);
 
 const files = (page: Page) => page.locator('#files');
 const row = (page: Page, name: string) => files(page).locator(`li[data-name="${name}"]`);
@@ -28,8 +28,7 @@ const menus = (page: Page) => files(page).locator('.km-menu');
 const item = (page: Page, text: string) => files(page).locator('.km-menu__item', { hasText: text });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/menu.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'menu');
 });
 
 test('context menu: roles, named divider, disabled + toggle items, a leaf runs the action', async ({ page }) => {
@@ -66,7 +65,7 @@ test('toggle keeps the menu open and re-renders; veto via beforeActionCallback',
   await expect(menus(page)).toHaveCount(0);
   expect(await details(page, 'onClose')).toEqual(['escape']);
 
-  await page.evaluate(() => ((window as any).shouldVetoDelete = true));
+  await page.evaluate(() => ((window as any).fixture.shouldVetoDelete = true));
   await reset(page);
   await row(page, 'report.pdf').click({ button: 'right' });
   await item(page, 'Delete').click();

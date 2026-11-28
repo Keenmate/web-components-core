@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // createPopover() (core /positioning) in a real browser:
 //   - open() mounts the panel portaled into <body>, fixed, below the reference (bottom-start +
@@ -8,8 +8,7 @@ import { test, expect } from './fixtures';
 // Fixture: test/popover.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/popover.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'popover');
 });
 
 test('toggles a portaled panel and closes on outside click', async ({ page }) => {
@@ -18,11 +17,11 @@ test('toggles a portaled panel and closes on outside click', async ({ page }) =>
   const panel = page.locator('.fx-panel');
   await expect(panel).toBeVisible({ timeout: 2000 });
   expect(await panel.evaluate((el) => el.parentElement?.tagName)).toBe('BODY'); // portaled
-  expect(await page.evaluate(() => (window as any).pop.isOpen)).toBe(true);
+  expect(await page.evaluate(() => (window as any).fixture.pop.isOpen)).toBe(true);
 
   await page.mouse.click(5, 300); // outside
   await expect(panel).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).pop.isOpen)).toBe(false);
+  expect(await page.evaluate(() => (window as any).fixture.pop.isOpen)).toBe(false);
 
   await ref.click();
   await expect(panel).toBeVisible();
@@ -52,7 +51,7 @@ test('close() puts back the inline sizes anchor() wrote (maxHeight / matchWidth)
   const sizes = await page.evaluate(async () => {
     const panel = document.createElement('div');
     panel.style.maxHeight = '999px'; // the author's own value
-    const p = (window as any).createPopover({ reference: document.getElementById('ref'), panel, matchWidth: 'exact', maxHeight: true });
+    const p = (window as any).fixture.createPopover({ reference: document.getElementById('ref'), panel, matchWidth: 'exact', maxHeight: true });
     p.open();
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
     const open = { width: panel.style.width, maxHeight: panel.style.maxHeight };
@@ -70,7 +69,7 @@ test('shouldCloseOnScroll hears a scroller inside a shadow root; hidden until pl
     const panel = document.createElement('div');
     panel.textContent = 'inner panel';
     const reasons: string[] = [];
-    const p = (window as any).createPopover({
+    const p = (window as any).fixture.createPopover({
       reference: root.querySelector('.inner-ref'),
       panel,
       container: root,
@@ -101,7 +100,7 @@ test('outside click is decided when the click ends: a page button driving the po
     const ref = document.getElementById('ref')!;
     const panel = document.createElement('div');
     panel.textContent = 'click-time panel';
-    const pop = (window as any).createPopover({ reference: ref, panel, shouldCloseOnOutsideClick: true, offset: 6 });
+    const pop = (window as any).fixture.createPopover({ reference: ref, panel, shouldCloseOnOutsideClick: true, offset: 6 });
     const drive = document.createElement('button');
     drive.id = 'drive';
     drive.textContent = 'scroll the panel (API)';
@@ -129,7 +128,7 @@ test('a reference removed from the page while open takes the panel with it (a re
     const panel = document.createElement('div');
     panel.textContent = 'row panel';
     const reasons: string[] = [];
-    const pop = (window as any).createPopover({ reference: row, panel, onClose: (r: string) => reasons.push(r) });
+    const pop = (window as any).fixture.createPopover({ reference: row, panel, onClose: (r: string) => reasons.push(r) });
     pop.open();
     await new Promise((r) => requestAnimationFrame(() => r(null)));
     row.remove();

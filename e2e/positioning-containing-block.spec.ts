@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // Which CSS makes an ancestor the containing block of a `position: fixed` panel — and does core's
 // getFixedPositionOffsetParent() agree with the browser? (review D-23)
@@ -10,8 +10,7 @@ import { test, expect } from './fixtures';
 // Fixture: test/containing-block.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/containing-block.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'containing-block');
 });
 
 const CASES: Array<[css: string, isTrapping: boolean]> = [
@@ -29,7 +28,7 @@ const CASES: Array<[css: string, isTrapping: boolean]> = [
 
 for (const [css, isTrapping] of CASES) {
   test(`${css}: ${isTrapping ? 'traps' : 'does not trap'} a fixed child, and core agrees`, async ({ page }) => {
-    const result = await page.evaluate((c) => (window as any).probe(c), css);
+    const result = await page.evaluate((c) => (window as any).fixture.probe(c), css);
     expect(result).toEqual({ lightTrapped: isTrapping, shadowTrapped: isTrapping, coreLight: isTrapping, coreShadow: isTrapping });
   });
 }

@@ -1,6 +1,6 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/form-inputs.html';
+const PAGE = 'form-inputs';
 
 type Args = [id: string, name: string | null, values: (string | number)[], format: string | null, opts?: Record<string, unknown>];
 const setValue = (page: Page, ...args: Args): Promise<string | null> =>
@@ -15,8 +15,7 @@ async function submit(page: Page): Promise<[string, string][]> {
 }
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await page.waitForFunction(() => (window as unknown as { __ready?: boolean }).__ready);
+  await loadFixture(page, PAGE);
 });
 
 test('a string value submits as one `name` field (json default)', async ({ page }) => {

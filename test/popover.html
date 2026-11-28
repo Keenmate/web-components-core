@@ -25,14 +25,17 @@
 
     <script type="module">
         import { createPopover } from '/src/positioning/index.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
 
         const ref = document.getElementById('ref');
         const panel = document.createElement('div');
         panel.className = 'fx-panel';
         panel.textContent = 'portaled panel';
         const pop = createPopover({ reference: ref, panel, placement: 'bottom-start', offset: 6, matchWidth: 'exact' });
-        window.pop = pop;
-        window.createPopover = createPopover;
+        window.fixture.pop = pop;
+        window.fixture.createPopover = createPopover;
 
         const root = document.getElementById('shadow-host').attachShadow({ mode: 'open' });
         root.innerHTML = `<div class="scroller" style="height: 80px; overflow: auto; border: 1px solid #ccc">
@@ -43,7 +46,7 @@
             if (!pop.isOpen || e.target === ref || panel.contains(e.target)) return;
             pop.close();
         });
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // core /search helpers in a real browser (prepareSearchTerm → matchesSearchTerm →
@@ -14,13 +14,12 @@ import type { Page } from '@playwright/test';
 // Fixture: test/search.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/search.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'search');
 });
 
 type Opts = { term: string; behavior?: string; match?: string; prepare?: string; items?: string[] };
 const run = (page: Page, opts: Opts) =>
-  page.evaluate((o) => (window as any).runSearch(o) as { kind: string; hits: string[] }, opts);
+  page.evaluate((o) => (window as any).fixture.runSearch(o) as { kind: string; hits: string[] }, opts);
 
 test('accent-insensitive filter + highlight; case-insensitive keeps diacritics', async ({ page }) => {
   expect((await run(page, { term: 'ces' })).hits).toEqual(['České Budějovice', 'Český Krumlov']);
@@ -34,10 +33,10 @@ test('accent-insensitive filter + highlight; case-insensitive keeps diacritics',
 
 test('a lazy prepared value is only computed when the term needs it', async ({ page }) => {
   await run(page, { term: 'brno' });
-  const afterText = await page.evaluate(() => (window as any).stats.prepared);
+  const afterText = await page.evaluate(() => (window as any).fixture.stats.prepared);
   expect(afterText).toBeGreaterThan(0);
   await run(page, { term: '^Br', match: 'regex' });
-  expect(await page.evaluate(() => (window as any).stats.prepared)).toBe(afterText); // regex tests the raw value
+  expect(await page.evaluate(() => (window as any).fixture.stats.prepared)).toBe(afterText); // regex tests the raw value
 });
 
 test('regex keeps the last valid pattern while typing', async ({ page }) => {
@@ -49,7 +48,7 @@ test('regex keeps the last valid pattern while typing', async ({ page }) => {
 
 test('highlight renders the returned NFC text; wrapRanges escapes HTML', async ({ page }) => {
   const r = await page.evaluate(() => {
-    const s = (window as any).search;
+    const s = (window as any).fixture.search;
     const opts = { behavior: 'normalized', match: 'contains' };
     const nfd = 'Zli\u0301n'; // decomposed: i + combining acute
     const hl = s.findHighlightRanges(nfd, s.prepareSearchTerm('zli', { ...opts, regex: s.createRegexCompiler() }), opts);
@@ -59,7 +58,7 @@ test('highlight renders the returned NFC text; wrapRanges escapes HTML', async (
       text: hl.text,
       ranges: hl.ranges,
       html: s.wrapRanges(hl.text, hl.ranges),
-      escaped: s.wrapRanges(hl2.text, hl2.ranges, { escape: (window as any).escapeHtml }),
+      escaped: s.wrapRanges(hl2.text, hl2.ranges, { escape: (window as any).fixture.escapeHtml }),
     };
   });
   expect(r.text).toBe('Zlín'); // NFC
@@ -82,7 +81,7 @@ test('getSearchTermCallback: a RegExp is used raw (separator-insensitive part nu
 
 test('getSearchTermCallback returning an object → no built-in term + objectTermCallback', async ({ page }) => {
   const r = await page.evaluate(() => {
-    const s = (window as any).search;
+    const s = (window as any).fixture.search;
     const seen: unknown[] = [];
     const term = s.prepareSearchTerm('350 02', {
       behavior: 'normalized',

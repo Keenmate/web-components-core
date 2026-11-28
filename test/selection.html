@@ -19,6 +19,7 @@
 
     <script type="module">
         import { createSelection } from '/src/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
         const list = document.getElementById('list');
         const keys = ['Apple', 'Banana', 'Cherry', 'Date', 'Elder', 'Fig'];
         list.innerHTML = keys.map((k) => `<li role="option" data-key="${k}"${k === 'Date' ? ' aria-disabled="true"' : ''}>${k}</li>`).join('');
@@ -36,6 +37,8 @@
             const li = e.target.closest('li');
             if (li) sel.click(li.dataset.key, e);
         });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

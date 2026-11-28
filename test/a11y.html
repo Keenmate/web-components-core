@@ -30,6 +30,7 @@
 
     <script type="module">
         import { createActiveDescendant, createRovingFocus } from '/src/a11y/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         class FxCombo extends HTMLElement {
             connectedCallback() {
@@ -63,6 +64,8 @@
         const vlist = document.getElementById('vlist');
         vlist.innerHTML = Array.from({ length: 40 }, (_, i) => `<div role="option" style="height: 24px">Row ${i}</div>`).join('');
         createRovingFocus(vlist, { getItems: () => [...vlist.children] });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

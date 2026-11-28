@@ -14,6 +14,7 @@
 
     <script type="module">
         import { BlissElement, define, keepScrollAcrossMove } from '/src/index.ts';
+        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
         class FxScrollList extends BlissElement {
             static inputs = [];
             constructor() {
@@ -26,6 +27,8 @@
             }
         }
         define('fx-scroll-list', FxScrollList);
+
+        markFixtureReady();
     </script>
 </body>
 </html>

@@ -1,15 +1,15 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // Review 2026-11-03 A-27 (e2e gap of /search, SPEC §12.11): highlight on labels that are
 // already trusted HTML — highlightHtml() rendered by a real HTML parser: <mark> lands only in
 // text (inside the right element), never in a tag / attribute / entity; the visible text is
-// unchanged. Fixture: test/search.html (the module is on window.search).
+// unchanged. Fixture: test/search.html (the module is on window.fixture.search).
 
 const render = (page: Page, html: string, term: string, match = 'contains') =>
   page.evaluate(
     ({ html, term, match }) => {
-      const s = (window as any).search;
+      const s = (window as any).fixture.search;
       const active = s.prepareSearchTerm(term, { behavior: 'normalized', match, regex: s.createRegexCompiler() });
       const out = s.highlightHtml(html, active, { behavior: 'normalized', match });
       document.getElementById('results')!.innerHTML = `<li>${out}</li>`;
@@ -21,8 +21,7 @@ const render = (page: Page, html: string, term: string, match = 'contains') =>
 const li = (page: Page) => page.locator('#results li');
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/search.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'search');
 });
 
 test('highlightHtml: marks inside the right element, tags / attributes / entities untouched', async ({ page }) => {

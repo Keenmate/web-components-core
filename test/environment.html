@@ -19,6 +19,9 @@
         import {
             getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints, resolvePresentation,
         } from '/src/index.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
 
         const counts = { discrete: 0, continuous: 0 };
         const paint = () => {
@@ -53,8 +56,8 @@
         const resetBreakpoints = () => configureBreakpoints({ mobile: 768, tablet: 1024, desktop: Infinity });
 
         paint();
-        window.fx = { counts, snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints };
-        document.body.dataset.ready = 'true';
+        window.fixture.fx = { counts, snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints };
+        markFixtureReady();
     </script>
 </body>
 </html>

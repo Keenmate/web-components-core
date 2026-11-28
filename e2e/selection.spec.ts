@@ -1,12 +1,12 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/selection.html';
+const PAGE = 'selection';
 
 const selected = (page: Page): Promise<string[]> =>
   page.locator('#list li[aria-selected="true"]').evaluateAll((els) => els.map((el) => el.textContent ?? ''));
 
 test('click / Shift+click / Ctrl+click / Ctrl+Shift+click from real mouse events', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   const item = (name: string) => page.locator('#list li', { hasText: name });
   await item('Banana').click();
   expect(await selected(page)).toEqual(['Banana']);

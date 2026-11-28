@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // 713cb52: core's /dialog + /menu fallbacks follow the @keenmate/base-css-variables contract. With NO
 // base-variables.css on the page, the derived formulas (oklch(from …) / color-mix) must resolve to real
@@ -16,8 +16,7 @@ const SCHEMES = [
 
 async function load(page: Page, scheme: 'light' | 'dark'): Promise<void> {
   await page.emulateMedia({ colorScheme: scheme });
-  await page.goto('/test/dialog.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'dialog');
   await page.evaluate(() => {
     document.documentElement.style.colorScheme = 'light dark';
   });

@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 /**
@@ -19,7 +19,7 @@ import type { Page } from './fixtures';
  * Fixture: test/forms.html
  */
 
-const PAGE = '/test/forms.html';
+const PAGE = 'forms';
 
 type Field = HTMLElement & {
   form: HTMLFormElement | null;
@@ -38,14 +38,13 @@ type Field = HTMLElement & {
 };
 type Fx = { events: string[]; entries(form: HTMLFormElement): string; createBad(): string[]; captureConsole(fn: () => void): Array<{ level: string; text: string }> };
 
-const events = (page: Page) => page.evaluate(() => [...(window as unknown as { fx: Fx }).fx.events]);
+const events = (page: Page) => page.evaluate(() => [...(window as any).fixture.fx.events]);
 const formData = (page: Page, formId: string) =>
-  page.evaluate((id) => (window as unknown as { fx: Fx }).fx.entries(document.getElementById(id) as HTMLFormElement), formId);
+  page.evaluate((id) => (window as any).fixture.fx.entries(document.getElementById(id) as HTMLFormElement), formId);
 const inner = (page: Page, id: string) => page.locator(`#${id} .inner`);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await expect(page.locator('body[data-ready="true"]')).toHaveCount(1);
+  await loadFixture(page, PAGE);
 });
 
 test('FO01: el.form honours form="id"; light-DOM hidden inputs submit; reset; delegated change', async ({ page }) => {
@@ -118,9 +117,9 @@ test('FO02: isDisabled reflects; fieldset never writes isDisabled; disabledChang
   expect(await state()).toMatchObject({ isDisabled: true, attr: true });
   expect((await state()).hooks).toHaveLength(3);
 
-  const first = await page.evaluate(() => (window as unknown as { fx: Fx }).fx.createBad());
+  const first = await page.evaluate(() => (window as any).fixture.fx.createBad());
   expect(first.join('\n')).toContain('must have shouldReflect:true on a form-associated element');
-  expect(await page.evaluate(() => (window as unknown as { fx: Fx }).fx.createBad())).toEqual([]); // checked once per class
+  expect(await page.evaluate(() => (window as any).fixture.fx.createBad())).toEqual([]); // checked once per class
 });
 
 test('FO03: setFormatError blocks submit unless novalidate; messages; null clears', async ({ page }) => {
@@ -138,7 +137,7 @@ test('FO03: setFormatError blocks submit unless novalidate; messages; null clear
   const setErr = (args: [unknown, string?, ('inner' | 'foreign')?], captureWarn = false) =>
     page.evaluate(
       ([a, cap]) => {
-        const { fx } = window as unknown as { fx: Fx };
+        const { fx } = (window as unknown as { fixture: { fx: Fx } }).fixture;
         const el = document.getElementById('f3-el') as unknown as Field;
         const [kind, msg, anchor] = a as [string | null, string | undefined, 'inner' | 'foreign' | undefined];
         const err = kind === null ? null : kind === 'string' ? 'string error' : kind === 'object' ? {} : new Error('boom');

@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // Review 2026-11-03 D-02 (WP6a): a modal <dialog> sits in the browser's top layer, so a panel
 // portaled to <body> rendered UNDER it (and was inert). The default container is now the
@@ -7,8 +7,7 @@ import { test, expect, type Page } from './fixtures';
 // Fixture: test/dialog.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/dialog.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'dialog');
   await page.evaluate(() => (document.getElementById('dlg') as HTMLDialogElement).showModal());
 });
 

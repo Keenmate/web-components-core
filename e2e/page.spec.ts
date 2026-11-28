@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 /**
@@ -23,7 +23,7 @@ import type { Page } from './fixtures';
  * Fixture: test/page-wide.html (inline classic script pre-creates the early registry entry)
  */
 
-const PAGE = '/test/page-wide.html';
+const PAGE = 'page-wide';
 
 type Line = { level: string; text: string };
 type PgEl = HTMLElement & {
@@ -60,7 +60,7 @@ type Fx = {
   loaderState(el: HTMLElement): { isLoading: boolean; drawnBy: string | null; role: string | null; ariaLabel: string | null; children: number };
   hookLog: string[];
 };
-type W = { fx: Fx; components: Reg; __earlyEntry: unknown };
+type W = { fixture: { fx: Fx; earlyEntry: unknown }; components: Reg };
 
 /** Run `body` in the page with (fx, registry, $) and return the console lines it printed. */
 const capture = (page: Page, body: string) =>
@@ -68,22 +68,21 @@ const capture = (page: Page, body: string) =>
     const w = window as unknown as W;
     const $ = (id: string) => document.getElementById(id) as PgEl;
     const fn = new Function('fx', 'reg', '$', src) as (fx: Fx, reg: Reg, d: typeof $) => void;
-    return w.fx.captureConsole(() => fn(w.fx, w.components, $));
+    return w.fixture.fx.captureConsole(() => fn(w.fixture.fx, w.components, $));
   }, body);
-const levels = (page: Page) => page.evaluate(() => (window as unknown as W).fx.levels());
+const levels = (page: Page) => page.evaluate(() => (window as any).fixture.fx.levels());
 const each = (v: string, cats: string[]) => Object.fromEntries(cats.map((c) => [c, v]));
 const FX = ['INIT', 'DATA', 'UI'];
 const CORE = ['ELEMENT', 'ACTIONS', 'MENU', 'THEME'];
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await expect(page.locator('body[data-ready="true"]')).toHaveCount(1);
+  await loadFixture(page, PAGE);
 });
 
 test('PG01: registry entries, non-enumerable globals, adopted early entry, instance tracking, register()', async ({ page }) => {
   const read = () =>
     page.evaluate(() => {
-      const { fx, components: reg, __earlyEntry } = window as unknown as W;
+      const { fixture: { fx, earlyEntry }, components: reg } = window as unknown as W;
       return {
         keys: Object.keys(reg),
         hasLogging: 'logging' in reg,
@@ -93,7 +92,7 @@ test('PG01: registry entries, non-enumerable globals, adopted early entry, insta
         name: reg['fx-pg']!.config.name,
         tagLogging: !!reg['fx-pg']!.logging,
         instances: fx.ids(reg['fx-pg']!.getInstances()),
-        earlyAdopted: reg['fx-pg-early'] === __earlyEntry,
+        earlyAdopted: reg['fx-pg-early'] === earlyEntry,
         earlyNote: reg['fx-pg-early']!.note,
         earlyLogging: !!reg['fx-pg-early']!.logging,
         earlyDefined: !!customElements.get('fx-pg-early'),
@@ -198,7 +197,7 @@ test('PG02: default warn; core messages routed; page switch, per tag, per instan
 test('PG03: loader precedence instance > page > default; throwing hook → default; remove() restores', async ({ page }) => {
   const state = () =>
     page.evaluate(() => {
-      const { fx, components } = window as unknown as W;
+      const { fixture: { fx }, components } = window as unknown as W;
       return {
         a: fx.loaderState(document.getElementById('pg-load-a')!),
         b: fx.loaderState(document.getElementById('pg-load-b')!),
@@ -217,14 +216,14 @@ test('PG03: loader precedence instance > page > default; throwing hook → defau
   await restart('reg.renderLoadingCallback = fx.loaderHooks.page');
   s = await state();
   expect([s.a.drawnBy, s.b.drawnBy]).toEqual(['page', 'page']);
-  expect(await page.evaluate(() => (window as unknown as W).fx.hookLog)).toContain('page hook fx-pg overlay Loading…');
+  expect(await page.evaluate(() => (window as any).fixture.fx.hookLog)).toContain('page hook fx-pg overlay Loading…');
 
   await restart("$('pg-load-b').renderLoadingCallback = fx.loaderHooks.bar");
   s = await state();
   expect([s.a.drawnBy, s.b.drawnBy]).toEqual(['page', 'instance']);
 
   const lines = await restart("$('pg-load-b').renderLoadingCallback = fx.loaderHooks.throw");
-  expect(await page.evaluate(() => (window as unknown as W).fx.hookLog)).toContain('instance cleanup');
+  expect(await page.evaluate(() => (window as any).fixture.fx.hookLog)).toContain('instance cleanup');
   expect(lines).toContainEqual({ level: 'error', text: expect.stringContaining('[FXPG:UI] #pg-load-b renderLoadingCallback threw — drawing the default loader') });
   s = await state();
   expect(s.b.drawnBy).toBe('default');

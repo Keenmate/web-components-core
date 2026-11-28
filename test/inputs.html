@@ -21,9 +21,12 @@
 
     <script type="module">
         import { captureWarnings } from '/test/inputs-fixtures.ts';
-        window.captureWarnings = captureWarnings;
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+        window.fixture.captureWarnings = captureWarnings;
         await Promise.all([...document.querySelectorAll('fx-inputs')].map((el) => el.whenSettled()));
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

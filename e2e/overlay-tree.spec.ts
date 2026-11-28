@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // Overlay tree step 2 (SPEC §12.9, review 2026-11-03 WP8) in a real browser: nested popovers
 // that opt into Escape / outside-press routing.
@@ -6,8 +6,7 @@ import { test, expect, type Page } from './fixtures';
 // Fixture: test/overlay-tree.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/overlay-tree.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'overlay-tree');
   await page.locator('#open-outer').click();
   await page.locator('#open-inner').click();
   await expect(page.locator('#inner')).toBeVisible();

@@ -1,9 +1,9 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
-const PAGE = '/test/tooltip.html';
+const PAGE = 'tooltip';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
 });
 
 // ---------------------------------------------------------------------------
@@ -109,7 +109,7 @@ test('Escape: a focus-shown tooltip in an open routed panel takes the first pres
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel')).toHaveAttribute('hidden');
   await expect(page.locator('#panel-opener')).toBeFocused();
-  expect(await page.evaluate(() => (window as unknown as { escapes: boolean[] }).escapes)).toEqual([true]); // the router stops the second press itself
+  expect(await page.evaluate(() => (window as any).fixture.escapes)).toEqual([true]); // the router stops the second press itself
 });
 
 test('Escape: a hover-shown tooltip in an open routed panel hides together with the panel', async ({ page }) => {
@@ -166,7 +166,7 @@ test.describe('delegated tooltip (selector)', () => {
 test.describe('delegated tooltip, toggle on tap (phone)', () => {
   test.use({ viewport: { width: 900, height: 900 }, isMobile: true, hasTouch: true });
   test('a tap toggles, another cell switches, a tap outside closes', async ({ page }) => {
-    await page.goto(`${PAGE}?tap`);
+    await loadFixture(page, `${PAGE}?tap`);
     const tip = page.locator('fx-cells .cells-tt');
     const cell = (n: number) => page.locator('fx-cells .cell').nth(n - 1);
     await cell(1).tap();
@@ -306,15 +306,15 @@ test.describe('hide on scroll', () => {
     page.evaluate(([boxId, y]) => { document.getElementById(boxId as string)!.scrollTop = y as number; }, [id, top]);
 
   test('default: scrolling the container around the target hides it', async ({ page }) => {
-    await page.evaluate(() => (window as any).scrollTip.show());
+    await page.evaluate(() => (window as any).fixture.scrollTip.show());
     await expect(page.locator('.scroll-tt.is-visible')).toBeVisible();
     await scrollBox(page, 'scroll-box', 30);
     await expect(page.locator('.scroll-tt.is-visible')).toHaveCount(0);
-    expect(await page.evaluate(() => (window as any).scrollTip.isVisible)).toBe(false);
+    expect(await page.evaluate(() => (window as any).fixture.scrollTip.isVisible)).toBe(false);
   });
 
   test('scrolling inside the tooltip keeps it', async ({ page }) => {
-    await page.evaluate(() => (window as any).scrollTip.show());
+    await page.evaluate(() => (window as any).fixture.scrollTip.show());
     const body = page.locator('.scroll-tt.is-visible .scroll-tt-body');
     await expect(body).toBeVisible();
     await body.evaluate((el) => { el.scrollTop = 30; });
@@ -324,7 +324,7 @@ test.describe('hide on scroll', () => {
   });
 
   test('shouldHideOnScroll: false keeps it through the scroll (it follows the target)', async ({ page }) => {
-    await page.evaluate(() => (window as any).scrollKeepTip.show());
+    await page.evaluate(() => (window as any).fixture.scrollKeepTip.show());
     const tip = page.locator('.scroll-keep-tt.is-visible');
     await expect(tip).toBeVisible();
     const before = (await tip.boundingBox())!;
@@ -337,7 +337,7 @@ test.describe('hide on scroll', () => {
   test('a keyboard-focus-shown tooltip stays when its container scrolls (WCAG 1.4.13)', async ({ page }) => {
     await page.locator('#scroll-item').focus();
     await expect(page.locator('.scroll-tt.is-visible')).toBeVisible();
-    expect(await page.evaluate(() => (window as any).scrollTip.isFocusShown)).toBe(true);
+    expect(await page.evaluate(() => (window as any).fixture.scrollTip.isFocusShown)).toBe(true);
     await scrollBox(page, 'scroll-box', 30);
     await page.waitForTimeout(100);
     await expect(page.locator('.scroll-tt.is-visible')).toBeVisible();

@@ -7,7 +7,7 @@
 </head>
 <body>
     <h1>/actions toolbar fixture</h1>
-    <p>Targeted by <code>e2e/actions.spec.ts</code>. Steps are recorded in <code>window.fx.log</code>.</p>
+    <p>Targeted by <code>e2e/actions.spec.ts</code>. Steps are recorded in <code>window.fixture.fx.log</code>.</p>
 
     <div class="fixture">
         <div class="fixture-label">toolbar: add / reset / hello / bold (toggle) / fail / secret (hidden) + a markup button</div>
@@ -18,11 +18,14 @@
 
     <script type="module">
         import '/test/interaction-fixtures.ts';
-        const fx = window.fx;
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+        const fx = window.fixture.fx;
         const el = document.getElementById('bar');
         const wait = (ms) => new Promise((r) => setTimeout(r, ms));
         let isBold = false;
-        window.shouldClickThrow = false;
+        window.fixture.shouldClickThrow = false;
 
         const onClick = (extra) => (d) => {
             fx.step('item onClick', `count ${d.count}`);
@@ -32,7 +35,7 @@
             { action: 'add', text: '+1', onClick: onClick() },
             { action: 'reset', text: 'Reset' },
             { id: 'hello', text: 'Say hello', onClick: onClick(() => {
-                if (window.shouldClickThrow) throw new Error('fixture: onClick threw');
+                if (window.fixture.shouldClickThrow) throw new Error('fixture: onClick threw');
             }) },
             { id: 'bold', text: 'Bold', getIsToggledCallback: () => isBold, onClick: onClick(() => { isBold = !isBold; }) },
             { action: 'fail', text: 'Broken built-in', isDanger: true },
@@ -46,7 +49,7 @@
             async: async () => { await wait(600); },
         };
         /** Pick what beforeActionCallback does; the wrapper logs the call + the trigger's aria-busy. */
-        window.setBeforeMode = (mode) => {
+        window.fixture.setBeforeMode = (mode) => {
             const fn = beforeHooks[mode];
             el.beforeActionCallback = fn && ((d) => {
                 fx.step('beforeActionCallback', `busy=${d.triggerElement?.getAttribute('aria-busy')}`);
@@ -61,7 +64,7 @@
         });
 
         await el.whenReady();
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

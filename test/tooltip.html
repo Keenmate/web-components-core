@@ -95,6 +95,9 @@
         import { createTooltip } from '/src/positioning/index.ts';
         import { BlissElement, define, toText } from '/src/index.ts';
         import { registerOverlay } from '/src/overlay/active-overlay.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
 
         class FxTooltipHost extends BlissElement {
             static inputs = [
@@ -125,7 +128,7 @@
                     <span class="cell" tabindex="0" data-tip="tip 2"><b>2</b></span>
                     <span class="cell" tabindex="0">3</span>
                 </div>`;
-                window.cellsTip = createTooltip({
+                window.fixture.cellsTip = createTooltip({
                     trigger: root,
                     selector: '.cell',
                     content: (cell) => cell.dataset.tip,
@@ -154,14 +157,14 @@
             placement: 'top',
         });
 
-        window.stillTip = createTooltip({
+        window.fixture.stillTip = createTooltip({
             trigger: document.getElementById('still'),
             content: 'no motion',
             cssClass: 'tt still-tt',
             placement: 'top',
         });
 
-        window.edgeTip = createTooltip({
+        window.fixture.edgeTip = createTooltip({
             trigger: document.getElementById('edge'),
             content: 'flipped',
             cssClass: 'tt edge-tt',
@@ -183,21 +186,21 @@
             });
             createTooltip({ trigger: document.getElementById('panel-item'), content: 'panel tooltip', cssClass: 'tt panel-tt', placement: 'top' });
             // What a component sees after the router / tooltip: was the Escape consumed?
-            window.escapes = [];
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.escapes.push(e.defaultPrevented); });
+            window.fixture.escapes = [];
+            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.fixture.escapes.push(e.defaultPrevented); });
         }
 
         {
             const body = document.createElement('div');
             body.className = 'scroll-tt-body';
             body.innerHTML = Array.from({ length: 10 }, (_, i) => `line ${i + 1}`).join('<br>');
-            window.scrollTip = createTooltip({
+            window.fixture.scrollTip = createTooltip({
                 trigger: document.getElementById('scroll-item'),
                 content: body,
                 cssClass: 'tt scroll-tt',
                 placement: 'top',
             });
-            window.scrollKeepTip = createTooltip({
+            window.fixture.scrollKeepTip = createTooltip({
                 trigger: document.getElementById('scroll-keep'),
                 content: 'stays on scroll',
                 cssClass: 'tt scroll-keep-tt',
@@ -212,6 +215,8 @@
             cssClass: 'tt focus-tt',
             placement: 'top',
         });
+
+        markFixtureReady();
     </script>
 </body>
 </html>

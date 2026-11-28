@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // Motion level (SPEC §12.16) in a real browser — computed transition durations, not attributes:
 //   - default = the component's own fallback (0.15s);
@@ -11,8 +11,7 @@ import { test, expect, type Page } from './fixtures';
 // Fixture: test/motion.html (no base-css-variables on the page)
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/motion.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'motion');
 });
 
 /** Build `html` in a fresh container, then read every `motion-probe` (light DOM + one level of shadow). */
@@ -23,7 +22,7 @@ async function probes(page: Page, html: string) {
     document.body.appendChild(box);
     const found = [...box.querySelectorAll('motion-probe')];
     for (const parent of box.querySelectorAll('motion-parent')) found.push(...parent.shadowRoot!.querySelectorAll('motion-probe'));
-    return found.map((p) => (window as any).readProbe(p));
+    return found.map((p) => (window as any).fixture.readProbe(p));
   }, html);
 }
 
@@ -46,16 +45,16 @@ test('the property switches it live', async ({ page }) => {
     const el = document.createElement('motion-probe') as any;
     document.body.appendChild(el);
     el.motion = 'none';
-    const off = (window as any).readProbe(el).duration;
+    const off = (window as any).fixture.readProbe(el).duration;
     el.motion = 'auto';
-    return { off, back: (window as any).readProbe(el).duration, attr: el.hasAttribute('data-motion') };
+    return { off, back: (window as any).fixture.readProbe(el).duration, attr: el.hasAttribute('data-motion') };
   });
   expect(result).toEqual({ off: '0s', back: '0.15s', attr: false });
 });
 
 test('window.components.motion applies page-wide; the element\'s own level wins', async ({ page }) => {
   await page.evaluate(() => {
-    (window as any).core.getPageMotion(); // publishes the accessor
+    (window as any).fixture.core.getPageMotion(); // publishes the accessor
     window.components!.motion = 'none';
   });
   expect(await probes(page, '<motion-probe></motion-probe><motion-probe motion="smooth"></motion-probe>')).toEqual([
@@ -67,7 +66,7 @@ test('window.components.motion applies page-wide; the element\'s own level wins'
 // Review V-10: the page level sits on <html>, so a closer section beats it (closest wins).
 test('closest wins: element, then section, then page (window.components.motion on <html>), then own speed', async ({ page }) => {
   await page.evaluate(() => {
-    (window as any).core.getPageMotion(); // publishes the accessor
+    (window as any).fixture.core.getPageMotion(); // publishes the accessor
     window.components!.motion = 'smooth';
   });
   expect(
@@ -130,7 +129,7 @@ test('the OS reduced-motion setting always wins — even over motion="smooth"', 
 test('JS readers: isMotionOff / readScrollBehavior / readCssDurationMs / readCssLengthPx follow the level', async ({ page }) => {
   const read = () =>
     page.evaluate(() => {
-      const core = (window as any).core;
+      const core = (window as any).fixture.core;
       document.querySelector('#js-readers')?.remove();
       const box = document.createElement('section');
       box.id = 'js-readers';
@@ -161,7 +160,7 @@ test('readCssLengthPx resolves inside a display: none subtree (no layout box)', 
     box.style.display = 'none';
     box.innerHTML = '<motion-probe style="--probe-len: calc(2rem + 4px)"></motion-probe>';
     document.body.appendChild(box);
-    const value = (window as any).core.readCssLengthPx(box.firstElementChild, '--probe-len', -1);
+    const value = (window as any).fixture.core.readCssLengthPx(box.firstElementChild, '--probe-len', -1);
     box.remove();
     return value;
   });

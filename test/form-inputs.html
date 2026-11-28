@@ -21,6 +21,10 @@
     <output id="query"></output>
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { createFormInputs, formatFormValue } from '/src/index.ts';
 
         // A component with a shadow root: the hidden inputs are its LIGHT-DOM children (inside the <form>).
@@ -38,7 +42,7 @@
         }
         customElements.define('fx-field', FxField);
         document.getElementById('query').textContent = location.search;
-        window.__ready = true;
+        markFixtureReady();
     </script>
 </body>
 </html>

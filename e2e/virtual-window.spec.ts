@@ -1,6 +1,6 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/virtual-window.html';
+const PAGE = 'virtual-window';
 
 interface VW {
   range: { start: number; end: number };
@@ -8,11 +8,11 @@ interface VW {
   indexAt(y: number): number;
 }
 const vw = <T>(page: Page, fn: (v: VW) => T): Promise<T> =>
-  page.evaluate(`(${fn.toString()})(window.__vw)`) as Promise<T>;
+  page.evaluate(`(${fn.toString()})(window.fixture.vw)`) as Promise<T>;
 const rowCount = (page: Page): Promise<number> => page.locator('#list .row').count();
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   await expect(page.locator('#list .row').first()).toHaveText('Row 0');
 });
 
@@ -29,7 +29,7 @@ test('wheel scrolling renders the rows under the viewport, positioned where they
   const check = await page.locator('#list').evaluate((list) => {
     const box = list.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + 20, box.top + 150) as HTMLElement;
-    return { text: hit.textContent, index: Number(hit.dataset.index), at: (window as unknown as { __vw: VW }).__vw.indexAt(box.top + 150) };
+    return { text: hit.textContent, index: Number(hit.dataset.index), at: (window as any).fixture.vw.indexAt(box.top + 150) };
   });
   expect(check.text).toBe(`Row ${check.index}`);
   expect(check.at).toBe(check.index); // indexAt agrees with what is painted there

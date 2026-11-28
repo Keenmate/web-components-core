@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
 // anchor() (core /positioning) in a real browser: the floating box is positioned fixed with a
 // resolved left/top that lands at the requested placement + offset, and re-anchoring with new
@@ -7,8 +7,7 @@ import { test, expect } from './fixtures';
 // Fixture: test/anchor.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/anchor.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'anchor');
 });
 
 test('anchors a floating box to the reference (fixed, resolved left/top, placement + offset)', async ({ page }) => {
@@ -29,7 +28,7 @@ test('anchors a floating box to the reference (fixed, resolved left/top, placeme
 });
 
 test('re-anchoring with another placement moves the box', async ({ page }) => {
-  await page.evaluate(() => (window as any).rebuild({ placement: 'right', offset: 12 }));
+  await page.evaluate(() => (window as any).fixture.rebuild({ placement: 'right', offset: 12 }));
   const r = (await page.locator('#ref').boundingBox())!;
   await expect.poll(async () => {
     const b = (await page.locator('.fx-float').boundingBox())!;
@@ -43,11 +42,11 @@ test('no offset given: the gap is --base-dropdown-offset, inherited from an ance
     const b = (await page.locator('.fx-float').boundingBox())!;
     return Math.round(b.y - (r.y + r.height));
   };
-  await page.evaluate(() => (window as any).rebuild({ placement: 'bottom' }));
+  await page.evaluate(() => (window as any).fixture.rebuild({ placement: 'bottom' }));
   await expect.poll(gap).toBe(4); // token unset → 4
   await page.evaluate(() => {
     document.documentElement.style.setProperty('--base-dropdown-offset', '14px');
-    (window as any).rebuild({ placement: 'bottom' });
+    (window as any).fixture.rebuild({ placement: 'bottom' });
   });
   await expect.poll(gap).toBe(14);
 });

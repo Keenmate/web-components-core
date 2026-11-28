@@ -1,12 +1,12 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/keep-scroll.html';
+const PAGE = 'keep-scroll';
 
 const scrollTop = (page: Page, id: string): Promise<number> =>
   page.locator(`#${id}`).evaluate((el) => (el as unknown as { list: HTMLElement }).list.scrollTop);
 
 test('a DOM move resets a scroller in Chromium; keepScrollAcrossMove puts it back', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   for (const id of ['kept', 'plain']) {
     await page.locator(`#${id}`).evaluate((el) => {
       (el as unknown as { list: HTMLElement }).list.scrollTop = 600;

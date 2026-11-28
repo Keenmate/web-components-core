@@ -1,13 +1,13 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
-const PAGE = '/test/layer.html';
+const PAGE = 'layer';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
 });
 
 test('a layer covers past the clipping parent and above a z-indexed neighbour, styled + themed', async ({ page }) => {
-  await page.evaluate(() => (window as unknown as { __openCover(): void }).__openCover());
+  await page.evaluate(() => (window as any).fixture.openCover());
   const cover = page.locator('.km-layer').locator('.cover');
   await expect(cover).toHaveText('drop files here');
   const box = (await cover.boundingBox())!;
@@ -29,14 +29,14 @@ test('a layer covers past the clipping parent and above a z-indexed neighbour, s
 });
 
 test('place() compensates a transformed container (containing block for fixed elements)', async ({ page }) => {
-  await page.evaluate(() => (window as unknown as { __openInTransformed(): void }).__openInTransformed());
+  await page.evaluate(() => (window as any).fixture.openInTransformed());
   const box = (await page.locator('#transformed .km-layer').boundingBox())!;
   expect(Math.round(box.x)).toBe(100);
   expect(Math.round(box.y)).toBe(300);
 });
 
 test('customStylesOptions: the component’s instance + page-wide custom CSS style the layer, live, removed on destroy()', async ({ page }) => {
-  await page.evaluate(() => (window as unknown as { __openStyledLayer(): void }).__openStyledLayer());
+  await page.evaluate(() => (window as any).fixture.openStyledLayer());
   const ghost = page.locator('.km-layer .ghost');
   await expect(ghost).toHaveText('ghost');
   expect(await ghost.evaluate((el) => getComputedStyle(el).color)).toBe('rgb(255, 0, 0)');
@@ -49,7 +49,7 @@ test('customStylesOptions: the component’s instance + page-wide custom CSS sty
   });
   expect(await ghost.evaluate((el) => getComputedStyle(el).textDecorationLine)).toBe('underline');
   const count = await page.evaluate(() => {
-    const layer = (window as unknown as { __styledLayer: { layer: HTMLElement; destroy(): void } }).__styledLayer;
+    const layer = (window as any).fixture.styledLayer;
     const root = layer.layer.shadowRoot!;
     const before = root.querySelectorAll('style.fx-custom, style.fx-custom--page').length;
     layer.destroy();
@@ -121,7 +121,7 @@ test('non-modal drawer (startPanelSession): the page stays usable; a click outsi
   await expect(page.locator('#panel-drawer')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel-drawer')).toHaveCount(0);
-  expect(await page.evaluate(() => (window as unknown as { __panelReasons: string[] }).__panelReasons)).toEqual(['outside-click', 'escape']);
+  expect(await page.evaluate(() => (window as any).fixture.panelReasons)).toEqual(['outside-click', 'escape']);
 });
 
 test('drawer preset: --start in RTL sits on the right edge', async ({ page }) => {

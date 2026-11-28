@@ -14,6 +14,10 @@
     <fx-locale id="b" locale="de-DE" labels='{"buttons.cancel":"Abbrechen {name}"}'></fx-locale>
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { BlissElement, define, toObject, toText } from '/src/index.ts';
         import { createLabels, resolveLocaleSettings, getMonthNames, formatNumber, parseNumber } from '/src/locale/index.ts';
 
@@ -44,7 +48,9 @@
             }
         }
         define('fx-locale', FxLocale);
-        window.__parseNumber = parseNumber;
+        window.fixture.parseNumber = parseNumber;
+
+        markFixtureReady();
     </script>
 </body>
 </html>

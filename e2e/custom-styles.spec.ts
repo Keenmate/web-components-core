@@ -1,6 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
+import { expect, loadFixture, test } from './fixtures';
 
-const PAGE = '/test/custom-styles.html';
+const PAGE = 'custom-styles';
 const RED = 'rgb(255, 0, 0)'; // the component's own @layer component CSS
 const GREEN = 'rgb(0, 128, 0)'; // test/custom-styles-days.css
 const BLUE = 'rgb(0, 0, 255)';
@@ -8,8 +9,7 @@ const BLUE = 'rgb(0, 0, 255)';
 type Fx = HTMLElement & { dayColor: string; customStyles: string | null; getCustomStylesCallback: unknown; whenSettled(): Promise<void> };
 
 async function open(page: Page): Promise<void> {
-  await page.goto(PAGE);
-  await page.waitForFunction(() => !!customElements.get('fx-cs'));
+  await loadFixture(page, PAGE); // the page marks itself ready once the module has defined fx-cs
 }
 const colors = (page: Page): Promise<string[]> =>
   page.$$eval('fx-cs', (els) => els.map((el) => (el as unknown as Fx).dayColor));

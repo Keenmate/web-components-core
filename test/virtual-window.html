@@ -19,22 +19,28 @@
     <div class="tall"></div>
 
     <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+
         import { createVirtualWindow } from '/src/index.ts';
         const list = document.getElementById('list');
         let renders = 0;
-        window.__vw = createVirtualWindow(list, {
+        window.fixture.vw = createVirtualWindow(list, {
             getCount: () => 10000,
             rowHeight: 24,
             overscan: 3,
             insetTop: () => list.querySelector('.head').offsetHeight,
-            render: ({ start, end, window }) => {
+            render: ({ start, end, window: rows }) => {
                 renders++;
                 let html = '';
                 for (let i = start; i < end; i++) html += `<div class="row" data-index="${i}">Row ${i}</div>`;
-                window.innerHTML = html;
+                rows.innerHTML = html;
             },
         });
-        window.__renders = () => renders;
+        window.fixture.renders = () => renders;
+
+        markFixtureReady();
     </script>
 </body>
 </html>

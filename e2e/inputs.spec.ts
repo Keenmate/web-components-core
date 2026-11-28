@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 // The reactive input table (SPEC §4 / §6): attribute and property writes share one
@@ -10,11 +10,10 @@ import type { Page } from './fixtures';
 //
 // Fixture: test/inputs.html (elements in test/inputs-fixtures.ts)
 
-const PAGE = '/test/inputs.html';
+const PAGE = 'inputs';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await page.waitForFunction(() => document.body.dataset.ready !== undefined);
+  await loadFixture(page, PAGE);
 });
 
 type State = { prop: unknown; attr: string | null };
@@ -82,7 +81,7 @@ test.describe('invalid values', () => {
       async ({ key, attr, op }): Promise<Result> => {
         const el = document.getElementById('el2') as HTMLElement & Record<string, any>;
         const before = el[key];
-        const warnings = (window as any).captureWarnings(() => new Function('el', op)(el));
+        const warnings = (window as any).fixture.captureWarnings(() => new Function('el', op)(el));
         await el.whenSettled();
         return { warnings, before, after: el[key], attr: el.getAttribute(attr) };
       },

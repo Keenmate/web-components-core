@@ -72,16 +72,17 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:unit": "vitest run",
-    "test:e2e": "playwright test",
+    "test:e2e": "playwright test --project=chromium",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
-    "test:e2e:install": "playwright install chromium",
+    "test:e2e:install": "playwright install chromium firefox webkit",
     "clean:dist": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\"",
     "clean": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.readdirSync('.').filter(f=>f.endsWith('.tgz')).forEach(f=>fs.rmSync(f))\"",
     "prepublishOnly": "npm run check:contract && npm run clean:dist && npm run build",
     "test:coverage": "vitest run --coverage",
     "check:pages": "kmwc check-pages",
-    "check:contract": "base-contract-check src"
+    "check:contract": "base-contract-check src",
+    "test:e2e:all": "playwright test"
   },
   "dependencies": {
     "@floating-ui/dom": "^1.8.0"

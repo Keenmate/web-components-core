@@ -1,6 +1,6 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/a11y.html';
+const PAGE = 'a11y';
 
 /** The deep focused element's text / id. */
 const focused = (page: Page): Promise<string> =>
@@ -11,7 +11,7 @@ const focused = (page: Page): Promise<string> =>
   });
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
 });
 
 test('active descendant in a shadow root: focus stays in the input, the option is exposed and scrolled into the list', async ({ page }) => {

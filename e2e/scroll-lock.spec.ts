@@ -1,4 +1,4 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
 // lockBodyScroll (SPEC §12.9) in a real browser:
 //   - the pinned page doesn't move visually and can't scroll (wheel, scrollTo);
@@ -10,8 +10,7 @@ import { test, expect, type Page } from './fixtures';
 // Fixture: test/scroll-lock.html
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/scroll-lock.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'scroll-lock');
   await page.evaluate(() => window.scrollTo({ top: 1200, behavior: 'instant' }));
 });
 
@@ -19,7 +18,7 @@ const markerTop = (page: Page) => page.evaluate(() => document.getElementById('m
 
 test('pinned: the page stays where it was and does not scroll', async ({ page }) => {
   const before = await markerTop(page);
-  await page.evaluate(() => { (window as any).release = (window as any).core.lockBodyScroll(); });
+  await page.evaluate(() => { (window as any).release = (window as any).fixture.core.lockBodyScroll(); });
   expect(await markerTop(page)).toBe(before);
   expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe('fixed');
 
@@ -32,7 +31,7 @@ test('pinned: the page stays where it was and does not scroll', async ({ page })
 test('release unpins the body and restores the scroll position', async ({ page }) => {
   const before = await markerTop(page);
   const after = await page.evaluate(() => {
-    const release = (window as any).core.lockBodyScroll();
+    const release = (window as any).fixture.core.lockBodyScroll();
     release();
     return { y: window.scrollY, position: document.body.style.position, top: document.body.style.top };
   });
@@ -42,7 +41,7 @@ test('release unpins the body and restores the scroll position', async ({ page }
 
 test('another copy of core holding the lock keeps the page pinned', async ({ page }) => {
   const result = await page.evaluate(() => {
-    const core = (window as any).core;
+    const core = (window as any).fixture.core;
     const release = core.lockBodyScroll();
     // A second bundle joins through the shared state (what its own lockBodyScroll does).
     const state = (globalThis as any)[Symbol.for('km-scroll-lock')];
@@ -60,7 +59,7 @@ test('a page wider than the viewport cannot be scrolled sideways while locked; <
     const wide = document.createElement('div');
     wide.style.cssText = 'width: 3000px; height: 10px';
     document.body.append(wide);
-    const release = (window as any).core.lockBodyScroll();
+    const release = (window as any).fixture.core.lockBodyScroll();
     const locked = getComputedStyle(document.documentElement).overflowX;
     window.scrollTo({ left: 500, behavior: 'instant' });
     const xWhileLocked = window.scrollX;

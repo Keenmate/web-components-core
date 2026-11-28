@@ -1,6 +1,6 @@
-import { test, expect, type Page } from './fixtures';
+import { test, expect, type Page, loadFixture } from './fixtures';
 
-const PAGE = '/test/modal.html';
+const PAGE = 'modal';
 
 /** The deep focused element's id (through shadow roots). */
 const focusedId = (page: Page): Promise<string> =>
@@ -9,10 +9,10 @@ const focusedId = (page: Page): Promise<string> =>
     while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
     return a?.id || a?.getAttribute('data-value') || a?.className || '';
   });
-const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as unknown as { __log: string[] }).__log);
+const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).fixture.log);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
 });
 
 test.describe('startModalSession (a component panel in a shadow root)', () => {
@@ -173,7 +173,7 @@ test.describe('ghost click (a sheet opened on the press, real taps)', () => {
 test.describe('announce()', () => {
   test('one shared live region, still readable while a modal makes the page inert', async ({ page }) => {
     // the region exists BEFORE the modal opens — the case where inerting the page would silence it
-    await page.evaluate(() => (window as unknown as { __announce(t: string): void }).__announce('Before the modal'));
+    await page.evaluate(() => (window as any).fixture.announce('Before the modal'));
     await expect(page.getByRole('status').filter({ hasText: 'Before the modal' })).toHaveCount(1);
 
     await page.click('#open-own');
@@ -191,7 +191,7 @@ test.describe('announce()', () => {
   });
 
   test('the same text twice is cleared and written again', async ({ page }) => {
-    const say = (t: string) => page.evaluate((x) => (window as unknown as { __announce(t: string): void }).__announce(x), t);
+    const say = (t: string) => page.evaluate((x) => (window as any).fixture.announce(x), t);
     await say('3 results');
     const region = page.locator('[data-km-announcer="polite"]');
     await expect(region).toHaveText('3 results');
@@ -200,7 +200,7 @@ test.describe('announce()', () => {
       const seen: string[] = [];
       const mo = new MutationObserver(() => seen.push(el.textContent ?? ''));
       mo.observe(el, { childList: true, characterData: true, subtree: true });
-      (window as unknown as { __announce(t: string): void }).__announce('3 results');
+      (window as any).fixture.announce('3 results');
       await new Promise((r) => setTimeout(r, 150));
       mo.disconnect();
       return seen;

@@ -1,9 +1,9 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 
-const PAGE = '/test/icons.html';
+const PAGE = 'icons';
 
 test('a built-in name is masked from its token in currentColor; an unset token draws the contract glyph; text and markup', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   const named = page.locator('#named .km-icon');
   await expect(named).toHaveClass(/fx__icon--settings/);
   const style = await named.evaluate((el) => {
@@ -22,7 +22,7 @@ test('a built-in name is masked from its token in currentColor; an unset token d
 });
 
 test('window.components.renderIconCallback maps an app name; other class names render as an icon font', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   await expect(page.locator('#hook svg.app-star')).toHaveAttribute('data-component', 'fx-host');
   const font = page.locator('#font i');
   await expect(font).toHaveClass('fx__icon demo-font extra');
@@ -31,7 +31,7 @@ test('window.components.renderIconCallback maps an app name; other class names r
 });
 
 test('/menu renders an icon name through renderIcon', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   await page.click('#menu-trigger');
   const item = page.locator('.km-menu [role="menuitem"]', { hasText: 'Settings' });
   await expect(item.locator('.km-menu__icon .km-icon')).toHaveCount(1);
@@ -40,7 +40,7 @@ test('/menu renders an icon name through renderIcon', async ({ page }) => {
 });
 
 test('icon maps: component defaults, el.icons and window.components.icons override them and repaint (Q12)', async ({ page }) => {
-  await page.goto(PAGE);
+  await loadFixture(page, PAGE);
   const del = page.locator('#iconed [data-icon="rowDelete"]');
   const add = page.locator('#iconed [data-icon="rowAdd"]');
   await expect(del.locator('.km-icon')).toHaveClass(/fx__icon--delete/); // default = a built-in name

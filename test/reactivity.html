@@ -31,9 +31,12 @@
 
     <script type="module">
         import { recordHooks } from '/test/reactivity-fixtures.ts';
-        window.recordHooks = recordHooks;
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+        window.fixture.recordHooks = recordHooks;
         await Promise.all([...document.querySelectorAll('fx-reactivity, fx-presets')].map((el) => el.whenSettled()));
-        document.body.dataset.ready = '';
+        markFixtureReady();
     </script>
 </body>
 </html>

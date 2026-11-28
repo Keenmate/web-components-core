@@ -11,7 +11,7 @@
  *                        `data-action` buttons join in.
  *   - `<fx-files>`       file rows with a context menu + an "Actions" dropdown via `/menu` `openMenu()`.
  *
- * Every element records what it does in `window.fx.log` (`{ step, detail }`); `fx.reset()`
+ * Every element records what it does in `window.fixture.fx.log` (`{ step, detail }`); `fx.reset()`
  * clears it. `console.error` is captured as a `console.error` step, so the specs can assert the
  * exact ORDER of hooks, twins, listeners and logged errors.
  */
@@ -35,6 +35,9 @@ import {
 import type { ActionEventDetail, ActionItem, ActionSource, MenuEntry, MenuItem } from '../src/actions/index.js';
 import { openMenu } from '../src/menu/index.js';
 import type { MenuHandle, MenuInvocation } from '../src/menu/index.js';
+import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
+
+ensureFixtureHooks();
 
 // ── the step log ─────────────────────────────────────────────────────────────
 
@@ -63,7 +66,7 @@ const fx: Fx = {
     fx.log.length = 0;
   },
 };
-(window as unknown as { fx: Fx }).fx = fx;
+(window as any).fixture.fx = fx;
 
 const originalError = console.error;
 console.error = (...args: unknown[]) => {

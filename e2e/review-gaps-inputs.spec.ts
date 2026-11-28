@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from './fixtures';
 
 // Review 2026-11-03 I-18 (e2e list): numeric and list ATTRIBUTE cases in a real browser —
@@ -9,11 +9,10 @@ import type { Page } from './fixtures';
 // count: toInt 0..10, default 3, reflected; limit: toInt 1..100, default 50;
 // tags: toList, default ['mail','work'], reflected.
 
-const PAGE = '/test/inputs.html';
+const PAGE = 'inputs';
 
 test.beforeEach(async ({ page }) => {
-  await page.goto(PAGE);
-  await page.waitForFunction(() => document.body.dataset.ready !== undefined);
+  await loadFixture(page, PAGE);
 });
 
 type Result = { warnings: string[]; prop: unknown; attr: string | null };
@@ -23,7 +22,7 @@ const setAttr = (page: Page, id: string, key: string, attr: string, raw: string 
   page.evaluate(
     async ({ id, key, attr, raw }): Promise<Result> => {
       const el = document.getElementById(id) as HTMLElement & Record<string, any>;
-      const warnings = (window as any).captureWarnings(() =>
+      const warnings = (window as any).fixture.captureWarnings(() =>
         raw === null ? el.removeAttribute(attr) : el.setAttribute(attr, raw),
       );
       await el.whenSettled();

@@ -13,6 +13,9 @@
 
     <script type="module">
         import * as core from '/src/index.ts';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
         const { BlissElement, define, toText } = core;
 
         // A component reading the contract tokens, like web-multiselect's --ms-transition-normal.
@@ -39,12 +42,12 @@
         define('motion-parent', MotionParent);
 
         /** The probe's effective transition duration and scroll behaviour. */
-        window.readProbe = (probe) => ({
+        window.fixture.readProbe = (probe) => ({
             duration: getComputedStyle(probe.shadowRoot.querySelector('.box')).transitionDuration,
             scroll: getComputedStyle(probe).getPropertyValue('--probe-scroll-behavior').trim(),
         });
-        window.core = core;
-        document.body.dataset.ready = '';
+        window.fixture.core = core;
+        markFixtureReady();
     </script>
 </body>
 </html>

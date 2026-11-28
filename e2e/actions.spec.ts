@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /actions (SPEC §12.12) through a minimal toolbar:
@@ -13,11 +13,11 @@ import type { Page } from '@playwright/test';
 //
 // Fixture: test/actions.html (<fx-toolbar> from test/interaction-fixtures.ts).
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fx.steps() as string[]);
-const reset = (page: Page) => page.evaluate(() => (window as any).fx.reset());
+const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
+const reset = (page: Page) => page.evaluate(() => (window as any).fixture.fx.reset());
 const entry = (page: Page, step: string) =>
-  page.evaluate((s) => (window as any).fx.log.filter((e: any) => e.step === s).at(-1)?.detail as string | undefined, step);
-const setBefore = (page: Page, mode: string) => page.evaluate((m) => (window as any).setBeforeMode(m), mode);
+  page.evaluate((s) => (window as any).fixture.fx.log.filter((e: any) => e.step === s).at(-1)?.detail as string | undefined, step);
+const setBefore = (page: Page, mode: string) => page.evaluate((m) => (window as any).fixture.setBeforeMode(m), mode);
 
 const bar = (page: Page) => page.locator('#bar');
 const btn = (page: Page, item: string) =>
@@ -25,8 +25,7 @@ const btn = (page: Page, item: string) =>
 const count = (page: Page) => bar(page).locator('.count');
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/actions.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'actions');
 });
 
 test('order: beforeActionCallback → onClick → built-in → twin → event; event sees the new state', async ({ page }) => {
@@ -63,7 +62,7 @@ test('false cancels everything', async ({ page }) => {
 });
 
 test('a throwing onClick or built-in is logged and the event still fires', async ({ page }) => {
-  await page.evaluate(() => ((window as any).shouldClickThrow = true));
+  await page.evaluate(() => ((window as any).fixture.shouldClickThrow = true));
   await btn(page, 'hello').click();
   await expect.poll(() => steps(page)).toEqual(['item onClick', 'console.error', 'onAction twin', 'action event', 'resolved']);
 
@@ -80,7 +79,7 @@ test('busy: a second click while the async before-callback runs is ignored', asy
   await btn(page, 'add').click();
   await expect.poll(() => steps(page)).toContain('busy-ignored');
   await expect(count(page)).toHaveText('1');
-  await expect.poll(() => page.evaluate(() => (window as any).fx.log.filter((e: any) => e.step === 'resolved').length)).toBe(2);
+  await expect.poll(() => page.evaluate(() => (window as any).fixture.fx.log.filter((e: any) => e.step === 'resolved').length)).toBe(2);
   // Only one built-in ran.
   expect((await steps(page)).filter((s) => s === 'built-in')).toHaveLength(1);
   await expect(count(page)).toHaveText('1');

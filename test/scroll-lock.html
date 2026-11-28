@@ -16,8 +16,11 @@
 
     <script type="module">
         import * as core from '/src/index.ts';
-        window.core = core;
-        document.body.dataset.ready = '';
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+
+        ensureFixtureHooks();
+        window.fixture.core = core;
+        markFixtureReady();
     </script>
 </body>
 </html>

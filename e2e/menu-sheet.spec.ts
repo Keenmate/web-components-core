@@ -1,4 +1,4 @@
-import { test, expect } from './fixtures';
+import { test, expect, loadFixture } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /menu openMenu() phone presentation (SPEC §12.13): presentation 'auto' → core's phone switch
@@ -9,9 +9,9 @@ import type { Page } from '@playwright/test';
 //
 // Fixture: test/menu-sheet.html (<fx-files> from test/interaction-fixtures.ts).
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fx.steps() as string[]);
+const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
 const details = (page: Page, step: string) =>
-  page.evaluate((s) => (window as any).fx.log.filter((e: any) => e.step === s).map((e: any) => e.detail) as string[], step);
+  page.evaluate((s) => (window as any).fixture.fx.log.filter((e: any) => e.step === s).map((e: any) => e.detail) as string[], step);
 
 const files = (page: Page) => page.locator('#files');
 const row = (page: Page, name: string) => files(page).locator(`li[data-name="${name}"]`);
@@ -29,8 +29,7 @@ const animated = (page: Page) => sheet(page).evaluate((el) => Promise.all(el.get
 const sheetEntry = (page: Page) => page.evaluate(() => (history.state as { kmBackEntry?: boolean } | null)?.kmBackEntry ?? null);
 
 test.beforeEach(async ({ page }) => {
-  await page.goto('/test/menu-sheet.html');
-  await page.locator('body[data-ready]').waitFor({ state: 'attached' });
+  await loadFixture(page, 'menu-sheet');
 });
 
 test.describe('phone (touch, 390 x 844)', () => {
