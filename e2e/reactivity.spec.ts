@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedEvents } from './fixtures';
 import type { Page } from './fixtures';
 
 // Reactivity of the input table (SPEC §5 / §6 / §12.7): `on: 'update'` inputs send
@@ -19,22 +19,31 @@ test.beforeEach(async ({ page }) => {
 type HookCall = { hook: 'reinit' | 'update'; partial?: Record<string, unknown> };
 
 /**
- * Run `body` (an async function body with `el` = #id and `calls` = the hook calls
- * recorded so far) and return everything it recorded plus whatever it returned.
+ * Clear the recordings, run `body` (an async function body with `el` = #id and `calls` whose
+ * `length` is the number of `hook` events #id has fired so far — read in the page, so a body can
+ * check what ran synchronously) and return the hook events recorded plus whatever it returned.
  */
 async function run<R = unknown>(page: Page, id: string, body: string): Promise<{ calls: HookCall[]; out: R }> {
-  return page.evaluate(
+  const out = await page.evaluate(
     async ({ id, body }) => {
       const AsyncFn = Object.getPrototypeOf(async () => {}).constructor;
+      // Emptied in the same task as the body: a hook still pending from the previous run would
+      // otherwise land between a clearRecordings round trip and the body.
+      (window as any).fixture.events.length = 0;
+      (window as any).fixture.calls.length = 0;
       const el = document.getElementById(id)!;
-      let out: unknown;
-      const calls = await (window as any).fixture.recordHooks(el, async (calls: unknown[]) => {
-        out = await new AsyncFn('el', 'calls', body)(el, calls);
-      });
-      return { calls, out: out as any };
+      const target = `<${el.localName}#${id}>`;
+      const calls = {
+        get length() {
+          return ((window as any).fixture.events as Array<{ name: string; target: string }>).filter((event) => event.name === 'hook' && event.target === target).length;
+        },
+      };
+      return new AsyncFn('el', 'calls', body)(el, calls);
     },
     { id, body },
   );
+  const calls = (await getRecordedEvents<HookCall>(page, { name: 'hook', target: `#${id}` })).map((event) => event.detail);
+  return { calls, out: out as R };
 }
 
 const counts = (page: Page, id: string) =>

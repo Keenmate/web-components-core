@@ -1,4 +1,4 @@
-import { test, expect, type Page, loadFixture } from './fixtures';
+import { test, expect, type Page, loadFixture, getRecordedCalls, expectUnchanged } from './fixtures';
 
 const PAGE = 'modal';
 
@@ -9,7 +9,9 @@ const focusedId = (page: Page): Promise<string> =>
     while (a?.shadowRoot?.activeElement) a = a.shadowRoot.activeElement;
     return a?.id || a?.getAttribute('data-value') || a?.className || '';
   });
-const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).fixture.log);
+/** The page's recorded callbacks as `name` or `name:reason`, in call order. */
+const log = async (page: Page): Promise<string[]> =>
+  (await getRecordedCalls(page)).map((call) => (call.args.length ? `${call.name}:${call.args[0]}` : call.name));
 
 test.beforeEach(async ({ page }) => {
   await loadFixture(page, PAGE);
@@ -64,8 +66,7 @@ test.describe('startModalSession (a component panel in a shadow root)', () => {
   test('page scroll is locked while open', async ({ page }) => {
     await page.click('#open-own');
     await page.mouse.wheel(0, 600);
-    await page.waitForTimeout(100);
-    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+    expect(await expectUnchanged(() => page.evaluate(() => window.scrollY))).toBe(0);
   });
 
   test('opening dismisses an open page popover; shouldDismissPageOverlays: false keeps it', async ({ page }) => {
@@ -160,8 +161,7 @@ test.describe('ghost click (a sheet opened on the press, real taps)', () => {
 
   test('isOpenedByPointer swallows that click; the next tap works', async ({ page }) => {
     await page.tap('#press-open');
-    await page.waitForTimeout(100);
-    expect(await log(page)).toEqual(['press-open']);
+    expect(await expectUnchanged(() => log(page))).toEqual(['press-open']); // no ghost click on the option
     await expect(page.locator('#press-panel')).toBeVisible();
     await page.tap('#press-option');
     await expect.poll(() => log(page)).toEqual(['press-open', 'press-option']);
@@ -195,16 +195,15 @@ test.describe('announce()', () => {
     await say('3 results');
     const region = page.locator('[data-km-announcer="polite"]');
     await expect(region).toHaveText('3 results');
-    const texts = await page.evaluate(async () => {
+    await page.evaluate(() => {
       const el = document.querySelector('[data-km-announcer="polite"]')!;
       const seen: string[] = [];
-      const mo = new MutationObserver(() => seen.push(el.textContent ?? ''));
-      mo.observe(el, { childList: true, characterData: true, subtree: true });
+      (window as any).fixture.announcerTexts = seen;
+      new MutationObserver(() => seen.push(el.textContent ?? '')).observe(el, { childList: true, characterData: true, subtree: true });
       (window as any).fixture.announce('3 results');
-      await new Promise((r) => setTimeout(r, 150));
-      mo.disconnect();
-      return seen;
     });
-    expect(texts).toEqual(['', '3 results']);
+    const getTexts = (): Promise<string[]> => page.evaluate(() => (window as any).fixture.announcerTexts);
+    await expect.poll(getTexts).toEqual(['', '3 results']);
+    expect(await expectUnchanged(getTexts)).toEqual(['', '3 results']); // written once
   });
 });

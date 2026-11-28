@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, waitForAnimations, getRecordedCalls } from './fixtures';
 
 const PAGE = 'layer';
 
@@ -62,7 +62,7 @@ test('drawer preset: on the end edge, full height, modal; Escape slides it out a
   await page.click('#open-drawer');
   const drawer = page.locator('#drawer');
   await expect(drawer).toBeVisible();
-  await page.waitForTimeout(400); // the slide-in
+  await waitForAnimations(drawer); // the slide-in
   const vp = page.viewportSize()!;
   const box = (await drawer.boundingBox())!;
   expect(Math.round(box.x + box.width)).toBe(vp.width);
@@ -79,7 +79,7 @@ test('full-screen frame (.km-sheet): covers the viewport at the modal tier, head
   await page.click('#open-sheet');
   const sheet = page.locator('#sheet');
   await expect(sheet).toBeVisible();
-  await sheet.evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)));
+  await waitForAnimations(sheet);
   const viewport = page.viewportSize()!;
   const box = (await sheet.boundingBox())!;
   expect(box.x).toBe(0);
@@ -121,12 +121,12 @@ test('non-modal drawer (startPanelSession): the page stays usable; a click outsi
   await expect(page.locator('#panel-drawer')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel-drawer')).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).fixture.panelReasons)).toEqual(['outside-click', 'escape']);
+  expect((await getRecordedCalls(page, 'panel-dismiss')).map((call) => call.args[0])).toEqual(['outside-click', 'escape']);
 });
 
 test('drawer preset: --start in RTL sits on the right edge', async ({ page }) => {
   await page.click('#open-drawer-rtl');
-  await page.waitForTimeout(400); // the slide-in (from the right in RTL)
+  await waitForAnimations(page.locator('#drawer')); // the slide-in (from the right in RTL)
   const box = (await page.locator('#drawer').boundingBox())!;
   expect(Math.round(box.x + box.width)).toBe(page.viewportSize()!.width);
   await page.mouse.click(5, 5); // the backdrop

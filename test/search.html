@@ -16,7 +16,7 @@
 
     <script type="module">
         import * as search from '/src/search/index.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
         const { createRegexCompiler, findHighlightRanges, matchesSearchTerm, normalizeSearchText, prepareSearchTerm, wrapRanges } = search;
@@ -30,11 +30,16 @@
             'Nové Město nad Metují', 'Nový Jičín', 'Zli\u0301n (NFD)', 'Kraków', 'Łódź', 'Straße des 17. Juni',
         ];
         const regex = createRegexCompiler(); // one per "instance": keeps the last valid pattern
-        window.fixture.stats = { prepared: 0 };
+        // The lazy prepared value is a call recorder: each computation is a `prepared(label)` call in
+        // window.fixture.calls (not printed), so a spec sees when normalization is skipped.
+        const recordPrepared = createCallRecorder('prepared', (label, behavior) => normalizeSearchText(label, behavior), {
+            mapArgs: (label) => [label], shouldPrintToLog: false,
+        });
 
         /**
          * Built-in search over PLACES: prepare the term, match each item (prepared value passed
          * LAZILY so the spec can see when normalization is skipped), highlight hits into #results.
+         * `hits` is the search's result (what matched), returned — not a log.
          * `prepare: 'parts'` installs a getSearchTermCallback that builds a separator-insensitive regex.
          */
         window.fixture.runSearch = ({ term, behavior = 'normalized', match = 'contains', prepare, items = PLACES }) => {
@@ -48,7 +53,7 @@
             const ul = document.getElementById('results');
             const hits = [];
             ul.innerHTML = items.map((label) => {
-                const prepared = () => { window.fixture.stats.prepared++; return normalizeSearchText(label, behavior); };
+                const prepared = () => recordPrepared(label, behavior);
                 if (!matchesSearchTerm(active, match, prepared, label)) return '';
                 hits.push(label);
                 const r = findHighlightRanges(label, active, { behavior, match });

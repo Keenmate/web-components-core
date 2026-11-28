@@ -1,4 +1,4 @@
-import { test, expect, type Page, loadFixture } from './fixtures';
+import { test, expect, type Page, loadFixture, getRecordedCalls } from './fixtures';
 
 // Overlay tree step 2 (SPEC §12.9, review 2026-11-03 WP8) in a real browser: nested popovers
 // that opt into Escape / outside-press routing.
@@ -12,7 +12,8 @@ test.beforeEach(async ({ page }) => {
   await expect(page.locator('#inner')).toBeVisible();
 });
 
-const log = (page: Page) => page.evaluate(() => (window as any).fixture.log as string[]);
+/** The popovers' onClose calls, in order, as `<panel id>:<reason>`. */
+const log = async (page: Page) => (await getRecordedCalls(page)).map((call) => `${call.name.replace(/\.onClose$/, '')}:${call.args[0]}`);
 
 test('opening the inner popover from inside the outer one keeps the outer open', async ({ page }) => {
   await expect(page.locator('#outer')).toBeVisible();

@@ -10,7 +10,7 @@
  *     hasGridLines in the same batch) and `getLiveValue` (`items` getter returns
  *     the live rows; `assignedItems` exposes `this.config.items`; `addRow()` is
  *     the component-owned mutation, also bound to its shadow `.add-row` button).
- *   - `recordHooks(el, fn)` — the `hook` details `el` emitted while `fn` ran.
+ * test/reactivity.html records every element's `hook` events (attachEventRecorder).
  *
  * Test-only; independent of the examples-*-card.ts demo elements.
  */
@@ -165,22 +165,6 @@ export class FxPresets extends BlissElement<HookEvents> {
       }),
     );
   }
-}
-
-/** Record the `hook` details `el` emits while `fn` (sync or async) runs. */
-export async function recordHooks(el: HTMLElement, fn: (calls: HookCall[]) => unknown): Promise<HookCall[]> {
-  const calls: HookCall[] = [];
-  const onHook = (e: Event): void => {
-    const { hook, partial } = (e as CustomEvent<HookCall>).detail;
-    calls.push(partial ? { hook, partial } : { hook });
-  };
-  el.addEventListener('hook', onHook);
-  try {
-    await fn(calls);
-  } finally {
-    el.removeEventListener('hook', onHook);
-  }
-  return calls;
 }
 
 define('fx-reactivity', FxReactivity as unknown as CustomElementConstructor);

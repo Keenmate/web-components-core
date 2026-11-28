@@ -8,8 +8,9 @@
 </head>
 <body>
     <h1>clipboard fixture</h1>
-    <p>Targeted by <code>e2e/clipboard.spec.ts</code>. The system clipboard is never touched: the Clipboard API and
-        <code>execCommand('copy')</code> are captured at the boundary.</p>
+    <p>Targeted by <code>e2e/clipboard.spec.ts</code>. The system clipboard is never touched: the spec attaches the
+        devkit's clipboard recorder (Clipboard API and <code>execCommand('copy')</code>), and the page records which
+        of the two copyText called.</p>
     <button id="copy">copy</button>
     <label><input type="checkbox" id="break-api"> make the Clipboard API reject (fallback)</label>
     <input id="target" aria-label="paste here">
@@ -17,24 +18,23 @@
     <output id="pasted"></output>
 
     <script type="module">
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
         import { copyText, readPasteText } from '/src/index.ts';
-        // Capture instead of writing the real clipboard.
-        window.fixture.written = [];
+        // The spec's clipboard recorder (attachClipboardRecorder) stands in for the clipboard; the
+        // page wraps its two writers in call recorders, so a spec sees WHICH path copyText took
+        // (writeText / execCommand in window.fixture.calls). #break-api makes only the Clipboard
+        // API reject (the fallback path) — setClipboardFailing would fail execCommand too.
         let isBroken = false;
-        Object.defineProperty(navigator, 'clipboard', {
-            configurable: true,
-            value: { writeText: (t) => (isBroken ? Promise.reject(new Error('denied')) : (window.fixture.written.push(`api:${t}`), Promise.resolve())) },
+        const recordText = navigator.clipboard.writeText;
+        navigator.clipboard.writeText = createCallRecorder('writeText', (text) =>
+            (isBroken ? Promise.reject(new Error('denied')) : recordText.call(navigator.clipboard, text)));
+        const runCommand = document.execCommand;
+        document.execCommand = createCallRecorder('execCommand', (...args) => runCommand.apply(document, args), {
+            mapArgs: (commandId) => [commandId],
         });
-        document.execCommand = (cmd) => {
-            if (cmd !== 'copy') return false;
-            const el = document.activeElement;
-            window.fixture.written.push(`exec:${el.value.slice(el.selectionStart, el.selectionEnd)}`);
-            return true;
-        };
         document.getElementById('break-api').addEventListener('change', (e) => { isBroken = e.target.checked; });
         document.getElementById('copy').addEventListener('click', async () => {
             const ok = await copyText('row 1\tvalue\nrow 2\tvalue');

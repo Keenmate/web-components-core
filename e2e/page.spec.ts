@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedCalls } from './fixtures';
 import type { Page } from './fixtures';
 
 /**
@@ -58,7 +58,6 @@ type Fx = {
   ids(list: HTMLElement[]): string[];
   loaderHooks: Record<string, unknown>;
   loaderState(el: HTMLElement): { isLoading: boolean; drawnBy: string | null; role: string | null; ariaLabel: string | null; children: number };
-  hookLog: string[];
 };
 type W = { fixture: { fx: Fx; earlyEntry: unknown }; components: Reg };
 
@@ -216,14 +215,14 @@ test('PG03: loader precedence instance > page > default; throwing hook → defau
   await restart('reg.renderLoadingCallback = fx.loaderHooks.page');
   s = await state();
   expect([s.a.drawnBy, s.b.drawnBy]).toEqual(['page', 'page']);
-  expect(await page.evaluate(() => (window as any).fixture.fx.hookLog)).toContain('page hook fx-pg overlay Loading…');
+  expect((await getRecordedCalls(page, 'page hook')).map((call) => call.args)).toContainEqual(['fx-pg', 'overlay', 'Loading…']);
 
   await restart("$('pg-load-b').renderLoadingCallback = fx.loaderHooks.bar");
   s = await state();
   expect([s.a.drawnBy, s.b.drawnBy]).toEqual(['page', 'instance']);
 
   const lines = await restart("$('pg-load-b').renderLoadingCallback = fx.loaderHooks.throw");
-  expect(await page.evaluate(() => (window as any).fixture.fx.hookLog)).toContain('instance cleanup');
+  expect(await getRecordedCalls(page, 'instance cleanup')).not.toEqual([]);
   expect(lines).toContainEqual({ level: 'error', text: expect.stringContaining('[FXPG:UI] #pg-load-b renderLoadingCallback threw — drawing the default loader') });
   s = await state();
   expect(s.b.drawnBy).toBe('default');

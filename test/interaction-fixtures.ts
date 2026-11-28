@@ -11,9 +11,12 @@
  *                        `data-action` buttons join in.
  *   - `<fx-files>`       file rows with a context menu + an "Actions" dropdown via `/menu` `openMenu()`.
  *
- * Every element records what it does in `window.fixture.fx.log` (`{ step, detail }`); `fx.reset()`
- * clears it. `console.error` is captured as a `console.error` step, so the specs can assert the
- * exact ORDER of hooks, twins, listeners and logged errors.
+ * Every element records what it does on the page's one recorded timeline (the devkit recorders,
+ * rulebook testing.md): its own steps — `emit('ping')`, `rename()`, `built-in`, `resolved`,
+ * `openMenu()`, `onClose`, … — are calls (recordStep → window.fixture.calls); the pages add the
+ * twins / hooks (createCallRecorder) and the listeners (attachEventRecorder). `console.error` is a
+ * call too, so the specs read the exact ORDER of hooks, twins, listeners and logged errors from
+ * getRecordedTimeline() and forget it with clearRecordings().
  */
 import {
   BlissElement,
@@ -35,50 +38,37 @@ import {
 import type { ActionEventDetail, ActionItem, ActionSource, MenuEntry, MenuItem } from '../src/actions/index.js';
 import { openMenu } from '../src/menu/index.js';
 import type { MenuHandle, MenuInvocation } from '../src/menu/index.js';
-import { ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
+import { createCallRecorder, ensureFixtureHooks } from '@keenmate/web-components-devkit/fixtures';
 
 ensureFixtureHooks();
 
-// ── the step log ─────────────────────────────────────────────────────────────
+// ── the recorded steps ───────────────────────────────────────────────────────
 
-export interface FxEntry {
-  step: string;
-  detail: string;
+const stepRecorders = new Map<string, (...args: unknown[]) => unknown>();
+
+/** Record one step of a fixture's own work: a call named `what` (args `[detail]` when given) on the page's timeline. */
+export function recordStep(what: string, detail?: string): void {
+  let record = stepRecorders.get(what);
+  if (!record) {
+    record = createCallRecorder(what);
+    stepRecorders.set(what, record);
+  }
+  if (detail === undefined) record();
+  else record(detail);
 }
 
-export interface Fx {
-  log: FxEntry[];
-  step(step: string, detail?: string): void;
-  /** Just the step names, in order. */
-  steps(): string[];
-  reset(): void;
-}
-
-const fx: Fx = {
-  log: [],
-  step(step, detail = '') {
-    fx.log.push({ step, detail });
-  },
-  steps() {
-    return fx.log.map((e) => e.step);
-  },
-  reset() {
-    fx.log.length = 0;
-  },
-};
-(window as any).fixture.fx = fx;
-
-const originalError = console.error;
-console.error = (...args: unknown[]) => {
-  originalError.apply(console, args);
-  const text = args
+// console.error goes on the same timeline, as a call: the base test's `consoleMessages` arrives
+// over the protocol on its own, with no place among the page's recorded events and calls — and
+// the specs assert where the error falls (after the twin, before the listeners).
+const mapConsoleArgs = (...args: unknown[]): unknown[] => [
+  args
     .map((a) => (a instanceof Error ? a.message : typeof a === 'string' ? a.replace(/%c/g, '') : ''))
     .join(' ')
-    .trim();
-  fx.step('console.error', text);
-};
+    .trim(),
+];
+console.error = createCallRecorder('console.error', console.error.bind(console), { mapArgs: mapConsoleArgs });
 
-const step = (what: string, detail?: string): void => fx.step(what, detail);
+const step = recordStep;
 const delay = (ms: number): Promise<void> => new Promise((r) => setTimeout(r, ms));
 
 function shadow(el: HTMLElement): ShadowRoot {

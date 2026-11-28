@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, attachEventRecorder, getRecordedEvents } from './fixtures';
 import type { Page } from './fixtures';
 
 // The reactive input table (SPEC §4 / §6): attribute and property writes share one
@@ -117,21 +117,23 @@ test.describe('invalid values', () => {
 
 test.describe('input-rejected (SPEC §6)', () => {
   test('a refused write fires the event before it returns; setProperties() returns the list', async ({ page }) => {
+    await attachEventRecorder(page.locator('#el2'), ['input-rejected']);
     const out = await page.evaluate(() => {
       const el = document.getElementById('el2') as HTMLElement & { count: number; setProperties(v: object): unknown[] };
-      const seen: unknown[] = [];
-      el.addEventListener('input-rejected', (e) => seen.push({ ...(e as CustomEvent).detail }));
+      // The recorder's list lives in the page: read synchronously right after each write.
+      const recorded = () => (window as any).fixture.events.length as number;
       el.setAttribute('limit', 'abc');
-      const afterAttr = seen.length;
+      const afterAttr = recorded();
       el.count = 99;
-      const afterProp = seen.length;
+      const afterProp = recorded();
       const returned = el.setProperties({ count: 2, colour: 'red' });
-      return { seen, afterAttr, afterProp, returned: returned.map((r) => ({ ...(r as object) })), count: el.count };
+      return { afterAttr, afterProp, returned: returned.map((r) => ({ ...(r as object) })), count: el.count };
     });
     expect(out.afterAttr).toBe(1);
     expect(out.afterProp).toBe(2);
-    expect(out.seen[0]).toEqual({ configKey: 'limit', attribute: 'limit', value: 'abc', reason: 'expected an integer', kept: 50, source: 'attribute' });
-    expect(out.seen[1]).toEqual({ configKey: 'count', value: 99, kept: 5, source: 'property' });
+    const seen = (await getRecordedEvents(page, 'input-rejected')).map((event) => event.detail);
+    expect(seen[0]).toEqual({ configKey: 'limit', attribute: 'limit', value: 'abc', reason: 'expected an integer', kept: 50, source: 'attribute' });
+    expect(seen[1]).toEqual({ configKey: 'count', value: 99, kept: 5, source: 'property' });
     expect(out.returned).toEqual([{ configKey: 'colour', value: 'red', reason: 'not an input of <fx-inputs>', kept: undefined, source: 'property' }]);
     expect(out.count).toBe(2);
   });

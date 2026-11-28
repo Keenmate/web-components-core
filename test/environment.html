@@ -19,18 +19,20 @@
         import {
             getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints, resolvePresentation,
         } from '/src/index.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { ensureFixtureHooks, markFixtureReady, createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
-        const counts = { discrete: 0, continuous: 0 };
+        // Each channel's callback is recorded (calls `discrete` / `continuous`, no args).
+        const getCount = (name) => window.fixture.calls.filter((call) => call.name === name).length;
         const paint = () => {
             const env = getEnvironment();
             document.getElementById('env-log').textContent =
-                `discrete ${counts.discrete} · continuous ${counts.continuous} · ${classifyDevice(env)} / ${env.breakpoint} · ${env.viewportWidth}px`;
+                `discrete ${getCount('discrete')} · continuous ${getCount('continuous')} · ${classifyDevice(env)} / ${env.breakpoint} · ${env.viewportWidth}px`;
         };
-        observeEnvironment(() => { counts.discrete += 1; paint(); }, { shouldFireImmediately: false });
-        observeViewport(() => { counts.continuous += 1; paint(); }, { shouldFireImmediately: false });
+        const recorderConfig = { mapArgs: () => [], shouldPrintToLog: false };
+        observeEnvironment(createCallRecorder('discrete', paint, recorderConfig), { shouldFireImmediately: false });
+        observeViewport(createCallRecorder('continuous', paint, recorderConfig), { shouldFireImmediately: false });
 
         /** Live snapshot reduced to what the spec asserts on. */
         const snapshot = () => {
@@ -56,7 +58,7 @@
         const resetBreakpoints = () => configureBreakpoints({ mobile: 768, tablet: 1024, desktop: Infinity });
 
         paint();
-        window.fixture.fx = { counts, snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints };
+        window.fixture.fx = { snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints };
         markFixtureReady();
     </script>
 </body>

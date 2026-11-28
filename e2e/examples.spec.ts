@@ -25,23 +25,20 @@ for (const file of PAGES) {
   test(`${file} loads cleanly and its custom elements are defined`, async ({ page }) => {
     await page.goto(`/${file}`);
     await page.waitForLoadState('networkidle');
-    const undefinedTags = await page.evaluate(async (lazy) => {
-      const tags = new Set<string>();
-      const walk = (root: Document | ShadowRoot) => {
-        for (const el of root.querySelectorAll('*')) {
-          if (el.localName.includes('-')) tags.add(el.localName);
-          if (el.shadowRoot) walk(el.shadowRoot);
-        }
-      };
-      walk(document);
-      // Give late module definitions a moment, then report what is still undefined.
-      await Promise.race([
-        Promise.all([...tags].filter((t) => !lazy.includes(t)).map((t) => customElements.whenDefined(t))),
-        new Promise((r) => setTimeout(r, 3000)),
-      ]);
-      return [...tags].filter((t) => !lazy.includes(t) && !customElements.get(t));
-    }, LAZY_TAGS);
-    expect(undefinedTags).toEqual([]);
+    const getUndefinedTags = () =>
+      page.evaluate((lazy) => {
+        const tags = new Set<string>();
+        const walk = (root: Document | ShadowRoot) => {
+          for (const el of root.querySelectorAll('*')) {
+            if (el.localName.includes('-')) tags.add(el.localName);
+            if (el.shadowRoot) walk(el.shadowRoot);
+          }
+        };
+        walk(document);
+        return [...tags].filter((t) => !lazy.includes(t) && !customElements.get(t));
+      }, LAZY_TAGS);
+    // Late module definitions get the poll's time; a failure lists what is still undefined.
+    await expect.poll(getUndefinedTags).toEqual([]);
   });
 }
 

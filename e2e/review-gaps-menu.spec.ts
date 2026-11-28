@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedCalls, expectUnchanged } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // Review 2026-11-03 A-27 (e2e gaps of /menu openMenu, SPEC §12.13), in a real browser:
@@ -10,12 +10,14 @@ import type { Page } from '@playwright/test';
 //   - shadow-DOM opener: focus returns to the button INSIDE the shadow root (Escape, an item).
 //
 // Fixture: test/menu-review-gaps.html (<fx-menu-opener> — a button in a shadow root, the menu
-// appended to that root).
+// appended to that root). onClose / runAction are call recorders named "<opener id>.onClose" / ".runAction".
 
 const opener = (page: Page, id: string) => page.locator(`#${id}`).locator('button.open');
 const menus = (page: Page, id: string) => page.locator(`#${id}`).locator('.km-menu');
 const item = (page: Page, id: string, itemId: string) => page.locator(`#${id}`).locator(`.km-menu__item[data-id="${itemId}"]`);
-const closes = (page: Page) => page.evaluate(() => (window as any).fixture.closes as string[]);
+/** onClose calls of every opener, in order, as "<opener id>:<reason>". */
+const closes = async (page: Page) =>
+  (await getRecordedCalls<[string]>(page)).filter((c) => c.name.endsWith('.onClose')).map((c) => `${c.name.replace(/\.onClose$/, '')}:${c.args[0]}`);
 const deepFocus = (page: Page) => page.evaluate(() => (window as any).fixture.deepFocus() as string | null);
 
 test.beforeEach(async ({ page }) => {
@@ -60,9 +62,13 @@ test('hover intent: a diagonal path across a sibling parent keeps the open subme
   expect(target.y).toBeGreaterThan(q.y + q.height / 2); // the path really crosses Q
   await page.mouse.move(target.x + 8, target.y + target.height / 2, { steps: 12 });
   await expect(item(page, 'ltr', 'p4')).toBeVisible();
-  await page.waitForTimeout(400); // well past the hover-intent delay
-  await expect(item(page, 'ltr', 'p4')).toBeVisible();
-  await expect(item(page, 'ltr', 'q1')).toHaveCount(0);
+  // Held past the hover-intent delay (150 ms): P's submenu stays, Q's never opens.
+  expect(
+    await expectUnchanged(async () => ({
+      isP4Visible: await item(page, 'ltr', 'p4').isVisible(),
+      q1Count: await item(page, 'ltr', 'q1').count(),
+    })),
+  ).toEqual({ isP4Visible: true, q1Count: 0 });
   await expect(item(page, 'ltr', 'p4')).toBeFocused();
 
   // Resting on Q opens its submenu (after the delay) instead.
@@ -108,7 +114,7 @@ test('shadow-DOM opener: Escape and a keyboard-run item return focus inside the 
   await expect(item(page, 'ltr', 'r')).toBeFocused();
   await page.keyboard.press('Enter');
   await expect(menus(page, 'ltr')).toHaveCount(0);
-  expect(await page.evaluate(() => (window as any).fixture.ran)).toEqual(['r']);
+  expect((await getRecordedCalls(page, 'ltr.runAction')).map((c) => c.args)).toEqual([['r']]);
   expect(await deepFocus(page)).toBe('ltr:open');
   expect(await closes(page)).toEqual(['ltr:escape', 'ltr:action']);
 });

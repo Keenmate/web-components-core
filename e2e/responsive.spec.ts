@@ -1,4 +1,4 @@
-import { test, expect, devices, loadFixture } from './fixtures';
+import { test, expect, devices, loadFixture, getRecordedCalls, expectUnchanged } from './fixtures';
 import type { Page } from './fixtures';
 
 /**
@@ -35,7 +35,6 @@ async function open(page: Page, area: string): Promise<void> {
 type Snap = { device: string; breakpoint: string; isTouchPrimary: boolean; width: number };
 type Fx = {
   snapshot(): Snap;
-  counts: { discrete: number; continuous: number };
   sim(name: string): unknown;
   classifyDevice(env: unknown): string;
   resolvePresentation(mode: string, env: unknown, map?: Record<string, string>): string;
@@ -43,16 +42,22 @@ type Fx = {
   configureBreakpoints(map: Record<string, number>): void;
   resetBreakpoints(): void;
   probe: { base: Record<string, unknown> | null };
+  widthCallback: unknown;
 };
 type El = HTMLElement & Record<string, unknown> & {
-  calls: Array<{ kind: string; partial?: Record<string, unknown> }>;
-  updateCount: number;
   responsiveCallback: unknown;
   whenSettled(): Promise<void>;
 };
 
 const snapshot = (page: Page) => page.evaluate(() => (window as any).fixture.fx.snapshot());
-const counts = (page: Page) => page.evaluate(() => ({ ...(window as any).fixture.fx.counts }));
+/** How often each environment channel's callback ran (test/environment.html records them). */
+const counts = async (page: Page) => ({
+  discrete: (await getRecordedCalls(page, 'discrete')).length,
+  continuous: (await getRecordedCalls(page, 'continuous')).length,
+});
+/** reinit() / update() calls of the fixture element `id` (test/responsive-fixtures.ts records them). */
+const getHookCount = async (page: Page, hookName: 'reinit' | 'update', id: string) =>
+  (await getRecordedCalls(page, hookName)).filter((call) => call.args[0] === id).length;
 const livePresentation = (page: Page, map: Record<string, string>) =>
   page.evaluate((m) => {
     const { fx } = (window as unknown as { fixture: { fx: Fx } }).fixture;
@@ -93,8 +98,7 @@ test.describe('desktop (mouse)', () => {
     // Within the desktop bucket: continuous yes, discrete no.
     await page.setViewportSize({ width: 1200, height: 900 });
     await expect.poll(async () => (await counts(page)).continuous).toBeGreaterThan(c0.continuous);
-    await page.waitForTimeout(150);
-    expect((await counts(page)).discrete).toBe(c0.discrete);
+    expect(await expectUnchanged(async () => (await counts(page)).discrete)).toBe(c0.discrete);
 
     // Cross the 1024 line → discrete fires.
     await page.setViewportSize({ width: 900, height: 900 });
@@ -141,12 +145,12 @@ test.describe('desktop (mouse)', () => {
   test('RS03: breakpoint axis flips a narrowed desktop window; base shows through when no entry applies', async ({ page }) => {
     await open(page, RESP);
     expect(await eff(page, 'rs-map', MAP_KEYS)).toEqual({ layout: 'grid', columns: 3, presentation: 'floating' });
-    const reinits0 = await page.evaluate(() => (document.getElementById('rs-map') as unknown as El).calls.filter((c) => c.kind === 'reinit').length);
+    const reinits0 = await getHookCount(page, 'reinit', 'rs-map');
 
     await page.setViewportSize({ width: 700, height: 900 });
     // desktop device → no device entry; breakpoint.mobile applies.
     await expect.poll(() => eff(page, 'rs-map', MAP_KEYS)).toEqual({ layout: 'stack', columns: 1, presentation: 'floating' });
-    const reinits1 = await page.evaluate(() => (document.getElementById('rs-map') as unknown as El).calls.filter((c) => c.kind === 'reinit').length);
+    const reinits1 = await getHookCount(page, 'reinit', 'rs-map');
     expect(reinits1).toBeGreaterThan(reinits0); // layout is on:'reinit'
 
     // A base value: the instance map still wins under 768, the base comes back above.
@@ -245,22 +249,14 @@ test.describe('desktop (mouse)', () => {
     await open(page, RESP);
     await page.evaluate(async () => {
       const el = document.getElementById('rs-cb') as unknown as El;
-      const w = window as unknown as { cbRuns: number };
-      w.cbRuns = 0;
-      el.responsiveCallback = ({ env }: { env: { viewportWidth: number } }) => {
-        w.cbRuns += 1;
-        if (env.viewportWidth < 600) return { isCompact: true, cols: 1 };
-        if (env.viewportWidth < 900) return { cols: 2 };
-        return undefined;
-      };
+      el.responsiveCallback = (window as unknown as { fixture: { fx: Fx } }).fixture.fx.widthCallback; // < 600 compact, < 900 two columns
       await el.whenSettled();
     });
     const cb = () => eff(page, 'rs-cb', ['isCompact', 'cols']);
-    const stat = () =>
-      page.evaluate(() => ({
-        runs: (window as unknown as { cbRuns: number }).cbRuns,
-        updates: (document.getElementById('rs-cb') as unknown as El).updateCount,
-      }));
+    const stat = async () => ({
+      runs: (await getRecordedCalls(page, 'width-callback')).length,
+      updates: await getHookCount(page, 'update', 'rs-cb'),
+    });
     expect(await cb()).toEqual({ isCompact: false, cols: 4 });
 
     await page.setViewportSize({ width: 800, height: 900 }); // between 600 and 900
@@ -275,8 +271,7 @@ test.describe('desktop (mouse)', () => {
     await page.setViewportSize({ width: 560, height: 900 });
     await page.setViewportSize({ width: 570, height: 900 });
     await expect.poll(async () => (await stat()).runs).toBeGreaterThan(before.runs);
-    await page.waitForTimeout(100);
-    expect((await stat()).updates).toBe(before.updates); // same result → diffed out
+    expect(await expectUnchanged(async () => (await stat()).updates)).toBe(before.updates); // same result → diffed out
 
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect.poll(cb).toEqual({ isCompact: false, cols: 4 }); // dropped keys → base

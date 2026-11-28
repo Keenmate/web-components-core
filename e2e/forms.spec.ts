@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedCalls, getRecordedEvents } from './fixtures';
 import type { Page } from './fixtures';
 
 /**
@@ -24,7 +24,6 @@ const PAGE = 'forms';
 type Field = HTMLElement & {
   form: HTMLFormElement | null;
   isDisabled: boolean;
-  hooks: string[];
   inner?: HTMLInputElement;
   hiddenInput?: HTMLInputElement;
   disabledState: { isFormDisabled: boolean; isEffectivelyDisabled: boolean };
@@ -36,9 +35,15 @@ type Field = HTMLElement & {
   testSetFormatError(error: unknown, message?: string, anchor?: 'inner' | 'foreign'): void;
   whenSettled(): Promise<void>;
 };
-type Fx = { events: string[]; entries(form: HTMLFormElement): string; createBad(): string[]; captureConsole(fn: () => void): Array<{ level: string; text: string }> };
+type Fx = { entries(form: HTMLFormElement): string; createBad(): string[]; captureConsole(fn: () => void): Array<{ level: string; text: string }> };
 
-const events = (page: Page) => page.evaluate(() => [...(window as any).fixture.fx.events]);
+/** The recorded submit / change / invalid events, in order, as `<name> <what the page recorded>`. */
+const events = async (page: Page) => (await getRecordedEvents<string>(page)).map((event) => `${event.name} ${event.detail}`);
+/** The field's recorded disabledChanged / formResetCallback calls, in order. */
+const fieldHooks = async (page: Page, id: string) =>
+  (await getRecordedCalls<[string, unknown]>(page))
+    .filter((call) => call.args[0] === id)
+    .map((call) => (call.name === 'disabledChanged' ? `disabledChanged(${call.args[1]})` : `${call.name} → ${JSON.stringify(call.args[1])}`));
 const formData = (page: Page, formId: string) =>
   page.evaluate((id) => (window as any).fixture.fx.entries(document.getElementById(id) as HTMLFormElement), formId);
 const inner = (page: Page, id: string) => page.locator(`#${id} .inner`);
@@ -67,7 +72,7 @@ test('FO01: el.form honours form="id"; light-DOM hidden inputs submit; reset; de
   expect((await events(page)).at(-1)).toBe('submit #f1 [["qty","42"],["note","hi"],["extra","8"]]');
 
   await page.locator('#f1-reset').click();
-  expect(await page.evaluate(() => ['f1-in', 'f1-out'].map((id) => (document.getElementById(id) as unknown as Field).hooks))).toEqual([
+  expect([await fieldHooks(page, 'f1-in'), await fieldHooks(page, 'f1-out')]).toEqual([
     ['formResetCallback → "3"'],
     ['formResetCallback → "7"'],
   ]);
@@ -76,17 +81,18 @@ test('FO01: el.form honours form="id"; light-DOM hidden inputs submit; reset; de
 });
 
 test('FO02: isDisabled reflects; fieldset never writes isDisabled; disabledChanged only on flips', async ({ page }) => {
-  const state = () =>
-    page.evaluate(() => {
+  const state = async () => ({
+    ...(await page.evaluate(() => {
       const el = document.getElementById('f2-el') as unknown as Field;
       return {
         isDisabled: el.isDisabled,
         attr: el.hasAttribute('disabled'),
         ...el.disabledState,
         matchesDisabled: el.matches(':disabled'),
-        hooks: [...el.hooks],
       };
-    });
+    })),
+    hooks: await fieldHooks(page, 'f2-el'),
+  });
   const act = (fn: string) =>
     page.evaluate(async (f) => {
       const el = document.getElementById('f2-el') as unknown as Field;

@@ -20,10 +20,10 @@
     <ul id="list"></ul>
     <fx-shadow-target id="shadow"></fx-shadow-target>
     <div id="zone">drop files here</div>
-    <output id="log"></output>
+    <pre data-testid="drag-log"></pre>
 
     <script type="module">
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { attachEventRecorder, createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
@@ -32,36 +32,39 @@
         let items = Array.from({ length: 30 }, (_, i) => `Item ${i}`);
         const render = () => { list.innerHTML = items.map((t) => `<li data-key="${t}">${t}</li>`).join(''); };
         render();
-        const log = [];
-        window.fixture.log = log;
 
         customElements.define('fx-shadow-target', class extends HTMLElement {
             connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<div id="inner" style="padding:8px;background:#fde">inside a shadow root</div>'; }
         });
 
+        // The drag callbacks are call recorders (window.fixture.calls), the list's clicks an event
+        // recorder — one timeline: beforeStartCallback(source key, pointer type),
+        // onDragMove(hit target) (not printed: one per move), onDrop(source key, target key | null),
+        // onDragCancel(), click (detail: the clicked item's key).
+        const listItemKey = (target) => target?.closest?.('#list li')?.dataset.key ?? null;
         let over = null;
         createPointerDrag(list, {
             getSource: (t) => t.closest('li'),
             longPressMs: 300,
-            beforeStartCallback: ({ source, pointerType }) => { log.push(`start:${source.dataset.key}:${pointerType}`); },
-            onDragMove: ({ target }) => {
+            beforeStartCallback: createCallRecorder('beforeStartCallback', undefined, {
+                mapArgs: ({ source, pointerType }) => [source.dataset.key, pointerType],
+            }),
+            onDragMove: createCallRecorder('onDragMove', ({ target }) => {
                 const li = target?.closest?.('#list li') ?? null;
                 if (li !== over) { over?.classList.remove('is-over'); li?.classList.add('is-over'); over = li; }
-                if (target?.id === 'inner') log.push('over:shadow-inner');
-            },
-            onDrop: ({ source, target }) => {
+            }, { mapArgs: ({ target }) => [target], shouldPrintToLog: false }),
+            onDrop: createCallRecorder('onDrop', ({ source, target }) => {
                 const li = target?.closest?.('#list li');
                 over?.classList.remove('is-over'); over = null;
-                if (!li || li === source) return log.push('drop:none');
+                if (!li || li === source) return;
                 const from = items.indexOf(source.dataset.key);
                 const to = items.indexOf(li.dataset.key);
                 items.splice(to, 0, ...items.splice(from, 1));
                 render();
-                log.push(`drop:${source.dataset.key}->${to}`);
-            },
-            onDragCancel: () => { over?.classList.remove('is-over'); over = null; log.push('cancel'); },
+            }, { mapArgs: ({ source, target }) => [source.dataset.key, listItemKey(target)] }),
+            onDragCancel: createCallRecorder('onDragCancel', () => { over?.classList.remove('is-over'); over = null; }, { mapArgs: () => [] }),
         });
-        list.addEventListener('click', (e) => log.push(`click:${e.target.dataset?.key ?? ''}`));
+        attachEventRecorder(list, ['click'], { mapDetail: (_, e) => e.target.dataset?.key ?? '' });
 
         const zone = document.getElementById('zone');
         observePageDrag({ onDropActiveChange: (isDropActive) => setDropActiveState(zone, null, isDropActive) });

@@ -1,4 +1,5 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedTimeline, clearRecordings } from './fixtures';
+import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /menu openMenu() (SPEC §12.13) on a minimal file list:
@@ -15,12 +16,16 @@ import type { Page } from '@playwright/test';
 //   - theming: page-wide --km-menu-* and the per-instance private --_km-menu-* layer.
 //
 // Fixture: test/menu.html (<fx-files> from test/interaction-fixtures.ts). The fixture fits the
-// viewport so nothing scrolls: an open menu closes on any page scroll (reason "scroll").
+// viewport so nothing scrolls: an open menu closes on any page scroll (reason "scroll"). Hooks, the
+// twin and the element's own steps are recorded calls, the `action` event a recorded event — read in
+// order from the devkit timeline.
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
-const reset = (page: Page) => page.evaluate(() => (window as any).fixture.fx.reset());
-const details = (page: Page, step: string) =>
-  page.evaluate((s) => (window as any).fixture.fx.log.filter((e: any) => e.step === s).map((e: any) => e.detail) as string[], step);
+/** A timeline entry as one line: a call by its name, an event as "<name> event". */
+const getStepLabel = (entry: RecordedTimelineEntry) => (entry.kind === 'call' ? entry.name : `${entry.name} event`);
+const steps = async (page: Page) => (await getRecordedTimeline(page)).map(getStepLabel);
+/** Every step labelled `step`, in order: a call's first argument, an event's recorded detail. */
+const details = async (page: Page, step: string): Promise<any[]> =>
+  (await getRecordedTimeline(page)).filter((e) => getStepLabel(e) === step).map((e) => (e.kind === 'call' ? e.args[0] : e.detail));
 
 const files = (page: Page) => page.locator('#files');
 const row = (page: Page, name: string) => files(page).locator(`li[data-name="${name}"]`);
@@ -49,7 +54,7 @@ test('context menu: roles, named divider, disabled + toggle items, a leaf runs t
     'onClose',
     'beforeActionCallback',
     'built-in',
-    'onAction twin',
+    'files.onAction',
     'action event',
   ]);
   expect(await details(page, 'onClose')).toEqual(['action']);
@@ -66,7 +71,7 @@ test('toggle keeps the menu open and re-renders; veto via beforeActionCallback',
   expect(await details(page, 'onClose')).toEqual(['escape']);
 
   await page.evaluate(() => ((window as any).fixture.shouldVetoDelete = true));
-  await reset(page);
+  await clearRecordings(page);
   await row(page, 'report.pdf').click({ button: 'right' });
   await item(page, 'Delete').click();
   await expect.poll(() => steps(page)).toEqual(['openMenu()', 'onClose', 'beforeActionCallback']);
@@ -86,9 +91,9 @@ test('submenus (static + lazy) and outside-click dismiss', async ({ page }) => {
   await expect(item(page, 'Archive 2025')).toBeVisible();
   await item(page, 'Archive 2025').click();
   await expect.poll(() => details(page, 'action event')).toHaveLength(1);
-  expect(JSON.parse((await details(page, 'action event'))[0])).toMatchObject({ id: 'move:Archive 2025', source: 'context-menu' });
+  expect((await details(page, 'action event'))[0]).toMatchObject({ id: 'move:Archive 2025', source: 'context-menu' });
 
-  await reset(page);
+  await clearRecordings(page);
   await row(page, 'report.pdf').click({ button: 'right' });
   await expect(menus(page)).toHaveCount(1);
   await page.mouse.click(600, 10); // outside, in view
@@ -128,18 +133,23 @@ test('keyboard: Shift+F10 opens with focus, arrows skip disabled, → / ← subm
 
 test('the native contextmenu after a keyboard open is swallowed; a right-click still opens a menu (G21)', async ({ page }) => {
   // Record every native contextmenu at the window (capture: runs before openMenu's document listener).
+  // A plain listener kept under window.fixture, not attachEventRecorder: the spec-side recorder
+  // listens on document (no window, no capture phase) and records at dispatch time, while this needs
+  // the window capture phase and defaultPrevented read once the dispatch is over.
   await page.evaluate(() => {
-    const w = window as any;
-    w.nativeMenus = [];
-    window.addEventListener('contextmenu', (e) => w.nativeMenus.push(e), true);
+    const fixture = (window as any).fixture;
+    fixture.nativeContextMenus = [];
+    window.addEventListener('contextmenu', (e) => fixture.nativeContextMenus.push(e), true);
     document.getElementById('files')!.dataset.keepKeyDefault = '';
   });
   const native = () =>
-    page.evaluate(() => (window as any).nativeMenus.map((e: MouseEvent) => ({ button: e.button, isPrevented: e.defaultPrevented })));
+    page.evaluate(() =>
+      (window as any).fixture.nativeContextMenus.map((e: MouseEvent) => ({ button: e.button, isPrevented: e.defaultPrevented })),
+    );
 
   for (const keys of ['Shift+F10', 'ContextMenu']) {
-    await reset(page);
-    await page.evaluate(() => ((window as any).nativeMenus.length = 0));
+    await clearRecordings(page);
+    await page.evaluate(() => ((window as any).fixture.nativeContextMenus.length = 0));
     await row(page, 'contract.docx').focus();
     await page.keyboard.press(keys);
     await expect(item(page, 'Open')).toBeFocused();
@@ -152,8 +162,8 @@ test('the native contextmenu after a keyboard open is swallowed; a right-click s
   }
 
   // A real right-click while the keyboard-opened menu is open: the component's next menu, at the pointer.
-  await reset(page);
-  await page.evaluate(() => ((window as any).nativeMenus.length = 0));
+  await clearRecordings(page);
+  await page.evaluate(() => ((window as any).fixture.nativeContextMenus.length = 0));
   await row(page, 'contract.docx').focus();
   await page.keyboard.press('Shift+F10');
   await expect(item(page, 'Open')).toBeFocused();
@@ -174,7 +184,7 @@ test('dropdown from a button: keyboard activation focuses the first item; hidden
   await expect(menus(page)).toHaveCount(0);
   await expect(btn).toBeFocused();
   await expect(row(page, 'new-4.txt')).toHaveCount(1);
-  expect(JSON.parse((await details(page, 'action event'))[0])).toMatchObject({ action: 'new-file', source: 'toolbar' });
+  expect((await details(page, 'action event'))[0]).toMatchObject({ action: 'new-file', source: 'toolbar' });
 });
 
 test('theming: page-wide --km-menu-* and the per-instance private layer', async ({ page }) => {

@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedCalls } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // core /search helpers in a real browser (prepareSearchTerm → matchesSearchTerm →
@@ -33,10 +33,10 @@ test('accent-insensitive filter + highlight; case-insensitive keeps diacritics',
 
 test('a lazy prepared value is only computed when the term needs it', async ({ page }) => {
   await run(page, { term: 'brno' });
-  const afterText = await page.evaluate(() => (window as any).fixture.stats.prepared);
+  const afterText = (await getRecordedCalls(page, 'prepared')).length;
   expect(afterText).toBeGreaterThan(0);
   await run(page, { term: '^Br', match: 'regex' });
-  expect(await page.evaluate(() => (window as any).fixture.stats.prepared)).toBe(afterText); // regex tests the raw value
+  expect(await getRecordedCalls(page, 'prepared')).toHaveLength(afterText); // regex tests the raw value
 });
 
 test('regex keeps the last valid pattern while typing', async ({ page }) => {

@@ -28,7 +28,7 @@
     <script type="module">
         import { getEnvironment, classifyDevice, resolvePresentation } from '/src/index.ts';
         import '/test/responsive-fixtures.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { ensureFixtureHooks, markFixtureReady, createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
@@ -43,7 +43,13 @@
             const env = getEnvironment();
             return { device: classifyDevice(env), breakpoint: env.breakpoint, isTouchPrimary: env.isTouchPrimary, width: env.viewportWidth };
         };
-        window.fixture.fx = { getEnvironment, classifyDevice, resolvePresentation, snapshot, probe };
+        // RS05's instance callback on a custom width; its runs are recorded (call `width-callback`, args [viewportWidth]).
+        const widthCallback = createCallRecorder('width-callback', ({ env }) => {
+            if (env.viewportWidth < 600) return { isCompact: true, cols: 1 };
+            if (env.viewportWidth < 900) return { cols: 2 };
+            return undefined;
+        }, { mapArgs: ({ env }) => [env.viewportWidth], shouldPrintToLog: false });
+        window.fixture.fx = { getEnvironment, classifyDevice, resolvePresentation, snapshot, probe, widthCallback };
         markFixtureReady();
     </script>
 </body>

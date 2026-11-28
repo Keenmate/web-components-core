@@ -7,7 +7,7 @@
 </head>
 <body>
     <h1>emit() + twins + before-callbacks fixtures</h1>
-    <p>Targeted by <code>e2e/events.spec.ts</code>. Steps are recorded in <code>window.fixture.fx.log</code>.</p>
+    <p>Targeted by <code>e2e/events.spec.ts</code>. Twins, hooks, listeners and the elements' own steps are recorded on the devkit timeline (<code>window.fixture.events</code> / <code>calls</code>).</p>
 
     <div class="fixture">
         <div class="fixture-label">light-DOM emitter inside a parent div</div>
@@ -26,63 +26,86 @@
 
     <script type="module">
         import '/test/interaction-fixtures.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { attachEventRecorder, createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-        const fx = window.fixture.fx;
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        /** No args recorded: the specs read the twins' / listeners' place on the timeline, the event recorders read the detail. */
+        const recordCall = (name, implementation) => createCallRecorder(name, implementation, { mapArgs: () => [] });
 
         // ── emit(): twins + listeners ────────────────────────────────────
         const el = document.getElementById('emitter');
         const parent = document.getElementById('parent');
         const shell = document.getElementById('shell');
         window.fixture.shouldTwinThrow = false;
-        let twinDetail = null;
+        /** Details the on<Name> twins were called with — "the listener got the very object the twin got". */
+        const twinDetails = new WeakSet();
 
-        /** The last event a listener saw on el / the shell's shadow root, flattened for the spec. */
-        const inspect = (e) => {
-            const d = e.detail;
-            window.fixture.lastEvent = {
-                type: e.type,
-                bubbles: e.bubbles,
-                composed: e.composed,
-                keys: Object.keys(d),
-                json: JSON.stringify(d),
-                isElementTarget: d.element === e.target,
-                isController: d.controller === e.target.controller,
-                controllerCount: d.controller?.count,
-                isTwinDetail: d === twinDetail,
-            };
-        };
+        /** Facts only true at dispatch time, recorded by the listeners on el / the shell's shadow root. */
+        const mapDispatchFacts = (d, e) => ({
+            keys: Object.keys(d),
+            json: JSON.stringify(d),
+            isElementTarget: d.element === e.target,
+            isController: d.controller === e.target.controller,
+            controllerCount: d.controller?.count,
+            isTwinDetail: twinDetails.has(d),
+        });
 
-        el.onPing = (detail) => {
-            twinDetail = detail;
-            fx.step('onPing twin');
+        el.onPing = recordCall('emitter.onPing', (detail) => {
+            twinDetails.add(detail);
             if (window.fixture.shouldTwinThrow) throw new Error('fixture: onPing twin threw');
-        };
-        el.onPingWide = (detail) => {
-            twinDetail = detail;
-            fx.step('onPingWide twin');
-        };
-        for (const name of ['ping', 'ping-wide']) {
-            el.addEventListener(name, (e) => { fx.step('listener on el'); inspect(e); });
-            parent.addEventListener(name, () => fx.step('bubbled to parent div'));
-            shell.addEventListener(name, () => fx.step('listener on the outer host'));
-            document.addEventListener(name, () => fx.step('document listener'));
-        }
-        el.on('ping', () => fx.step('el.on() listener'));
+        });
+        el.onPingWide = recordCall('emitter.onPingWide', (detail) => {
+            twinDetails.add(detail);
+        });
+        const names = ['ping', 'ping-wide'];
+        attachEventRecorder(el, names, { mapDetail: mapDispatchFacts });
+        attachEventRecorder(parent, names);
+        attachEventRecorder(shell, names);
+        attachEventRecorder(document, names);
+        el.on('ping', recordCall('emitter.on(ping) listener'));
 
         await shell.whenReady();
         const inner = shell.inner;
-        inner.onPing = () => fx.step('onPing twin (inner)');
-        inner.onPingWide = () => fx.step('onPingWide twin (inner)');
-        for (const name of ['ping', 'ping-wide']) {
-            shell.shadowRoot.addEventListener(name, (e) => { fx.step("listener on the shell's shadow root"); inspect(e); });
-        }
+        inner.onPing = recordCall('shell-inner.onPing');
+        inner.onPingWide = recordCall('shell-inner.onPingWide');
+        attachEventRecorder(shell.shadowRoot, names, { mapDetail: mapDispatchFacts });
 
         // ── before-callbacks ─────────────────────────────────────────────
         const guarded = document.getElementById('guarded');
-        guarded.addEventListener('item-rename', () => fx.step('item-rename event'));
-        guarded.addEventListener('item-select', () => fx.step('item-select event'));
+        attachEventRecorder(guarded, ['item-rename', 'item-select']);
+
+        const renameHooks = {
+            unset: null,
+            undefined: () => undefined,
+            false: () => false,
+            string: () => 'Approved name',
+            'async-string': async () => {
+                await wait(300);
+                return 'Checked name';
+            },
+            throw: () => {
+                throw new Error('fixture: beforeRenameCallback threw');
+            },
+        };
+        /** Pick what beforeRenameCallback does; the recorder notes whether ctx carries the element (withContext). */
+        window.fixture.setRenameMode = (mode) => {
+            const fn = renameHooks[mode];
+            guarded.beforeRenameCallback = fn && createCallRecorder('beforeRenameCallback', fn, { mapArgs: (ctx) => [ctx.element === guarded] });
+        };
+
+        const selectHooks = {
+            'sync-undefined': () => undefined,
+            'sync-false': () => false,
+            'sync-redirect': () => 'gamma',
+            'async-undefined': async () => {
+                await wait(300);
+                return undefined;
+            },
+        };
+        window.fixture.setSelectMode = (mode) => {
+            guarded.beforeSelectCallback = selectHooks[mode];
+        };
 
         await el.whenReady();
         await guarded.whenReady();

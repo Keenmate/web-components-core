@@ -11,7 +11,7 @@
 </head>
 <body>
     <h1>/menu review-gap fixture (A-27)</h1>
-    <p>Targeted by <code>e2e/review-gaps-menu.spec.ts</code>. Each opener is a button inside a shadow root; the menu is appended to that shadow root. <code>window.fixture.closes</code> records <code>onClose</code> reasons, <code>window.fixture.ran</code> the activated item ids.</p>
+    <p>Targeted by <code>e2e/review-gaps-menu.spec.ts</code>. Each opener is a button inside a shadow root; the menu is appended to that shadow root. <code>onClose</code> (reason) and <code>runAction</code> (item id) are call recorders named <code>&lt;opener id&gt;.onClose</code> / <code>.runAction</code> (<code>window.fixture.calls</code>).</p>
 
     <div class="fixture fx-menu-gaps-row">
         <fx-menu-opener id="ltr" data-kind="nested"></fx-menu-opener>
@@ -21,12 +21,9 @@
 
     <script type="module">
         import { openMenu } from '/src/menu/index.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-
-        window.fixture.closes = [];
-        window.fixture.ran = [];
 
         const nested = [
             { id: 'p', text: 'Parent P', children: [
@@ -42,6 +39,8 @@
                 const root = this.attachShadow({ mode: 'open' });
                 root.innerHTML = '<button type="button" class="open">Open menu</button>';
                 const button = root.querySelector('button');
+                const recordAction = createCallRecorder(`${this.id}.runAction`, undefined, { mapArgs: (item) => [item.id] });
+                const recordClose = createCallRecorder(`${this.id}.onClose`);
                 const run = (fromKeyboard) => {
                     const custom = this.dataset.kind === 'custom';
                     this.handle = openMenu(custom ? null : nested, {}, {
@@ -49,8 +48,8 @@
                         host: root,
                         returnFocusTo: button,
                         shouldFocusFirst: fromKeyboard && !custom,
-                        runAction: (item) => void window.fixture.ran.push(item.id),
-                        onClose: (reason) => void window.fixture.closes.push(`${this.id}:${reason}`),
+                        runAction: (item) => void recordAction(item),
+                        onClose: (reason) => void recordClose(reason),
                         renderMenuCallback: custom
                             ? (el, close) => {
                                 el.innerHTML = '<form class="fx-form"><input class="f1" aria-label="First"><input class="f2" aria-label="Second"><button type="button" class="done">Done</button></form>';

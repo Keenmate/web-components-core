@@ -5,11 +5,17 @@
  *                 <input name> (Keenmate convention; never setFormValue). A value that
  *                 isn't a whole number → setFormatError(err, undefined, inner input) and
  *                 the hidden input submits ''. Its own formResetCallback (core has none)
- *                 returns to the `value` attribute. Hook calls land in `hooks`.
+ *                 returns to the `value` attribute. Its `disabledChanged` / `formResetCallback`
+ *                 calls are recorded (createCallRecorder → window.fixture.calls; args: the
+ *                 field's id, then the flag / the value reset to).
  *   - <fx-plain>  a BlissElement WITHOUT formAssociated (the "no constraint" answers).
  */
 import { BlissElement, define, toBool, toText } from '../src/index.js';
 import type { InputDef } from '../src/index.js';
+import { createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
+
+const recordDisabledChanged = createCallRecorder('disabledChanged');
+const recordFormReset = createCallRecorder('formResetCallback');
 
 export class FxField extends BlissElement {
   static formAssociated = true;
@@ -24,8 +30,6 @@ export class FxField extends BlissElement {
   declare value: string;
   declare isDisabled: boolean;
 
-  /** `disabledChanged(x)` / `formResetCallback` calls, in order. */
-  hooks: string[] = [];
   inner?: HTMLInputElement;
   hiddenInput?: HTMLInputElement;
 
@@ -74,13 +78,13 @@ export class FxField extends BlissElement {
 
   protected override disabledChanged(isDisabled: boolean): void {
     this.#applyDisabled(isDisabled);
-    this.hooks.push(`disabledChanged(${isDisabled})`);
+    recordDisabledChanged(this.id, isDisabled);
   }
 
   formResetCallback(): void {
     this.value = this.getAttribute('value') ?? '';
     this.flush();
-    this.hooks.push(`formResetCallback → ${JSON.stringify(this.value)}`);
+    recordFormReset(this.id, this.value);
   }
 
   #applyDisabled(isDisabled: boolean): void {

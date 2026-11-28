@@ -1,4 +1,5 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedTimeline, getRecordedEvents, getRecordedCalls, clearRecordings } from './fixtures';
+import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // emit() (SPEC §12.5) and before-callbacks (runBeforeCallback / runBeforeCallbackEager):
@@ -9,12 +10,16 @@ import type { Page } from '@playwright/test';
 //   - before-callbacks: unset/undefined continue, false rejects, a value replaces, async is
 //     awaited, a throw rejects + logs; the eager variant stays synchronous for a sync hook.
 //
-// Fixture: test/events.html (elements from test/interaction-fixtures.ts). Steps are read from
-// window.fixture.fx.log.
+// Fixture: test/events.html (elements from test/interaction-fixtures.ts). Twins, hooks and the
+// elements' own steps are recorded calls, listeners recorded events — read in order from the
+// devkit timeline.
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
-const reset = (page: Page) => page.evaluate(() => (window as any).fixture.fx.reset());
-const lastEvent = (page: Page) => page.evaluate(() => (window as any).fixture.lastEvent);
+/** A timeline entry as one line: a call by its name, an event as "<name> on <where the listener sits>". */
+const getStepLabel = (entry: RecordedTimelineEntry) => (entry.kind === 'call' ? entry.name : `${entry.name} on ${entry.currentTarget}`);
+const steps = async (page: Page) => (await getRecordedTimeline(page)).map(getStepLabel);
+/** What the listener on `currentTarget` recorded at dispatch time (test/events.html → mapDispatchFacts). */
+const lastEvent = async (page: Page, currentTarget: string) => (await getRecordedEvents(page, { currentTarget })).at(-1);
+const SHELL_SHADOW_ROOT = '[#document-fragment]';
 
 test.beforeEach(async ({ page }) => {
   await loadFixture(page, 'events');
@@ -25,22 +30,24 @@ test.describe('emit()', () => {
     await page.evaluate(() => (document.getElementById('emitter') as any).controller.fire('ping'));
     expect(await steps(page)).toEqual([
       "emit('ping')",
-      'onPing twin',
-      'listener on el',
-      'el.on() listener',
-      'bubbled to parent div',
-      'document listener',
+      'emitter.onPing',
+      'ping on <fx-emitter#emitter>',
+      'emitter.on(ping) listener',
+      'ping on <div#parent>',
+      'ping on [#document]',
     ]);
-    expect(await lastEvent(page)).toEqual({
-      type: 'ping',
+    expect(await lastEvent(page, '#emitter')).toMatchObject({
+      name: 'ping',
       bubbles: true,
       composed: false,
-      keys: ['count', 'emittedBy'],
-      json: '{"count":1,"emittedBy":"emitter"}',
-      isElementTarget: true,
-      isController: true,
-      controllerCount: 1,
-      isTwinDetail: true,
+      detail: {
+        keys: ['count', 'emittedBy'],
+        json: '{"count":1,"emittedBy":"emitter"}',
+        isElementTarget: true,
+        isController: true,
+        controllerCount: 1,
+        isTwinDetail: true,
+      },
     });
   });
 
@@ -51,80 +58,57 @@ test.describe('emit()', () => {
     });
     expect(await steps(page)).toEqual([
       "emit('ping')",
-      'onPing twin',
+      'emitter.onPing',
       'console.error',
-      'listener on el',
-      'el.on() listener',
-      'bubbled to parent div',
-      'document listener',
+      'ping on <fx-emitter#emitter>',
+      'emitter.on(ping) listener',
+      'ping on <div#parent>',
+      'ping on [#document]',
     ]);
-    const errors = await page.evaluate(() => (window as any).fixture.fx.log.filter((e: any) => e.step === 'console.error'));
-    expect(errors[0].detail).toContain('fixture: onPing twin threw');
+    const errors = await getRecordedCalls<[string]>(page, 'console.error');
+    expect(errors[0].args[0]).toContain('fixture: onPing twin threw');
   });
 
   test('a non-composed event stops at the outer shadow root; a composed one leaks out', async ({ page }) => {
     await page.evaluate(() => (document.getElementById('shell') as any).inner.controller.fire('ping'));
-    expect(await steps(page)).toEqual(["emit('ping')", 'onPing twin (inner)', "listener on the shell's shadow root"]);
+    expect(await steps(page)).toEqual(["emit('ping')", 'shell-inner.onPing', `ping on ${SHELL_SHADOW_ROOT}`]);
 
-    await reset(page);
+    await clearRecordings(page);
     await page.evaluate(() => (document.getElementById('shell') as any).inner.controller.fire('ping-wide'));
     expect(await steps(page)).toEqual([
       "emit('ping-wide')",
-      'onPingWide twin (inner)',
-      "listener on the shell's shadow root",
-      'listener on the outer host',
-      'document listener',
+      'shell-inner.onPingWide',
+      `ping-wide on ${SHELL_SHADOW_ROOT}`,
+      'ping-wide on <fx-event-shell#shell>',
+      'ping-wide on [#document]',
     ]);
-    expect((await lastEvent(page)).composed).toBe(true);
+    expect((await lastEvent(page, SHELL_SHADOW_ROOT))!.composed).toBe(true);
   });
 
   test("the emitter's own shadow button fires through the same path", async ({ page }) => {
     await page.locator('#emitter').getByRole('button', { name: 'emit ping', exact: true }).click();
     const s = await steps(page);
-    expect(s).toContain('onPing twin');
-    expect(s).toContain('document listener');
+    expect(s).toContain('emitter.onPing');
+    expect(s).toContain('ping on [#document]');
   });
 });
 
 test.describe('before-callbacks', () => {
   const label = (page: Page, id: string) => page.locator(`#guarded li[data-id="${id}"] .lbl`);
 
-  /** Install a beforeRenameCallback (by mode) that logs its call, then rename('alpha'). */
-  const rename = (page: Page, mode: string) =>
-    page.evaluate(async (mode) => {
-      const fx = (window as any).fixture.fx;
-      const el = document.getElementById('guarded') as any;
-      const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-      const hooks: Record<string, ((ctx: unknown) => unknown) | null> = {
-        unset: null,
-        undefined: () => undefined,
-        false: () => false,
-        string: () => 'Approved name',
-        'async-string': async () => {
-          await wait(300);
-          return 'Checked name';
-        },
-        throw: () => {
-          throw new Error('fixture: beforeRenameCallback threw');
-        },
-      };
-      const fn = hooks[mode];
-      el.beforeRenameCallback =
-        fn &&
-        ((ctx: any) => {
-          fx.step('beforeRenameCallback', String(ctx.element === el));
-          return fn(ctx);
-        });
-      fx.reset();
-      return el.rename('alpha') as Promise<boolean>;
-    }, mode);
+  /** Install a beforeRenameCallback (by mode, test/events.html), forget the timeline, then rename('alpha'). */
+  const rename = async (page: Page, mode: string) => {
+    await page.evaluate((mode) => (window as any).fixture.setRenameMode(mode), mode);
+    await clearRecordings(page);
+    return page.evaluate(() => (document.getElementById('guarded') as any).rename('alpha') as Promise<boolean>);
+  };
 
   test('unset / undefined continue; false rejects; a value replaces', async ({ page }) => {
     expect(await rename(page, 'unset')).toBe(true);
     await expect(label(page, 'alpha')).toHaveText('Alpha #1');
 
     expect(await rename(page, 'undefined')).toBe(true);
-    expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'renamed', 'item-rename event']);
+    expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'renamed', 'item-rename on <fx-guarded#guarded>']);
     await expect(label(page, 'alpha')).toHaveText('Alpha #2');
 
     expect(await rename(page, 'false')).toBe(false);
@@ -132,11 +116,10 @@ test.describe('before-callbacks', () => {
     await expect(label(page, 'alpha')).toHaveText('Alpha #2');
 
     expect(await rename(page, 'string')).toBe(true);
-    expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'renamed', 'item-rename event']);
+    expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'renamed', 'item-rename on <fx-guarded#guarded>']);
     await expect(label(page, 'alpha')).toHaveText('Approved name');
     // ctx carries the element (withContext).
-    const hook = await page.evaluate(() => (window as any).fixture.fx.log.find((e: any) => e.step === 'beforeRenameCallback'));
-    expect(hook.detail).toBe('true');
+    expect((await getRecordedCalls(page, 'beforeRenameCallback'))[0].args).toEqual([true]);
   });
 
   test('async hooks are awaited; a throw rejects and is logged', async ({ page }) => {
@@ -145,34 +128,21 @@ test.describe('before-callbacks', () => {
 
     expect(await rename(page, 'throw')).toBe(false);
     expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'console.error']);
-    const err = await page.evaluate(() => (window as any).fixture.fx.log.find((e: any) => e.step === 'console.error'));
-    expect(err.detail).toContain('fixture: beforeRenameCallback threw');
+    const errors = await getRecordedCalls<[string]>(page, 'console.error');
+    expect(errors[0].args[0]).toContain('fixture: beforeRenameCallback threw');
   });
 
   test('runBeforeCallbackEager: sync hook selects in the same tick, async one later', async ({ page }) => {
-    /** select(id) with a hook by mode; returns selectedId read synchronously right after select(). */
-    const select = (mode: string, id: string) =>
-      page.evaluate(
-        ([mode, id]) => {
-          const fx = (window as any).fixture.fx;
-          const el = document.getElementById('guarded') as any;
-          const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
-          const hooks: Record<string, () => unknown> = {
-            'sync-undefined': () => undefined,
-            'sync-false': () => false,
-            'sync-redirect': () => 'gamma',
-            'async-undefined': async () => {
-              await wait(300);
-              return undefined;
-            },
-          };
-          el.beforeSelectCallback = hooks[mode];
-          fx.reset();
-          el.select(id);
-          return el.selectedId as string | null;
-        },
-        [mode, id],
-      );
+    /** select(id) with a hook by mode (test/events.html) on a fresh timeline; returns selectedId read synchronously right after select(). */
+    const select = async (mode: string, id: string) => {
+      await page.evaluate((mode) => (window as any).fixture.setSelectMode(mode), mode);
+      await clearRecordings(page);
+      return page.evaluate((id) => {
+        const el = document.getElementById('guarded') as any;
+        el.select(id);
+        return el.selectedId as string | null;
+      }, id);
+    };
     const selected = (page: Page) => page.locator('#guarded li[aria-selected="true"]');
 
     expect(await select('sync-undefined', 'beta')).toBe('beta');
@@ -182,7 +152,7 @@ test.describe('before-callbacks', () => {
     expect(await select('async-undefined', 'alpha')).toBe('gamma'); // not yet
     expect(await steps(page)).toEqual(['select()', 'deferred']);
     await expect(selected(page)).toHaveAttribute('data-id', 'alpha');
-    expect(await steps(page)).toEqual(['select()', 'deferred', 'selected', 'item-select event']);
+    expect(await steps(page)).toEqual(['select()', 'deferred', 'selected', 'item-select on <fx-guarded#guarded>']);
 
     expect(await select('sync-false', 'beta')).toBe('alpha');
     expect(await steps(page)).toEqual(['select()', 'selection rejected']);

@@ -1,4 +1,5 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedTimeline, getRecordedCalls, clearRecordings } from './fixtures';
+import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /actions (SPEC §12.12) through a minimal toolbar:
@@ -11,12 +12,18 @@ import type { Page } from '@playwright/test';
 //     toggles reflect aria-pressed;
 //   - an HTML-authored data-action button joins in with its extra data-* as detail.dataset.
 //
-// Fixture: test/actions.html (<fx-toolbar> from test/interaction-fixtures.ts).
+// Fixture: test/actions.html (<fx-toolbar> from test/interaction-fixtures.ts). Hooks, the twin and the
+// toolbar's own steps are recorded calls, the `action` event a recorded event — read in order from
+// the devkit timeline.
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
-const reset = (page: Page) => page.evaluate(() => (window as any).fixture.fx.reset());
-const entry = (page: Page, step: string) =>
-  page.evaluate((s) => (window as any).fixture.fx.log.filter((e: any) => e.step === s).at(-1)?.detail as string | undefined, step);
+/** A timeline entry as one line: a call by its name, an event as "<name> event". */
+const getStepLabel = (entry: RecordedTimelineEntry) => (entry.kind === 'call' ? entry.name : `${entry.name} event`);
+const steps = async (page: Page) => (await getRecordedTimeline(page)).map(getStepLabel);
+/** The last step labelled `step`: a call's first argument, an event's recorded detail. */
+const entry = async (page: Page, step: string): Promise<any> => {
+  const found = (await getRecordedTimeline(page)).filter((e) => getStepLabel(e) === step).at(-1);
+  return found && (found.kind === 'call' ? found.args[0] : found.detail);
+};
 const setBefore = (page: Page, mode: string) => page.evaluate((m) => (window as any).fixture.setBeforeMode(m), mode);
 
 const bar = (page: Page) => page.locator('#bar');
@@ -35,12 +42,12 @@ test('order: beforeActionCallback → onClick → built-in → twin → event; e
     'beforeActionCallback',
     'item onClick',
     'built-in',
-    'onAction twin',
+    'bar.onAction',
     'action event',
     'resolved',
   ]);
-  expect(JSON.parse((await entry(page, 'action event'))!)).toMatchObject({ countAtClick: 0, countNow: 1, source: 'toolbar' });
-  expect(await entry(page, 'beforeActionCallback')).toBe('busy=true');
+  expect(await entry(page, 'action event')).toMatchObject({ countAtClick: 0, countNow: 1, source: 'toolbar' });
+  expect(await entry(page, 'beforeActionCallback')).toBe('true'); // the trigger's aria-busy during the hook
 });
 
 test('component default disables reset; hidden items are not rendered; toggles reflect aria-pressed', async ({ page }) => {
@@ -64,11 +71,11 @@ test('false cancels everything', async ({ page }) => {
 test('a throwing onClick or built-in is logged and the event still fires', async ({ page }) => {
   await page.evaluate(() => ((window as any).fixture.shouldClickThrow = true));
   await btn(page, 'hello').click();
-  await expect.poll(() => steps(page)).toEqual(['item onClick', 'console.error', 'onAction twin', 'action event', 'resolved']);
+  await expect.poll(() => steps(page)).toEqual(['item onClick', 'console.error', 'bar.onAction', 'action event', 'resolved']);
 
-  await reset(page);
+  await clearRecordings(page);
   await btn(page, 'fail').click();
-  await expect.poll(() => steps(page)).toEqual(['built-in', 'console.error', 'onAction twin', 'action event', 'resolved']);
+  await expect.poll(() => steps(page)).toEqual(['built-in', 'console.error', 'bar.onAction', 'action event', 'resolved']);
   expect(await entry(page, 'console.error')).toContain('fixture: built-in "fail" threw');
 });
 
@@ -79,7 +86,7 @@ test('busy: a second click while the async before-callback runs is ignored', asy
   await btn(page, 'add').click();
   await expect.poll(() => steps(page)).toContain('busy-ignored');
   await expect(count(page)).toHaveText('1');
-  await expect.poll(() => page.evaluate(() => (window as any).fixture.fx.log.filter((e: any) => e.step === 'resolved').length)).toBe(2);
+  await expect.poll(async () => (await getRecordedCalls(page, 'resolved')).length).toBe(2);
   // Only one built-in ran.
   expect((await steps(page)).filter((s) => s === 'built-in')).toHaveLength(1);
   await expect(count(page)).toHaveText('1');
@@ -87,8 +94,8 @@ test('busy: a second click while the async before-callback runs is ignored', asy
 
 test('HTML-authored data-action button joins in with its dataset', async ({ page }) => {
   await bar(page).locator('button[data-id="from-markup"]').click();
-  await expect.poll(() => steps(page)).toEqual(['onAction twin', 'action event', 'resolved']);
-  expect(JSON.parse((await entry(page, 'action event'))!)).toMatchObject({
+  await expect.poll(() => steps(page)).toEqual(['bar.onAction', 'action event', 'resolved']);
+  expect(await entry(page, 'action event')).toMatchObject({
     id: 'from-markup',
     source: 'message',
     dataset: { row: '42' },

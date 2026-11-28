@@ -13,7 +13,7 @@
     <h1>/menu phone sheet fixture</h1>
     <p>Targeted by <code>e2e/menu-sheet.spec.ts</code> at a phone viewport (touch) and at a desktop viewport.
         <code>openMenu()</code> uses <code>presentation: 'auto'</code>: a bottom sheet on a phone, the floating
-        menu on a desktop. Steps are recorded in <code>window.fixture.fx.log</code>.</p>
+        menu on a desktop. The <code>action</code> event and the element's own steps are recorded on the devkit timeline (<code>window.fixture.events</code> / <code>calls</code>).</p>
 
     <div class="fixture">
         <div class="fixture-label">files: right-click a row; "Actions" dropdown</div>
@@ -22,12 +22,11 @@
 
     <script type="module">
         import '/test/interaction-fixtures.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { attachEventRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-        const fx = window.fixture.fx;
         const el = document.getElementById('files');
-        el.addEventListener('action', (e) => fx.step('action event', String(e.detail.id ?? e.detail.action)));
+        attachEventRecorder(el, ['action'], { mapDetail: (d) => String(d.id ?? d.action) });
         await el.whenReady();
         markFixtureReady();
     </script>

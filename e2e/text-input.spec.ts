@@ -1,7 +1,12 @@
-import { test, expect, type Page, loadFixture } from './fixtures';
+import { test, expect, type Page, loadFixture, getRecordedTimeline } from './fixtures';
 
 const PAGE = 'text-input';
-const log = (page: Page): Promise<string[]> => page.evaluate(() => (window as any).fixture.log);
+/** The text callbacks and Enter presses, in order: `text:<value>`, `enter:ime` / `enter:submit`. */
+const log = async (page: Page): Promise<string[]> =>
+  (await getRecordedTimeline(page)).flatMap((entry) => {
+    if (entry.kind === 'call') return [`text:${entry.args[0]}`];
+    return entry.detail === null ? [] : [`enter:${entry.detail}`];
+  });
 
 test('plain typing: one callback per keystroke', async ({ page }) => {
   await loadFixture(page, PAGE);

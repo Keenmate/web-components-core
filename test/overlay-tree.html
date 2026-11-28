@@ -22,8 +22,9 @@
 
     <script type="module">
         import { createPopover } from '/src/positioning/index.ts';
-        import { markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
-        const log = [];
+        import { createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        // Each popover's onClose is a call recorder (`<panel id>.onClose(reason)` in window.fixture.calls).
+        const recordClose = (panelId) => createCallRecorder(`${panelId}.onClose`);
         const outer = document.createElement('div');
         outer.className = 'panel';
         outer.id = 'outer';
@@ -35,12 +36,12 @@
         const openOuter = document.getElementById('open-outer');
         const outerPopover = createPopover({
             reference: openOuter, panel: outer, shouldCloseOnEscape: true, shouldCloseOnOutsideClick: true,
-            onClose: (reason) => log.push(`outer:${reason}`),
+            onClose: recordClose('outer'),
         });
         const innerPopover = createPopover({
             reference: outer.querySelector('#open-inner'), panel: inner, placement: 'right-start',
             shouldCloseOnEscape: true, shouldCloseOnOutsideClick: true,
-            onClose: (reason) => log.push(`inner:${reason}`),
+            onClose: recordClose('inner'),
         });
         const inner2 = document.createElement('div');
         inner2.className = 'panel';
@@ -49,12 +50,12 @@
         const inner2Popover = createPopover({
             reference: outer.querySelector('#open-inner-2'), panel: inner2, placement: 'bottom-start',
             shouldCloseOnEscape: true, shouldCloseOnOutsideClick: true,
-            onClose: (reason) => log.push(`inner-2:${reason}`),
+            onClose: recordClose('inner-2'),
         });
         outer.querySelector('#open-inner-2').addEventListener('click', () => inner2Popover.open());
         openOuter.addEventListener('click', () => (outerPopover.isOpen ? outerPopover.close() : outerPopover.open()));
         outer.querySelector('#open-inner').addEventListener('click', () => innerPopover.open());
-        window.fixture = { log, outerPopover, innerPopover, inner2Popover };
+        Object.assign(ensureFixtureHooks(), { outerPopover, innerPopover, inner2Popover });
         markFixtureReady();
     </script>
 </body>

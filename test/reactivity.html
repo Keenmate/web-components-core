@@ -30,11 +30,17 @@
     </div>
 
     <script type="module">
-        import { recordHooks } from '/test/reactivity-fixtures.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import '/test/reactivity-fixtures.ts';
+        import { attachEventRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-        window.fixture.recordHooks = recordHooks;
+        // Every element's `hook` events (detail `{ hook, partial? }`) → window.fixture.events.
+        for (const el of document.querySelectorAll('fx-reactivity, fx-presets')) {
+            attachEventRecorder(el, ['hook'], {
+                mapDetail: ({ hook, partial }) => (partial ? { hook, partial } : { hook }),
+                shouldPrintToLog: false,
+            });
+        }
         await Promise.all([...document.querySelectorAll('fx-reactivity, fx-presets')].map((el) => el.whenSettled()));
         markFixtureReady();
     </script>

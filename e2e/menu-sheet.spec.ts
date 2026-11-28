@@ -1,4 +1,5 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedTimeline, expectUnchanged, waitForAnimations } from './fixtures';
+import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // /menu openMenu() phone presentation (SPEC §12.13): presentation 'auto' → core's phone switch
@@ -7,11 +8,16 @@ import type { Page } from '@playwright/test';
 // in (Back row), backdrop / Escape / close button / phone Back close, page scroll locked, focus
 // returns to the opener. Modal (startModalSession, rule C-CA-19): page inert, Tab trapped.
 //
-// Fixture: test/menu-sheet.html (<fx-files> from test/interaction-fixtures.ts).
+// Fixture: test/menu-sheet.html (<fx-files> from test/interaction-fixtures.ts). The element's own steps
+// (openMenu(), onClose, …) are recorded calls, the `action` event a recorded event — read in order from
+// the devkit timeline.
 
-const steps = (page: Page) => page.evaluate(() => (window as any).fixture.fx.steps() as string[]);
-const details = (page: Page, step: string) =>
-  page.evaluate((s) => (window as any).fixture.fx.log.filter((e: any) => e.step === s).map((e: any) => e.detail) as string[], step);
+/** A timeline entry as one line: a call by its name, an event as "<name> event". */
+const getStepLabel = (entry: RecordedTimelineEntry) => (entry.kind === 'call' ? entry.name : `${entry.name} event`);
+const steps = async (page: Page) => (await getRecordedTimeline(page)).map(getStepLabel);
+/** Every step labelled `step`, in order: a call's first argument, an event's recorded detail. */
+const details = async (page: Page, step: string): Promise<unknown[]> =>
+  (await getRecordedTimeline(page)).filter((e) => getStepLabel(e) === step).map((e) => (e.kind === 'call' ? e.args[0] : e.detail));
 
 const files = (page: Page) => page.locator('#files');
 const row = (page: Page, name: string) => files(page).locator(`li[data-name="${name}"]`);
@@ -25,7 +31,7 @@ const focusedText = (page: Page) =>
   page.evaluate(() => (document.getElementById('files')!.shadowRoot!.activeElement as HTMLElement | null)?.textContent ?? null);
 const bodyPosition = (page: Page) => page.evaluate(() => getComputedStyle(document.body).position);
 /** The open / close slide (motion tokens) has played out — geometry is final. */
-const animated = (page: Page) => sheet(page).evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)).then(() => {}));
+const animated = (page: Page) => waitForAnimations(sheet(page));
 const sheetEntry = (page: Page) => page.evaluate(() => (history.state as { kmBackEntry?: boolean } | null)?.kmBackEntry ?? null);
 
 test.beforeEach(async ({ page }) => {
@@ -208,8 +214,8 @@ test.describe('phone (touch, 390 x 844)', () => {
     expect(before).toBeGreaterThan(1000);
     const settled = async () => {
       await expect(sheet(page)).toHaveCount(0);
-      await page.waitForTimeout(300); // the deferred history.back() and its traversal
-      expect(await scrollY()).toBe(before);
+      await expect.poll(() => sheetEntry(page)).toBeNull(); // the deferred history.back() has traversed
+      expect(await expectUnchanged(scrollY)).toBe(before); // and nothing scrolls the page afterwards
     };
 
     await actionsButton(page).tap();

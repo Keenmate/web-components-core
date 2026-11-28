@@ -185,9 +185,6 @@
                 document.getElementById('panel-item').focus();
             });
             createTooltip({ trigger: document.getElementById('panel-item'), content: 'panel tooltip', cssClass: 'tt panel-tt', placement: 'top' });
-            // What a component sees after the router / tooltip: was the Escape consumed?
-            window.fixture.escapes = [];
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.fixture.escapes.push(e.defaultPrevented); });
         }
 
         {

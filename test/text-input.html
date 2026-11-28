@@ -12,17 +12,17 @@
     <input id="search" aria-label="search">
 
     <script type="module">
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { attachEventRecorder, createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
         import { observeTextInput, isImeEnter } from '/src/index.ts';
         const input = document.getElementById('search');
-        const log = [];
-        window.fixture.log = log;
-        observeTextInput(input, (value) => log.push(`text:${value}`));
-        input.addEventListener('keydown', (e) => {
-            if (e.key === 'Enter') log.push(isImeEnter(e) ? 'enter:ime' : 'enter:submit');
+        // The text callback is a call recorder (`onText(value)`), keydowns an event recorder whose
+        // detail is isImeEnter's answer for an Enter (`ime` / `submit`; null for any other key).
+        observeTextInput(input, createCallRecorder('onText'));
+        attachEventRecorder(input, ['keydown'], {
+            mapDetail: (_, e) => (e.key === 'Enter' ? (isImeEnter(e) ? 'ime' : 'submit') : null),
         });
 
         markFixtureReady();

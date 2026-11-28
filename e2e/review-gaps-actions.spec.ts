@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, getRecordedTimeline } from './fixtures';
 import type { Page } from '@playwright/test';
 
 // Review 2026-11-03 A-27 (e2e gap of /actions, SPEC §12.12): one item object shared by two
@@ -7,9 +7,12 @@ import type { Page } from '@playwright/test';
 // trigger carries its own aria-busy.
 //
 // Fixture: test/actions-shared.html (two <fx-toolbar> from test/interaction-fixtures.ts with
-// the same items array).
+// the same items array). The hook, the `action` events and the toolbars' own steps are recorded on the
+// devkit timeline.
 
-const log = (page: Page) => page.evaluate(() => (window as any).fixture.fx.log.map((e: any) => `${e.step}|${e.detail}`) as string[]);
+/** The timeline as "<step>|<detail>" lines: a call's first argument, an event's recorded detail ("<bar>:<id>"). */
+const log = async (page: Page) =>
+  (await getRecordedTimeline(page)).map((e) => (e.kind === 'call' ? `${e.name}|${e.args[0] ?? ''}` : `${e.name} event|${e.detail}`));
 const slow = (page: Page, bar: string) => page.locator(`#${bar}`).locator('.bar button[data-id="slow"]');
 
 test.beforeEach(async ({ page }) => {

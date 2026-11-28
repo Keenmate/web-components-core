@@ -23,16 +23,15 @@
     </div>
 
     <div class="fixture">
-        <div class="fixture-label">hook log (window.fixture.lc)</div>
-        <pre id="log" class="fixture-log"></pre>
+        <div class="fixture-label">hook log (the devkit recorders: window.fixture.calls / events)</div>
+        <pre data-testid="lifecycle-log" class="fixture-log"></pre>
     </div>
 
     <script type="module">
-        import { cards, lc, makeCard } from '/test/lifecycle-fixtures.ts';
+        import { cards, makeCard } from '/test/lifecycle-fixtures.ts';
         import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-        window.fixture.lc = lc;
         window.fixture.makeCard = makeCard;
         window.fixture.cards = cards;
         markFixtureReady();

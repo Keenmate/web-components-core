@@ -48,33 +48,36 @@
     </div>
 
     <div class="fixture">
-        <div class="fixture-label">event log</div>
-        <div class="fixture-log" id="log"></div>
+        <div class="fixture-label">event / hook log (the devkit recorders)</div>
+        <pre data-testid="forms-log" class="fixture-log"></pre>
     </div>
 
     <script type="module">
         import { BlissElement, define, toBool } from '/src/index.ts';
         import { captureConsole } from '/test/capture-console.ts';
         import '/test/forms-fixtures.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { attachEventRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
-        /** Every submit / invalid / change event, in order (mirrored to #log). */
-        const events = [];
-        const record = (line) => {
-            events.push(line);
-            document.getElementById('log').textContent = events.join('\n');
-        };
+        // Every submit / invalid / change event, recorded in order (window.fixture.events) with a
+        // detail that states the facts at dispatch time: the form data submitted, the change
+        // target and its form, the invalid field's message.
         const entries = (form) => JSON.stringify([...new FormData(form)]);
         for (const form of document.forms) {
-            form.addEventListener('submit', (e) => { e.preventDefault(); record(`submit #${form.id} ${entries(form)}`); });
-            form.addEventListener('change', (e) => record(`change #${e.target.id} in #${form.id} · target.form #${e.target.form?.id}`));
+            form.addEventListener('submit', (e) => e.preventDefault());
+            attachEventRecorder(form, ['submit', 'change'], {
+                mapDetail: (_, e) => (e.type === 'submit'
+                    ? `#${form.id} ${entries(form)}`
+                    : `#${e.target.id} in #${form.id} · target.form #${e.target.form?.id}`),
+            });
         }
-        // The outside field's change doesn't bubble into the <form> — listen on it directly.
-        document.getElementById('f1-out').addEventListener('change', (e) => record(`change #${e.target.id} outside · target.form #${e.target.form?.id}`));
+        // The outside field's change doesn't bubble into the <form> — record it on the field.
+        attachEventRecorder(document.getElementById('f1-out'), ['change'], {
+            mapDetail: (_, e) => `#${e.target.id} outside · target.form #${e.target.form?.id}`,
+        });
         for (const el of document.querySelectorAll('fx-field')) {
-            el.addEventListener('invalid', () => record(`invalid #${el.id} "${el.validationMessage}"`));
+            attachEventRecorder(el, ['invalid'], { mapDetail: () => `#${el.id} "${el.validationMessage}"` });
         }
 
         // A form-associated class whose isDisabled does NOT reflect — core warns, once per class.
@@ -87,7 +90,7 @@
             .filter((l) => l.level === 'warn').map((l) => l.text);
 
         await customElements.whenDefined('fx-field');
-        window.fixture.fx = { events, entries, captureConsole, createBad };
+        window.fixture.fx = { entries, captureConsole, createBad };
         markFixtureReady();
     </script>
 </body>

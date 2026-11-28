@@ -1,4 +1,4 @@
-import { test, expect, type Page, loadFixture } from './fixtures';
+import { test, expect, type Page, loadFixture, expectUnchanged } from './fixtures';
 
 // lockBodyScroll (SPEC §12.9) in a real browser:
 //   - the pinned page doesn't move visually and can't scroll (wheel, scrollTo);
@@ -18,14 +18,13 @@ const markerTop = (page: Page) => page.evaluate(() => document.getElementById('m
 
 test('pinned: the page stays where it was and does not scroll', async ({ page }) => {
   const before = await markerTop(page);
-  await page.evaluate(() => { (window as any).release = (window as any).fixture.core.lockBodyScroll(); });
+  await page.evaluate(() => { (window as any).fixture.release = (window as any).fixture.core.lockBodyScroll(); });
   expect(await markerTop(page)).toBe(before);
   expect(await page.evaluate(() => getComputedStyle(document.body).position)).toBe('fixed');
 
   await page.mouse.move(200, 200);
   await page.mouse.wheel(0, 800);
-  await page.waitForTimeout(100);
-  expect(await markerTop(page)).toBe(before);
+  expect(await expectUnchanged(() => markerTop(page))).toBe(before);
 });
 
 test('release unpins the body and restores the scroll position', async ({ page }) => {

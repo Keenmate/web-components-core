@@ -1,8 +1,14 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, expectUnchanged, getRecordedCalls } from './fixtures';
+import type { Page } from './fixtures';
 
 // Review 2026-11-03 E-23 (e2e part): browser semantics jsdom only approximates.
+// The test elements' hooks are the devkit's call recorders (window.fixture.kit.createCallRecorder —
+// the classes are defined inside the evaluate, after the page loaded).
 //
 // Fixture: test/upgrade.html (a blank page that exposes core on window.fixture.core)
+
+/** The recorded hook calls, in order: `name` or `name:arg`. */
+const hookCalls = async (page: Page) => (await getRecordedCalls(page)).map((call) => (call.args.length ? `${call.name}:${call.args[0]}` : call.name));
 
 test.beforeEach(async ({ page }) => {
   await loadFixture(page, 'upgrade');
@@ -11,24 +17,29 @@ test.beforeEach(async ({ page }) => {
 test('E-23 e2e #2: moving a form-associated element between fieldsets flips disabled without a rebuild', async ({ page }) => {
   const result = await page.evaluate(() => {
     const { BlissElement, define, toBool } = (window as any).fixture.core;
-    const calls: string[] = [];
+    const { createCallRecorder } = (window as any).fixture.kit;
+    const recordReinit = createCallRecorder('reinit');
+    const recordUpdate = createCallRecorder('update', undefined, { mapArgs: () => [] });
+    const recordConnect = createCallRecorder('connect');
+    const recordDisconnect = createCallRecorder('disconnect');
+    const recordDisabledChanged = createCallRecorder('disabledChanged');
     class Moved extends BlissElement {
       static formAssociated = true;
       static inputs = [{ configKey: 'isDisabled', attribute: 'disabled', converter: toBool('presence'), default: false, shouldReflect: true }];
       reinit() {
-        calls.push(`reinit:${this.isEffectivelyDisabled}`);
+        recordReinit(this.isEffectivelyDisabled);
       }
       update() {
-        calls.push('update');
+        recordUpdate();
       }
       connect() {
-        calls.push('connect');
+        recordConnect();
       }
       disconnect() {
-        calls.push('disconnect');
+        recordDisconnect();
       }
       disabledChanged(isDisabled: boolean) {
-        calls.push(`disabledChanged:${isDisabled}`);
+        recordDisabledChanged(isDisabled);
       }
     }
     define('e23-moved-el', Moved);
@@ -43,31 +54,35 @@ test('E-23 e2e #2: moving a form-associated element between fieldsets flips disa
     states.push(el.isEffectivelyDisabled, el.isDisabled, el.hasAttribute('disabled'));
     enabled.appendChild(el); // and back
     states.push(el.isEffectivelyDisabled);
-    return { calls, states };
+    return { states };
   });
+  const calls = await hookCalls(page);
   expect(result.states).toEqual([false, true, false, false, false]); // the fieldset never writes isDisabled
-  expect(result.calls.filter((c) => c.startsWith('reinit'))).toEqual(['reinit:false']); // moves never rebuild
-  expect(result.calls).not.toContain('update');
-  expect(result.calls.filter((c) => c.startsWith('disabledChanged'))).toEqual(['disabledChanged:true', 'disabledChanged:false']);
+  expect(calls.filter((c) => c.startsWith('reinit'))).toEqual(['reinit:false']); // moves never rebuild
+  expect(calls).not.toContain('update');
+  expect(calls.filter((c) => c.startsWith('disabledChanged'))).toEqual(['disabledChanged:true', 'disabledChanged:false']);
 });
 
 test('E-23 #12: adoptNode into an iframe document adopts the motion presets there; no removedCallback', async ({ page }) => {
   const result = await page.evaluate(async () => {
     const { BlissElement, define } = (window as any).fixture.core;
-    let removed = 0;
-    const calls: string[] = [];
+    const { createCallRecorder } = (window as any).fixture.kit;
+    const recordReinit = createCallRecorder('reinit', undefined, { mapArgs: () => [] });
+    const recordConnect = createCallRecorder('connect');
+    const recordDisconnect = createCallRecorder('disconnect');
+    const recordRemoved = createCallRecorder('removedCallback');
     class Travelling extends BlissElement {
       reinit() {
-        calls.push('reinit');
+        recordReinit();
       }
       connect() {
-        calls.push('connect');
+        recordConnect();
       }
       disconnect() {
-        calls.push('disconnect');
+        recordDisconnect();
       }
       removedCallback() {
-        removed += 1;
+        recordRemoved();
       }
     }
     define('e23-travelling-el', Travelling);
@@ -75,6 +90,7 @@ test('E-23 #12: adoptNode into an iframe document adopts the motion presets ther
     document.body.appendChild(frame);
     const doc = frame.contentDocument!;
     const el = document.createElement('e23-travelling-el') as any;
+    el.id = 'travelling';
     el.motion = 'snappy';
     document.body.appendChild(el);
     const motionIn = (d: Document): boolean =>
@@ -83,17 +99,14 @@ test('E-23 #12: adoptNode into an iframe document adopts the motion presets ther
     const before = motionIn(doc);
     doc.body.appendChild(doc.adoptNode(el));
     const after = motionIn(doc);
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20)));
-    const removedAfterMove = removed;
-    el.remove();
-    await new Promise((r) => setTimeout(r, 50)); // rAF in the iframe doc or the macrotask fallback
-    await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 20)));
-    return { before, after, removedAfterMove, removed, calls, dataMotion: el.getAttribute('data-motion') };
+    return { before, after, dataMotion: el.getAttribute('data-motion') };
   });
   expect(result.before).toBe(false);
   expect(result.after).toBe(true);
   expect(result.dataMotion).toBe('snappy');
-  expect(result.calls).toEqual(['reinit', 'connect', 'disconnect', 'connect', 'disconnect']);
-  expect(result.removedAfterMove).toBe(0);
-  expect(result.removed).toBe(1);
+  // The move's removal check (a frame later, or the macrotask fallback) finds it connected.
+  expect(await expectUnchanged(() => hookCalls(page))).toEqual(['reinit', 'connect', 'disconnect', 'connect']);
+
+  await page.evaluate(() => document.querySelector('iframe')!.contentDocument!.getElementById('travelling')!.remove());
+  await expect.poll(() => hookCalls(page)).toEqual(['reinit', 'connect', 'disconnect', 'connect', 'disconnect', 'removedCallback']);
 });

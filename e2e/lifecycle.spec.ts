@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, expectUnchanged, getRecordedCalls, getRecordedEvents, getRecordedTimeline } from './fixtures';
 import type { Page } from './fixtures';
 
 // The BlissElement lifecycle (SPEC §6.3 / §6.5): first build reinit → connect →
@@ -9,8 +9,11 @@ import type { Page } from './fixtures';
 // and idempotent; a throwing reinit() is rethrown, owed and retried, with no
 // connect()/ready before a successful build.
 //
-// Every <fx-lifecycle> hook lands in the page-wide `window.fixture.lc` log; `act()` resets
-// it, so `hooks()` lists what one action caused.
+// Every <fx-lifecycle> hook is a recorded call (named after the hook), the ready event a
+// recorded event — one timeline; `act()` clears it, so `hooks()` lists what one action caused,
+// in order (an event as `<name> event`).
+// "Nothing more happens" is expectUnchanged over the hook list (it outlasts core's one-frame
+// removal check and any microtask flush).
 //
 // Fixture: test/lifecycle.html (element in test/lifecycle-fixtures.ts)
 
@@ -22,21 +25,29 @@ test.beforeEach(async ({ page }) => {
 });
 
 /**
- * Reset the hook log, then run `body` — an async function body with `$` (a card by id,
+ * Clear the recordings, then run `body` — an async function body with `$` (a card by id,
  * attached or not; else getElementById),
- * `makeCard`, `lc` and the `#stage` container in scope. Returns what it returns.
+ * `makeCard` and the `#stage` container in scope. Returns what it returns.
  */
 async function act<R = unknown>(page: Page, body: string): Promise<R> {
   return page.evaluate(async (body) => {
     const AsyncFn = Object.getPrototypeOf(async () => {}).constructor;
     const w = window as any;
-    w.fixture.lc.reset();
+    // Emptied in the same task as the action (not a clearRecordings round trip before it): a hook
+    // the previous action left pending — removedCallback runs a frame after a remove — would land
+    // in the gap and count as this action's.
+    w.fixture.events.length = 0;
+    w.fixture.calls.length = 0;
     const $ = (id: string) => w.fixture.cards.get(id) ?? document.getElementById(id);
-    return new AsyncFn('$', 'makeCard', 'lc', 'stage', body)($, w.fixture.makeCard, w.fixture.lc, $('stage'));
+    return new AsyncFn('$', 'makeCard', 'stage', body)($, w.fixture.makeCard, $('stage'));
   }, body) as Promise<R>;
 }
 
-const hooks = (page: Page) => page.evaluate(() => (window as any).fixture.lc.hooks() as string[]);
+/** What the last action caused, in order: hook calls by name, events as `<name> event`. */
+const hooks = async (page: Page) => (await getRecordedTimeline(page)).map((entry) => (entry.kind === 'event' ? `${entry.name} event` : entry.name));
+
+/** The detail recorded with the first call of `hook` (args: element id, detail). */
+const hookDetail = async (page: Page, hook: string) => (await getRecordedCalls(page, hook))[0]?.args[1];
 
 const state = (page: Page, id: string) =>
   page.evaluate((id) => {
@@ -55,9 +66,7 @@ test('reinit → connect → ready (event, twin, whenReady) on the microtask; re
   );
   expect(ready).toEqual({ sync: false, microtask: true });
   await expect.poll(() => hooks(page)).toEqual(FIRST_BUILD);
-  expect(await page.evaluate(() => (window as any).fixture.lc.entries.find((e: any) => e.hook === 'ready event').detail)).toBe(
-    'detail.element === el: true',
-  );
+  expect((await getRecordedEvents(page, 'ready'))[0].detail).toBe('detail.element === el: true');
 
   const el = page.locator('#c1');
   await expect(el).toHaveAttribute('ready', '');
@@ -87,7 +96,7 @@ test('defer holds the first build; release() builds once with everything; latche
 
   await act(page, "$('c2').release();");
   await expect.poll(() => hooks(page)).toEqual(FIRST_BUILD);
-  expect(await page.evaluate(() => (window as any).fixture.lc.entries[0].detail)).toBe('label="Configured"');
+  expect(await hookDetail(page, 'reinit')).toBe('label="Configured"');
 
   await act(page, "const el = $('c2'); el.shouldDefer = true; el.batch(() => { el.label = 'Again'; });");
   expect(await hooks(page)).toEqual(['reinit']); // defer no longer holds
@@ -124,7 +133,7 @@ test('moves re-activate without rebuilding; detached config applies before conne
   expect(await hooks(page)).not.toContain('reinit');
   await act(page, "const el = $('c4'); $('box-a').append(el); await el.whenSettled();");
   expect(await hooks(page)).toEqual(['reinit', 'connect']);
-  expect(await page.evaluate(() => (window as any).fixture.lc.entries[0].detail)).toBe('label="Changed while detached"');
+  expect(await hookDetail(page, 'reinit')).toBe('label="Changed while detached"');
   expect((await transient()).text).toBe(''); // a real rebuild resets it
 });
 
@@ -132,16 +141,15 @@ test('removedCallback fires after a real removal, never on a synchronous move', 
   await act(page, "const el = makeCard('c5'); stage.append(el); await el.whenReady();");
 
   await act(page, "const el = $('c5'); stage.removeChild(el); stage.append(el);");
-  await page.waitForTimeout(100); // several frames
-  expect(await hooks(page)).toEqual(['disconnect', 'connect']);
+  // The removal check runs on the next frame and finds it connected: no removedCallback.
+  expect(await expectUnchanged(() => hooks(page))).toEqual(['disconnect', 'connect']);
 
   await act(page, "$('c5').remove();");
   await expect.poll(() => hooks(page)).toEqual(['disconnect', 'removedCallback']);
 
   await act(page, "stage.append($('c5'));");
   await expect.poll(() => hooks(page)).toEqual(['connect']); // fresh activation, no reinit
-  await page.waitForTimeout(50);
-  expect(await hooks(page)).toEqual(['connect']);
+  expect(await expectUnchanged(() => hooks(page))).toEqual(['connect']);
 });
 
 test('destroy() → disconnect → destroyCallback; idempotent; reconnect warns and stays inert', async ({ page }) => {
@@ -163,8 +171,7 @@ test('destroy() → disconnect → destroyCallback; idempotent; reconnect warns 
   expect(await hooks(page)).toEqual([]);
 
   await act(page, "const el = $('c6'); el.remove(); stage.append(el);");
-  await page.waitForTimeout(100);
-  expect(await hooks(page)).toEqual([]);
+  expect(await expectUnchanged(() => hooks(page))).toEqual([]);
   await expect.poll(() => warnings.some((w) => w.includes('was destroyed'))).toBe(true);
 });
 
@@ -187,8 +194,7 @@ test('a throwing reinit() is rethrown, owed, and retried; no connect() before a 
   // A failed FIRST build: no connect(), no ready, until a flush succeeds.
   await act(page, "stage.replaceChildren(); const el = makeCard('c8', { label: 'Fresh, armed' }); el.shouldThrowNextReinit = true; stage.append(el);");
   await expect.poll(() => hooks(page)).toContain('reinit() threw');
-  await page.waitForTimeout(50);
-  const afterFresh = await hooks(page);
+  const afterFresh = await expectUnchanged(() => hooks(page));
   expect(afterFresh).not.toContain('connect');
   expect(afterFresh).not.toContain('ready event');
   expect(await state(page, 'c8')).toMatchObject({ isReady: false, connects: 0 });

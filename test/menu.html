@@ -21,7 +21,7 @@
 </head>
 <body>
     <h1>/menu context + dropdown fixture</h1>
-    <p>Targeted by <code>e2e/menu.spec.ts</code>. Steps are recorded in <code>window.fixture.fx.log</code>. The page never scrolls (an open menu closes on any scroll).</p>
+    <p>Targeted by <code>e2e/menu.spec.ts</code>. Hooks, the twin, the <code>action</code> event and the element's own steps (<code>openMenu()</code>, <code>onClose</code>, …) are recorded on the devkit timeline (<code>window.fixture.events</code> / <code>calls</code>). The page never scrolls (an open menu closes on any scroll).</p>
 
     <div class="fixture">
         <div class="fixture-label">files: right-click / Shift+F10 a row; "Actions" dropdown</div>
@@ -30,20 +30,19 @@
 
     <script type="module">
         import '/test/interaction-fixtures.ts';
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { attachEventRecorder, createCallRecorder, ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
-        const fx = window.fixture.fx;
         const el = document.getElementById('files');
         window.fixture.shouldVetoDelete = false;
 
-        el.beforeActionCallback = (d) => {
-            fx.step('beforeActionCallback', String(d.action));
-            return window.fixture.shouldVetoDelete && d.action === 'delete' ? false : undefined;
-        };
-        el.onAction = (d) => fx.step('onAction twin', `source=${d.source}`);
-        el.addEventListener('action', (e) =>
-            fx.step('action event', JSON.stringify({ id: e.detail.id ?? null, action: e.detail.action, source: e.detail.source })));
+        el.beforeActionCallback = createCallRecorder(
+            'beforeActionCallback',
+            (d) => (window.fixture.shouldVetoDelete && d.action === 'delete' ? false : undefined),
+            { mapArgs: (d) => [d.action] },
+        );
+        el.onAction = createCallRecorder('files.onAction', undefined, { mapArgs: (d) => [d.source] });
+        attachEventRecorder(el, ['action'], { mapDetail: (d) => ({ id: d.id ?? null, action: d.action, source: d.source }) });
 
         await el.whenReady();
         markFixtureReady();

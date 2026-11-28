@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, expectUnchanged, waitForAnimations, attachEventRecorder, getRecordedEvents } from './fixtures';
 
 const PAGE = 'tooltip';
 
@@ -59,10 +59,7 @@ test('follow-cursor: the tooltip tracks the pointer as it moves across the trigg
 
   // Move toward the far side of the row — the tooltip should follow the pointer.
   await page.mouse.move(box.x + box.width - 30, midY);
-  await page.waitForTimeout(50);
-  const x2 = (await tip.boundingBox())!.x;
-
-  expect(x2 - x1).toBeGreaterThan(100);
+  await expect.poll(async () => (await tip.boundingBox())!.x - x1).toBeGreaterThan(100);
 });
 
 test('basic tooltip shows on hover and hides on leave, portaled to the body with position:fixed', async ({ page }) => {
@@ -96,6 +93,8 @@ test('tooltip shows on keyboard focus and hides on blur (no cursor involved)', a
 
 // BG2 / Q5 (WCAG 1.4.13): the first Escape only hides a tooltip shown by keyboard focus — the panel stays.
 test('Escape: a focus-shown tooltip in an open routed panel takes the first press, the panel the second', async ({ page }) => {
+  // What a component sees after the router / tooltip (a document listener): was the Escape consumed?
+  await attachEventRecorder(page, ['keydown'], { shouldPrintToLog: false, mapDetail: (_detail, event) => ({ key: (event as KeyboardEvent).key, isDefaultPrevented: event.defaultPrevented }) });
   await page.locator('#panel-opener').click();
   const item = page.locator('#panel-item');
   await expect(item).toBeFocused();
@@ -109,7 +108,10 @@ test('Escape: a focus-shown tooltip in an open routed panel takes the first pres
   await page.keyboard.press('Escape');
   await expect(page.locator('#panel')).toHaveAttribute('hidden');
   await expect(page.locator('#panel-opener')).toBeFocused();
-  expect(await page.evaluate(() => (window as any).fixture.escapes)).toEqual([true]); // the router stops the second press itself
+  const escapes = (await getRecordedEvents<{ key: string; isDefaultPrevented: boolean }>(page, 'keydown'))
+    .filter((event) => event.detail.key === 'Escape')
+    .map((event) => event.detail.isDefaultPrevented);
+  expect(escapes).toEqual([true]); // the router stops the second press itself
 });
 
 test('Escape: a hover-shown tooltip in an open routed panel hides together with the panel', async ({ page }) => {
@@ -190,7 +192,7 @@ test.describe('delegated tooltip, toggle on tap (phone)', () => {
 const watchFade = (page: import('@playwright/test').Page, selector: string) =>
   page.evaluate((sel) => {
     const el = document.querySelector<HTMLElement>(sel)!;
-    (window as unknown as { fade: Promise<{ ms: number; wasMountedWhileHiding: boolean }> }).fade = new Promise((resolve) => {
+    (window as any).fixture.fade = new Promise((resolve) => {
       let t0 = -1;
       let wasMountedWhileHiding = false;
       const mo = new MutationObserver(() => {
@@ -208,7 +210,7 @@ const watchFade = (page: import('@playwright/test').Page, selector: string) =>
     });
   }, selector);
 const fadeResult = (page: import('@playwright/test').Page) =>
-  page.evaluate(() => (window as unknown as { fade: Promise<{ ms: number; wasMountedWhileHiding: boolean }> }).fade);
+  page.evaluate(() => (window as any).fixture.fade);
 /** Wait out the ENTRY fade (a hide mid-entry reverses from there and ends sooner). */
 const settled = (page: import('@playwright/test').Page, selector: string) =>
   expect.poll(() => page.locator(selector).evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
@@ -238,7 +240,10 @@ test.describe('exit fade + data-placement', () => {
       const trigger = document.getElementById('basic')!;
       const el = document.querySelector<HTMLElement>('.basic-tt')!;
       trigger.dispatchEvent(new MouseEvent('mouseleave'));
-      await new Promise((r) => setTimeout(r, 40));
+      // Hold the exit fade halfway (reading the animations flushes the style that started it).
+      const fade = el.getAnimations().find((animation) => (animation as CSSTransition).transitionProperty === 'opacity')!;
+      fade.pause();
+      fade.currentTime = Number(fade.effect!.getComputedTiming().duration) / 2;
       const style = getComputedStyle(el);
       return { connected: el.isConnected, opacity: Number(style.opacity), pointerEvents: style.pointerEvents };
     });
@@ -251,30 +256,37 @@ test.describe('exit fade + data-placement', () => {
     await page.locator('#basic').hover();
     await expect(page.locator('.basic-tt.is-visible')).toBeVisible();
     await settled(page, '.basic-tt');
-    const result = await page.evaluate(async () => {
+    // The basic tooltip has no delays: mouseleave starts the fade and mouseenter shows again, both at once.
+    const wasHiding = await page.evaluate(() => {
       const trigger = document.getElementById('basic')!;
       const el = document.querySelector<HTMLElement>('.basic-tt')!;
-      let removed = false;
-      const mo = new MutationObserver(() => {
-        if (!el.isConnected) removed = true;
-      });
-      mo.observe(document.body, { childList: true });
+      const watch = { el, removed: false };
+      new MutationObserver(() => {
+        if (!el.isConnected) watch.removed = true;
+      }).observe(document.body, { childList: true });
+      (window as any).fixture.fadeWatch = watch;
       trigger.dispatchEvent(new MouseEvent('mouseleave'));
-      await new Promise((r) => setTimeout(r, 30));
-      const wasHiding = el.classList.contains('km-tooltip--hiding');
+      // Put the exit fade halfway (reading the animations flushes the style that started it).
+      const fade = el.getAnimations().find((animation) => (animation as CSSTransition).transitionProperty === 'opacity')!;
+      fade.currentTime = Number(fade.effect!.getComputedTiming().duration) / 2;
+      const isHiding = el.classList.contains('km-tooltip--hiding') && Number(getComputedStyle(el).opacity) < 1;
       trigger.dispatchEvent(new MouseEvent('mouseenter'));
-      await new Promise((r) => setTimeout(r, 300));
-      mo.disconnect();
+      return isHiding;
+    });
+    expect(wasHiding).toBe(true);
+    await waitForAnimations(page.locator('.basic-tt')); // the fade reversed back to opacity 1
+    // …and nothing removes it later (the fade's fallback timer is cancelled with it).
+    const result = await expectUnchanged(() => page.evaluate(() => {
+      const { el, removed } = (window as any).fixture.fadeWatch as { el: HTMLElement; removed: boolean };
       return {
-        wasHiding,
         removed,
         isSame: document.querySelector('.basic-tt') === el,
         visible: el.classList.contains('is-visible'),
         hiding: el.classList.contains('km-tooltip--hiding'),
         opacity: Number(getComputedStyle(el).opacity),
       };
-    });
-    expect(result).toEqual({ wasHiding: true, removed: false, isSame: true, visible: true, hiding: false, opacity: 1 });
+    }));
+    expect(result).toEqual({ removed: false, isSame: true, visible: true, hiding: false, opacity: 1 });
   });
 
   test('data-motion="none" on a section: the tooltip is removed at once (no fade)', async ({ page }) => {
@@ -319,8 +331,7 @@ test.describe('hide on scroll', () => {
     await expect(body).toBeVisible();
     await body.evaluate((el) => { el.scrollTop = 30; });
     expect(await body.evaluate((el) => el.scrollTop)).toBeGreaterThan(0); // it really scrolled
-    await page.waitForTimeout(100);
-    await expect(page.locator('.scroll-tt.is-visible')).toBeVisible();
+    expect(await expectUnchanged(() => page.locator('.scroll-tt.is-visible').isVisible())).toBe(true);
   });
 
   test('shouldHideOnScroll: false keeps it through the scroll (it follows the target)', async ({ page }) => {
@@ -329,9 +340,8 @@ test.describe('hide on scroll', () => {
     await expect(tip).toBeVisible();
     const before = (await tip.boundingBox())!;
     await scrollBox(page, 'scroll-box-keep', 30);
-    await page.waitForTimeout(100);
-    await expect(tip).toBeVisible();
-    await expect.poll(async () => (await tip.boundingBox())!.y).toBeLessThan(before.y - 20);
+    await expect.poll(async () => (await tip.boundingBox())!.y).toBeLessThan(before.y - 20); // the scroll reached it
+    expect(await expectUnchanged(() => tip.isVisible())).toBe(true);
   });
 
   test('a keyboard-focus-shown tooltip stays when its container scrolls (WCAG 1.4.13)', async ({ page }) => {
@@ -339,7 +349,6 @@ test.describe('hide on scroll', () => {
     await expect(page.locator('.scroll-tt.is-visible')).toBeVisible();
     expect(await page.evaluate(() => (window as any).fixture.scrollTip.isFocusShown)).toBe(true);
     await scrollBox(page, 'scroll-box', 30);
-    await page.waitForTimeout(100);
-    await expect(page.locator('.scroll-tt.is-visible')).toBeVisible();
+    expect(await expectUnchanged(() => page.locator('.scroll-tt.is-visible').isVisible())).toBe(true);
   });
 });

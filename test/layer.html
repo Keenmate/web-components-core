@@ -26,7 +26,7 @@
     <input id="page-field" aria-label="page field">
 
     <script type="module">
-        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { ensureFixtureHooks, markFixtureReady, createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
 
@@ -93,7 +93,6 @@
         };
         document.getElementById('open-drawer').addEventListener('click', () => openDrawer('end'));
         document.getElementById('open-drawer-rtl').addEventListener('click', () => openDrawer('start', 'rtl'));
-        window.fixture.panelReasons = [];
         document.getElementById('open-panel-drawer').addEventListener('click', (e) => {
             const panel = document.createElement('div');
             panel.className = 'km-drawer km-drawer--end';
@@ -106,7 +105,7 @@
             };
             const session = startPanelSession(panel, {
                 trigger: e.currentTarget,
-                dismissCallback: (reason) => { window.fixture.panelReasons.push(reason); close(); },
+                dismissCallback: createCallRecorder('panel-dismiss', () => close()),
             });
             panel.querySelector('#panel-close').addEventListener('click', close);
         });

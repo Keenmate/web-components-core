@@ -1,8 +1,8 @@
 /**
  * Minimal BlissElements for test/responsive.html (e2e/responsive.spec.ts, SPEC §6.7).
  *
- * Each records every reinit() / update(partial) in `calls` so the spec can assert
- * on the hook flow directly. Distinct configKeys per tag keep page-wide rules
+ * Each records every reinit() / update(partial) with the devkit's call recorder (calls `reinit`
+ * and `update`, args `[id]` / `[id, partial]`) so the spec can assert on the hook flow directly. Distinct configKeys per tag keep page-wide rules
  * (which apply to every component that has the key) from leaking between them.
  *
  *   - <fx-rs-map>       layout (reinit), columns, presentation
@@ -12,27 +12,22 @@
  */
 import { BlissElement, define, registerComponent, toBool, toEnum, toInt, toText } from '../src/index.js';
 import type { InputDef } from '../src/index.js';
+import { createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 
-export type HookCall = { kind: 'reinit' } | { kind: 'update'; partial: Record<string, unknown> };
+const recordReinit = createCallRecorder('reinit', undefined, { mapArgs: (host: HTMLElement) => [host.id], shouldPrintToLog: false });
+const recordUpdate = createCallRecorder('update', undefined, {
+  mapArgs: (host: HTMLElement, partial: Record<string, unknown>) => [host.id, { ...partial }],
+  shouldPrintToLog: false,
+});
 
 abstract class RsFixture extends BlissElement {
-  calls: HookCall[] = [];
-
-  get reinitCount(): number {
-    return this.calls.filter((c) => c.kind === 'reinit').length;
-  }
-
-  get updateCount(): number {
-    return this.calls.filter((c) => c.kind === 'update').length;
-  }
-
   protected override reinit(): void {
-    this.calls.push({ kind: 'reinit' });
+    recordReinit(this);
     this.#paint();
   }
 
   protected override update(partial: Record<string, unknown>): void {
-    this.calls.push({ kind: 'update', partial: { ...partial } });
+    recordUpdate(this, partial);
     this.#paint();
   }
 
