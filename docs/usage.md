@@ -1434,7 +1434,7 @@ const menu = openMenu(entries, ctx, {
   at: { x: e.clientX, y: e.clientY },  // or an element
   host: this.shadowRoot,                // where it renders (styles adopted there)
   runAction: (item, { triggerElement, sourceEvent }) => this.activate(item, triggerElement, sourceEvent),
-  closeCallback: (reason) => { /* sync your state */ },
+  onClose: (reason) => { /* sync your state */ },
   returnFocusTo: this.bodyEl,
   shouldFocusFirst: isOpenedFromKeyboard,
   title: row.name,                      // the phone sheet's header + the menu's aria-label
@@ -1458,7 +1458,7 @@ button), rows at least `--base-touch-target-min` (44px) tall; a submenu drills i
 the list, a Back row on top goes up); page scroll is locked (`lockBodyScroll`). It closes the
 same ways as the floating menu plus three:
 
-| Close | `closeCallback` reason | Focus |
+| Close | `onClose` reason | Focus |
 |---|---|---|
 | a tap on the backdrop (closes on `click`, no click-through) | `'outside-click'` | back to `returnFocusTo` |
 | the header's close button | `'close-button'` | back to `returnFocusTo` |

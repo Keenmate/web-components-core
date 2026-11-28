@@ -18,8 +18,9 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 - `observePageDrag`: `changeCallback` → `onDropActiveChange`.
 - `createPointerDrag`: `moveCallback` → `onDragMove`, `dropCallback` → `onDrop`, `cancelCallback` → `onDragCancel`
   (`beforeStartCallback` unchanged — its `false` refuses the drag).
-- `/positioning` `createPopover`: `closeCallback` → `onClose` (only the popover's; `openMenu`'s `closeCallback` and
-  `createSheetHeader`'s `closeCallback` are unchanged).
+- `/positioning` `createPopover`: `closeCallback` → `onClose`.
+- `/menu` `openMenu`: `closeCallback(reason)` → `onClose(reason)` (the log message is now `menu onClose threw`).
+  `createSheetHeader`'s `closeCallback` is unchanged (a job: the caller closes the sheet).
 - `/positioning` `anchor()` (and the presets passing it through): `placedCallback` → `onPlaced`,
   `driftCallback` → `onPositionDrift`.
 - `createAsyncRunner`: `loadingChangeCallback` → `onLoadingChange`, `errorCallback` → `onError`.

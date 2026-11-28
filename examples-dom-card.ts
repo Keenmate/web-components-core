@@ -337,7 +337,7 @@ export class CoreDemoIconToolbar extends BlissElement {
       returnFocusTo: button,
       inheritThemeFrom: this,
       iconDefaults: TOOLBAR_MENU_ICONS, // the entries name their icons; the page can still replace them
-      closeCallback: () => { this.#menu = null; },
+      onClose: () => { this.#menu = null; },
     });
   }
 }

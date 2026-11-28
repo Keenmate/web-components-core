@@ -773,9 +773,9 @@ export function openMenu<Ctx, A extends string = string>(
       opts.returnFocusTo.focus({ preventScroll: true });
     }
     if (sheet && backdrop) removeSheetAnimated(sheet, backdrop);
-    // A throwing closeCallback must not escape close() (or the document listener that called it).
-    const { closeCallback } = opts;
-    if (closeCallback) runSafely(() => closeCallback(reason), { source: host, coreCategory: 'MENU', message: 'menu closeCallback threw' });
+    // A throwing onClose must not escape close() (or the document listener that called it).
+    const { onClose } = opts;
+    if (onClose) runSafely(() => onClose(reason), { source: host, coreCategory: 'MENU', message: 'menu onClose threw' });
   }
 
   // ── Open ───────────────────────────────────────────────────────────────

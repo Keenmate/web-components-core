@@ -2079,7 +2079,7 @@ root / element the levels are appended to; the stylesheet is adopted into its ro
 `runAction(item, { triggerElement, sourceEvent })` (the component's wrapper over core
 `runAction()` — a leaf closes the menu first, then runs; a `shouldCloseOnClick: false`
 item runs and its level re-renders when the returned promise settles),
-`closeCallback(reason)` (`'action' | 'escape' | 'tab' | 'outside-click' | 'scroll' | 'blur' |
+`onClose(reason)` (`'action' | 'escape' | 'tab' | 'outside-click' | 'scroll' | 'blur' |
 'overlay' | 'api' | 'empty' | 'back' | 'close-button' | 'presentation'` — `'back'` / `'close-button'` from the phone sheet, `'presentation'` an `'auto'` menu's device-class flip to / from floating; `'scroll'` by the popover's rule — one shared `watchScrollClose()`: the page or a
 scroller around the `at` element / host, once it moved; never inside the menu, no bare wheel —
 rc20), `renderItemCallback(item, el, ctx, resolved)` (fill-or-fall-through),
@@ -2088,7 +2088,7 @@ rc20), `renderItemCallback(item, el, ctx, resolved)` (fill-or-fall-through),
 `offset`, `cssClass`, `shouldFocusFirst`, `returnFocusTo`,
 `shouldCloseOnOutsideInteraction` (default `true`), `overlayGroup`, `labels` (`{ loading }`),
 `inheritThemeFrom`, `presentation` (`'auto' | 'floating' | 'sheet' | 'drawer'`, default `'auto'`),
-`presentationMap`, `side` (`'start' | 'end'`, the drawer's edge), `title`, `labels.back` / `labels.close`. No visible item → nothing rendered, a closed handle, no `closeCallback`.
+`presentationMap`, `side` (`'start' | 'end'`, the drawer's edge), `title`, `labels.back` / `labels.close`. No visible item → nothing rendered, a closed handle, no `onClose`.
 
 **Phone: the bottom sheet (decided 2026-11-11).** Every component's context / column menu
 gets the phone presentation from core, so the phone rule is ONE rule: `presentation: 'auto'`
