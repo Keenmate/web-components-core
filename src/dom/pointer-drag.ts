@@ -6,9 +6,9 @@
  * Pointer events throughout. Mouse / pen: the drag starts after `threshold` px of movement. Touch: the
  * finger must rest `longPressMs` first (moving earlier = the user scrolls; the drag never starts); once
  * started, the page doesn't scroll (a non-passive `touchmove` is prevented) and the long-press context
- * menu is suppressed. While dragging: `moveCallback` with the element under the pointer (shadow roots
+ * menu is suppressed. While dragging: `onDragMove` with the element under the pointer (shadow roots
  * pierced — give the drag image `pointer-events: none`), auto-scroll near the scroll container's edges,
- * Escape / `pointercancel` → `cancelCallback`. After a drop the trailing click is swallowed.
+ * Escape / `pointercancel` → `onDragCancel`. After a drop the trailing click is swallowed.
  */
 
 import { findScrollContainer } from './scroll-container.js';
@@ -47,14 +47,17 @@ export interface PointerDragOptions {
   autoScroll?: false | { edge?: number; maxSpeed?: number; container?: HTMLElement | null; isEnabled?: (ctx: PointerDragContext) => boolean };
   /** The drag starts; `false` refuses it. */
   beforeStartCallback?: (ctx: PointerDragContext) => boolean | void;
-  moveCallback?: (ctx: PointerDragContext) => void;
-  dropCallback?: (ctx: PointerDragContext) => void;
-  cancelCallback?: (ctx: PointerDragContext) => void;
+  /** Event, dispatched on every move while dragging (and when auto-scroll slides new content under the pointer). */
+  onDragMove?: (ctx: PointerDragContext) => void;
+  /** Event, dispatched when the drag is dropped (pointer released). */
+  onDrop?: (ctx: PointerDragContext) => void;
+  /** Event, dispatched when the drag is cancelled (Escape, `pointercancel`, `cancel()`). */
+  onDragCancel?: (ctx: PointerDragContext) => void;
 }
 
 export interface PointerDrag {
   readonly isDragging: boolean;
-  /** Abort a drag in progress (`cancelCallback`). */
+  /** Abort a drag in progress (`onDragCancel`). */
   cancel(): void;
   destroy(): void;
 }
@@ -135,7 +138,7 @@ export function createPointerDrag(container: HTMLElement, options: PointerDragOp
     const before = scroller.scrollTop + scroller.scrollLeft;
     scroller.scrollTop += dy;
     scroller.scrollLeft += dx;
-    if (scroller.scrollTop + scroller.scrollLeft !== before) call(options.moveCallback, null, 'moveCallback'); // new content under the pointer
+    if (scroller.scrollTop + scroller.scrollLeft !== before) call(options.onDragMove, null, 'onDragMove'); // new content under the pointer
     scrollFrame = view.requestAnimationFrame(autoScroll);
   };
 
@@ -173,7 +176,7 @@ export function createPointerDrag(container: HTMLElement, options: PointerDragOp
     } catch {
       // the pointer is gone
     }
-    call(options.moveCallback, event, 'moveCallback');
+    call(options.onDragMove, event, 'onDragMove');
   };
 
   const onMove = (event: PointerEvent): void => {
@@ -191,7 +194,7 @@ export function createPointerDrag(container: HTMLElement, options: PointerDragOp
       return;
     }
     event.preventDefault();
-    call(options.moveCallback, event, 'moveCallback');
+    call(options.onDragMove, event, 'onDragMove');
     if (!scrollFrame) scrollFrame = view.requestAnimationFrame(autoScroll);
   };
 
@@ -201,14 +204,14 @@ export function createPointerDrag(container: HTMLElement, options: PointerDragOp
       lastX = event.clientX;
       lastY = event.clientY;
       const src = source!;
-      call(options.dropCallback, event, 'dropCallback');
+      call(options.onDrop, event, 'onDrop');
       guardGhostClick([src, container], { durationMs: 400 }); // the click that ends a drag isn't a click
     }
     reset();
   };
 
   const cancel = (event: PointerDragContext['event']): void => {
-    if (isDragging) call(options.cancelCallback, event, 'cancelCallback');
+    if (isDragging) call(options.onDragCancel, event, 'onDragCancel');
     reset();
   };
   const onCancelEvent = (event: PointerEvent): void => {

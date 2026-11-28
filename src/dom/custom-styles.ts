@@ -52,8 +52,8 @@ export interface CustomStylesOptions<Ctx = any> {
   cssClass?: string;
   /** Where both slots sit in the root (page slot always before the instance slot). Default `'last'`. */
   position?: 'first' | 'last';
-  /** Called with each non-empty CSS string applied (e.g. a dev-only variable-name lint). */
-  appliedCallback?: (css: string, layer: 'page' | 'instance') => void;
+  /** Event, dispatched with each non-empty CSS string applied (e.g. a dev-only variable-name lint). */
+  onCustomStylesApplied?: (css: string, layer: 'page' | 'instance') => void;
   /**
    * Also link each `@import` URL in the document `<head>`, so an imported `@font-face` (an
    * icon font) registers — Chromium ignores it inside a shadow root. Shared and ref-counted
@@ -71,7 +71,7 @@ export interface CustomStylesOptions<Ctx = any> {
    * destroyed) or an owner removed from the page = no owner layers. A page write for the
    * owner's tag and the owner's `refresh()` refresh this handle too (also when the owner's
    * handle is created after this one). Call `refresh()` when the binding itself changes.
-   * `appliedCallback` doesn't see the owner layers (the owner's own `appliedCallback` did).
+   * `onCustomStylesApplied` doesn't see the owner layers (the owner's own `onCustomStylesApplied` did).
    */
   getOwner?: () => HTMLElement | null | undefined;
   /**
@@ -537,8 +537,8 @@ export function createCustomStyles<Ctx = any>(
         exposed.page = pageCss;
         exposed.instance = instanceCss;
         exposed.isRemoved = isRemoved;
-        if (pageCss) opts.appliedCallback?.(pageCss, 'page');
-        if (instanceCss) opts.appliedCallback?.(instanceCss, 'instance');
+        if (pageCss) opts.onCustomStylesApplied?.(pageCss, 'page');
+        if (instanceCss) opts.onCustomStylesApplied?.(instanceCss, 'instance');
         if (pageCss) lint(pageCss, 'page');
         if (instanceCss) lint(instanceCss, 'instance');
         if (isShared) refreshDependents(host); // inside the guard: a child that (wrongly) owns its owner can't loop

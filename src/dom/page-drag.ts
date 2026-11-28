@@ -16,8 +16,8 @@
 export interface ObservePageDragOptions {
   /** `dataTransfer.types` that count (any of them); default `['Files']`. */
   types?: readonly string[];
-  /** `true` when a matching drag starts over the page, `false` when it ends. Not called on subscribe. */
-  changeCallback: (isDropActive: boolean) => void;
+  /** `true` when a matching drag starts over the page, `false` when it ends (an event; not dispatched on subscribe). */
+  onDropActiveChange: (isDropActive: boolean) => void;
 }
 
 const HEARTBEAT_TIMEOUT_MS = 350;
@@ -26,7 +26,7 @@ const CAPTURE: AddEventListenerOptions = { capture: true };
 
 interface Watcher {
   types: readonly string[];
-  changeCallback: (isDropActive: boolean) => void;
+  onDropActiveChange: (isDropActive: boolean) => void;
   isDropActive: boolean;
 }
 
@@ -50,7 +50,7 @@ function set(watcher: Watcher, isDropActive: boolean): void {
   if (watcher.isDropActive === isDropActive) return;
   watcher.isDropActive = isDropActive;
   try {
-    watcher.changeCallback(isDropActive);
+    watcher.onDropActiveChange(isDropActive);
   } catch {
     // a watcher's own failure must not stop the others
   }
@@ -139,7 +139,7 @@ function listen(isOn: boolean): void {
 /** Watch page-wide drags of `types`; returns the (idempotent) unsubscribe. SSR-safe. */
 export function observePageDrag(options: ObservePageDragOptions): () => void {
   if (typeof window === 'undefined') return () => {};
-  const watcher: Watcher = { types: options.types?.length ? [...options.types] : ['Files'], changeCallback: options.changeCallback, isDropActive: false };
+  const watcher: Watcher = { types: options.types?.length ? [...options.types] : ['Files'], onDropActiveChange: options.onDropActiveChange, isDropActive: false };
   if (watchers.size === 0) listen(true);
   watchers.add(watcher);
   return () => {

@@ -378,7 +378,7 @@ const session = startModalSession(panel, {
   shouldFitToVisibleViewport: true,                     // the soft keyboard shrinks the sheet, not the list
   isOpenedByPointer,                                    // opened on a press
 });
-const close = () => { session.end(); animateOut([panel], { className: 'km-sheet--closing', doneCallback: () => panel.remove() }); };
+const close = () => { session.end(); animateOut([panel], { className: 'km-sheet--closing', afterExitCallback: () => panel.remove() }); };
 ```
 
 Theme it like the header: `--_km-sheet-bg` / `-color` / `-z-index` / `-duration` / `-enter-offset` on your host
@@ -438,8 +438,8 @@ import { createAsyncRunner } from '@keenmate/web-components-core';
 #search = createAsyncRunner({
   debounceMs: () => this.config.searchDebounce,   // 0 = start at once
   loaderDelayMs: 0,                                // > 0: a fast answer never flashes the loader
-  loadingChangeCallback: (isLoading) => this.#renderLoading(isLoading),
-  errorCallback: (error) => this.log.DATA.error('searchCallback failed', error),   // never an AbortError
+  onLoadingChange: (isLoading) => this.#renderLoading(isLoading),
+  onError: (error) => this.log.DATA.error('searchCallback failed', error),   // never an AbortError
   logSource: this,
 });
 
@@ -454,7 +454,7 @@ An action that must not overlap itself (month navigation, save) uses `concurrenc
 a task is running is refused (returns `false`, not queued) — instead of a private `isBusy` flag:
 
 ```ts
-#navigate = createAsyncRunner({ concurrency: 'exclusive', loadingChangeCallback: (v) => this.#renderLoading(v), logSource: this });
+#navigate = createAsyncRunner({ concurrency: 'exclusive', onLoadingChange: (v) => this.#renderLoading(v), logSource: this });
 
 if (!this.#navigate.run((signal) => this.#loadMonth(target, signal), () => this.#showMonth(target))) return;   // busy
 ```
@@ -773,7 +773,7 @@ session when the page must stay usable, below):
 adoptStyles(this.shadowRoot!, SHEET_CHROME_CSS);
 panel.classList.add('km-drawer', 'km-drawer--end');      // --start / --end follow the writing direction; --top / --bottom
 const session = startModalSession(panel, { backdrop: true, dismissCallback: () => close() });
-const close = () => { session.end(); animateOut([panel], { className: 'km-drawer--closing', doneCallback: () => panel.remove() }); };
+const close = () => { session.end(); animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () => panel.remove() }); };
 ```
 
 A **non-modal** drawer (the page stays usable — an upload monitor, an inspector) swaps the session; the rest is
@@ -799,13 +799,13 @@ import { createPointerDrag, observePageDrag, setDropActiveState } from '@keenmat
   longPressMs: 300,                                       // touch: hold, then drag (moving earlier scrolls)
   threshold: (press) => (press.pointerType === 'touch' ? 10 : 5), // px before a drag starts; a function gets the pointerdown
   beforeStartCallback: ({ source }) => this.#canDrag(source),         // false refuses
-  moveCallback: ({ target, x, y }) => this.#showDropIndicator(target, x, y),
-  dropCallback: ({ source, target, pressEvent }) => this.#move(source, target, pressEvent.ctrlKey), // pressEvent = the arming pointerdown
-  cancelCallback: () => this.#hideDropIndicator(),              // Escape
+  onDragMove: ({ target, x, y }) => this.#showDropIndicator(target, x, y),
+  onDrop: ({ source, target, pressEvent }) => this.#move(source, target, pressEvent.ctrlKey), // pressEvent = the arming pointerdown
+  onDragCancel: () => this.#hideDropIndicator(),              // Escape
 });
 
 // connect() / disconnect()
-this.#stopDropActive = observePageDrag({ types: ['Files'], changeCallback: (isDropActive) => setDropActiveState(this, this.internals, isDropActive) });
+this.#stopDropActive = observePageDrag({ types: ['Files'], onDropActiveChange: (isDropActive) => setDropActiveState(this, this.internals, isDropActive) });
 ```
 
 Give your drag image `pointer-events: none` so the hit test sees what's under it.
@@ -822,7 +822,7 @@ import { createSelection } from '@keenmate/web-components-core';
   mode: () => this.config.selectionMode,                    // 'multiple' | 'single'
   getOrderedKeys: () => this.#visibleRows.map((r) => r.id), // display order: a range is what the user sees
   isSelectable: (id) => !this.#rowsById.get(id)!.isDisabled,
-  changeCallback: ({ added, removed, values }) => this.emit('selection-change', { added, removed, values }),
+  onSelectionChange: ({ added, removed, values }) => this.emit('selection-change', { added, removed, values }),
 });
 
 row.addEventListener('click', (e) => this.#selection.click(id, e));   // click / Ctrl / Shift / Ctrl+Shift
@@ -870,8 +870,8 @@ import { createActiveDescendant, createRovingFocus } from '@keenmate/web-compone
 // A combobox / search field: focus stays in the input, the arrows move a highlighted option.
 #nav = createActiveDescendant(this.#input, this.#listbox, {
   getItems: () => [...this.#listbox.querySelectorAll('[role="option"]')],
-  activeChangeCallback: (item) => this.#paintHighlight(item),       // your class; aria-activedescendant is core's
-  activateCallback: (item) => this.#select(item.dataset.value),     // Enter
+  onActiveChange: (item) => this.#paintHighlight(item),       // your class; aria-activedescendant is core's
+  onActivate: (item) => this.#select(item.dataset.value),     // Enter
 });
 this.#nav.refresh();                                          // after re-rendering the options
 
@@ -880,7 +880,7 @@ this.#nav.refresh();                                          // after re-render
   getItems: () => [...this.#grid.querySelectorAll('[role="gridcell"]')],
   orientation: 'grid', columns: 7,                            // Left / Right follow the writing direction
   hasTypeahead: false,
-  focusItemCallback: (cell) => this.#announceDay(cell),
+  onFocusItem: (cell) => this.#announceDay(cell),
   // An arrow found no day in this month (row / column end, or every day on the way disabled): you take over.
   boundaryCallback: (key, cell, event) => this.#crossMonthEdge(key, cell, event),
 });
@@ -1026,15 +1026,15 @@ import { animateOut } from '@keenmate/web-components-core';
 const out = animateOut(rows, {
   className: 'xx__row--closing',
   shouldSetHeightVar: true,          // --km-exit-height = each row's height: shrink in the flow
-  doneCallback: () => this.#collapse(node), // remove / collapse — never runs after cancel()
+  afterExitCallback: () => this.#collapse(node), // remove / collapse — never runs after cancel()
 });
 out.cancel();          // re-expanded mid-close: class + inert come off
-await out.finished;    // true after doneCallback, false when cancelled
+await out.finished;    // true after afterExitCallback, false when cancelled
 
-// Two elements, each its own BEM modifier: doneCallback waits for the longer animation.
+// Two elements, each its own BEM modifier: afterExitCallback waits for the longer animation.
 animateOut([panel, backdrop], {
   className: (el) => (el === backdrop ? 'xx__backdrop--closing' : 'xx__panel--closing'),
-  doneCallback: () => { panel.remove(); backdrop.remove(); },
+  afterExitCallback: () => { panel.remove(); backdrop.remove(); },
 });
 ```
 

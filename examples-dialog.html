@@ -270,7 +270,7 @@ const CSS = `.my-sheet { z-index: ${Z_INDEX.modal}; }
                     reference: $('room'), panel: $('dropdown'), container: $('panel'),
                     shouldKeepMounted: true, visibleClass: 'is-open', placement: 'bottom-start',
                     shouldCloseOnEscape: true, shouldCloseOnOutsideClick: true,
-                    closeCallback: (reason) => log3(`dropdown closed (${reason})`),
+                    onClose: (reason) => log3(`dropdown closed (${reason})`),
                 });
                 $('room').onclick = () => (this.#popover.isOpen ? this.#popover.close() : this.#popover.open());
                 $('dropdown').onclick = (e) => {

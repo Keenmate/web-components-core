@@ -7,6 +7,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — BREAKING (renames, no aliases)
+
+Rule (D-NC-26 revised): an `on*` option is an event — it is dispatched, its return value is ignored and nothing
+relies on it; a `*Callback` option's return value is used, or it is a job the component relies on.
+
+- `/a11y` `createActiveDescendant`: `activateCallback` → `onActivate`, `activeChangeCallback` → `onActiveChange`;
+  `createRovingFocus`: `focusItemCallback` → `onFocusItem`.
+- `createSelection`: `changeCallback` → `onSelectionChange`.
+- `observePageDrag`: `changeCallback` → `onDropActiveChange`.
+- `createPointerDrag`: `moveCallback` → `onDragMove`, `dropCallback` → `onDrop`, `cancelCallback` → `onDragCancel`
+  (`beforeStartCallback` unchanged — its `false` refuses the drag).
+- `/positioning` `createPopover`: `closeCallback` → `onClose` (only the popover's; `openMenu`'s `closeCallback` and
+  `createSheetHeader`'s `closeCallback` are unchanged).
+- `/positioning` `anchor()` (and the presets passing it through): `placedCallback` → `onPlaced`,
+  `driftCallback` → `onPositionDrift`.
+- `createAsyncRunner`: `loadingChangeCallback` → `onLoadingChange`, `errorCallback` → `onError`.
+- `createCustomStyles`: `appliedCallback` → `onCustomStylesApplied`.
+- `animateOut`: `doneCallback` → `afterExitCallback` (stays a `*Callback`: the caller removes / collapses the element).
+- Internal `watchScrollClose`: `scrollCallback` → `closeCallback`.
+
 ### Internal
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone

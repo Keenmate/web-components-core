@@ -17,18 +17,18 @@ describe('createAsyncRunner', () => {
   afterEach(() => vi.useRealTimers());
 
   it('a synchronous result is delivered at once and never shows the loader', () => {
-    const loadingChangeCallback = vi.fn();
-    const runner = createAsyncRunner({ loadingChangeCallback });
+    const onLoadingChange = vi.fn();
+    const runner = createAsyncRunner({ onLoadingChange });
     const onResult = vi.fn();
     runner.run(() => [1, 2], onResult);
     expect(onResult).toHaveBeenCalledWith([1, 2]);
-    expect(loadingChangeCallback).not.toHaveBeenCalled();
+    expect(onLoadingChange).not.toHaveBeenCalled();
     expect(runner.isPending).toBe(false);
   });
 
   it('async: loader on at once by default, off before the result', async () => {
     const calls: string[] = [];
-    const runner = createAsyncRunner({ loadingChangeCallback: (v) => calls.push(`loading:${v}`) });
+    const runner = createAsyncRunner({ onLoadingChange: (v) => calls.push(`loading:${v}`) });
     const d = deferred<string>();
     runner.run(() => d.promise, (r) => calls.push(`result:${r}`));
     expect(runner.isLoading).toBe(true);
@@ -58,17 +58,17 @@ describe('createAsyncRunner', () => {
   });
 
   it('a replaced loading run keeps the loader up (no off/on flicker)', async () => {
-    const loadingChangeCallback = vi.fn();
-    const runner = createAsyncRunner({ loadingChangeCallback, loaderDelayMs: 200 });
+    const onLoadingChange = vi.fn();
+    const runner = createAsyncRunner({ onLoadingChange, loaderDelayMs: 200 });
     runner.run(() => new Promise(() => {}), () => {});
     vi.advanceTimersByTime(200);
-    expect(loadingChangeCallback.mock.calls).toEqual([[true]]);
+    expect(onLoadingChange.mock.calls).toEqual([[true]]);
     const d = deferred<number>();
     runner.run(() => d.promise, () => {});
-    expect(loadingChangeCallback.mock.calls).toEqual([[true]]);
+    expect(onLoadingChange.mock.calls).toEqual([[true]]);
     d.resolve(1);
     await tick();
-    expect(loadingChangeCallback.mock.calls).toEqual([[true], [false]]);
+    expect(onLoadingChange.mock.calls).toEqual([[true], [false]]);
   });
 
   it('debounce: only the last run of a burst starts', () => {
@@ -86,8 +86,8 @@ describe('createAsyncRunner', () => {
   });
 
   it('loaderDelayMs: a fast answer never shows the loader', async () => {
-    const loadingChangeCallback = vi.fn();
-    const runner = createAsyncRunner({ loadingChangeCallback, loaderDelayMs: 200 });
+    const onLoadingChange = vi.fn();
+    const runner = createAsyncRunner({ onLoadingChange, loaderDelayMs: 200 });
     const d = deferred<number>();
     const onResult = vi.fn();
     runner.run(() => d.promise, onResult);
@@ -95,39 +95,39 @@ describe('createAsyncRunner', () => {
     d.resolve(1);
     await tick();
     vi.advanceTimersByTime(500);
-    expect(loadingChangeCallback).not.toHaveBeenCalled();
+    expect(onLoadingChange).not.toHaveBeenCalled();
     expect(onResult).toHaveBeenCalledWith(1);
   });
 
-  it('errors go to errorCallback; an AbortError never does', async () => {
-    const errorCallback = vi.fn();
-    const runner = createAsyncRunner({ errorCallback });
+  it('errors go to onError; an AbortError never does', async () => {
+    const onError = vi.fn();
+    const runner = createAsyncRunner({ onError });
     const boom = new Error('boom');
     runner.run(() => Promise.reject(boom), () => {});
     await tick();
     await tick();
-    expect(errorCallback).toHaveBeenCalledWith(boom);
+    expect(onError).toHaveBeenCalledWith(boom);
     expect(runner.isLoading).toBe(false);
-    errorCallback.mockClear();
+    onError.mockClear();
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
     runner.run(() => Promise.reject(abort), () => {});
     await tick();
     await tick();
     runner.run(() => { throw abort; }, () => {});
-    expect(errorCallback).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
     expect(runner.isLoading).toBe(false);
   });
 
-  it('a synchronous throw goes to errorCallback too', () => {
-    const errorCallback = vi.fn();
-    const runner = createAsyncRunner({ errorCallback });
+  it('a synchronous throw goes to onError too', () => {
+    const onError = vi.fn();
+    const runner = createAsyncRunner({ onError });
     runner.run(() => { throw new Error('sync'); }, () => {});
-    expect(errorCallback).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledOnce();
   });
 
   it('cancel() aborts, drops the result and the pending debounce, loader off', async () => {
-    const loadingChangeCallback = vi.fn();
-    const runner = createAsyncRunner({ loadingChangeCallback });
+    const onLoadingChange = vi.fn();
+    const runner = createAsyncRunner({ onLoadingChange });
     const d = deferred<number>();
     let signal!: AbortSignal;
     const onResult = vi.fn();
@@ -135,7 +135,7 @@ describe('createAsyncRunner', () => {
     runner.cancel();
     expect(signal.aborted).toBe(true);
     expect(runner.isLoading).toBe(false);
-    expect(loadingChangeCallback.mock.calls).toEqual([[true], [false]]);
+    expect(onLoadingChange.mock.calls).toEqual([[true], [false]]);
     d.resolve(1);
     await tick();
     expect(onResult).not.toHaveBeenCalled();
@@ -164,7 +164,7 @@ describe('createAsyncRunner', () => {
 
   it("'exclusive': a run() while a task runs is refused (false, not queued); allowed again once it settles", async () => {
     const calls: string[] = [];
-    const runner = createAsyncRunner({ concurrency: 'exclusive', loadingChangeCallback: (v) => calls.push(`loading:${v}`) });
+    const runner = createAsyncRunner({ concurrency: 'exclusive', onLoadingChange: (v) => calls.push(`loading:${v}`) });
     const d = deferred<string>();
     let signal!: AbortSignal;
     const onResult = vi.fn((r: string) => calls.push(`result:${r}`));
@@ -182,12 +182,12 @@ describe('createAsyncRunner', () => {
   });
 
   it("'exclusive': a failed task frees the runner", async () => {
-    const errorCallback = vi.fn();
-    const runner = createAsyncRunner({ concurrency: 'exclusive', errorCallback });
+    const onError = vi.fn();
+    const runner = createAsyncRunner({ concurrency: 'exclusive', onError });
     expect(runner.run(() => Promise.reject(new Error('x')), () => {})).toBe(true);
     await tick();
     await tick();
-    expect(errorCallback).toHaveBeenCalledOnce();
+    expect(onError).toHaveBeenCalledOnce();
     expect(runner.run(() => 1, () => {})).toBe(true);
   });
 
@@ -203,15 +203,15 @@ describe('createAsyncRunner', () => {
   });
 
   it("'exclusive': cancel() aborts the running task and frees the runner", async () => {
-    const loadingChangeCallback = vi.fn();
-    const runner = createAsyncRunner({ concurrency: 'exclusive', loadingChangeCallback });
+    const onLoadingChange = vi.fn();
+    const runner = createAsyncRunner({ concurrency: 'exclusive', onLoadingChange });
     const d = deferred<number>();
     let signal!: AbortSignal;
     const onResult = vi.fn();
     runner.run((s) => ((signal = s), d.promise), onResult);
     runner.cancel();
     expect(signal.aborted).toBe(true);
-    expect(loadingChangeCallback.mock.calls).toEqual([[true], [false]]);
+    expect(onLoadingChange.mock.calls).toEqual([[true], [false]]);
     expect(runner.run(() => 2, onResult)).toBe(true);
     expect(onResult).toHaveBeenCalledWith(2);
     d.resolve(1);

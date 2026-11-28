@@ -718,7 +718,7 @@ export function openMenu<Ctx, A extends string = string>(
         stopScrollClose = watchScrollClose({
           reference: opts.at instanceof Element ? opts.at : (elementAtPoint(opts.at, hostEl) ?? hostEl),
           isInside,
-          scrollCallback: () => close('scroll'),
+          closeCallback: () => close('scroll'),
         });
       }
       window.addEventListener('blur', onBlur);
@@ -850,7 +850,7 @@ export function openMenu<Ctx, A extends string = string>(
     // Each its own modifier; both go once the longer of the two animations ends.
     animateOut([sheetEl, backdropEl], {
       className: (el) => (el === backdropEl ? `${SHEET}-backdrop--closing` : `${SHEET}--closing`),
-      doneCallback: () => {
+      afterExitCallback: () => {
         sheetEl.remove();
         backdropEl.remove();
       },

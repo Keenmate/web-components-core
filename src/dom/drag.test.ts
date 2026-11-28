@@ -17,8 +17,8 @@ describe('observePageDrag', () => {
   it('arms only for matching types; enter / leave depth; drop ends; unsubscribe', () => {
     const files = vi.fn();
     const nodes = vi.fn();
-    const stopFiles = observePageDrag({ changeCallback: files });
-    const stopNodes = observePageDrag({ types: ['application/x-node'], changeCallback: nodes });
+    const stopFiles = observePageDrag({ onDropActiveChange: files });
+    const stopNodes = observePageDrag({ types: ['application/x-node'], onDropActiveChange: nodes });
     window.dispatchEvent(drag('dragenter', ['text/plain']));
     expect(files).not.toHaveBeenCalled();
     window.dispatchEvent(drag('dragenter', ['Files']));
@@ -41,32 +41,32 @@ describe('observePageDrag', () => {
 
   it('the dragover heartbeat stopping ends it (Escape on an external drag)', () => {
     vi.useFakeTimers();
-    const changeCallback = vi.fn();
-    const stop = observePageDrag({ changeCallback });
+    const onDropActiveChange = vi.fn();
+    const stop = observePageDrag({ onDropActiveChange });
     window.dispatchEvent(drag('dragenter', ['Files']));
     vi.advanceTimersByTime(600);
-    expect(changeCallback).toHaveBeenLastCalledWith(false);
+    expect(onDropActiveChange).toHaveBeenLastCalledWith(false);
     stop();
   });
 
   it('after Escape the same drag’s dragovers don’t re-arm; a new dragenter or a pause in them does', () => {
     vi.useFakeTimers();
-    const changeCallback = vi.fn();
-    const stop = observePageDrag({ changeCallback });
+    const onDropActiveChange = vi.fn();
+    const stop = observePageDrag({ onDropActiveChange });
     window.dispatchEvent(drag('dragenter', ['Files']));
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    expect(changeCallback).toHaveBeenLastCalledWith(false);
+    expect(onDropActiveChange).toHaveBeenLastCalledWith(false);
     for (let i = 0; i < 5; i++) {
       vi.advanceTimersByTime(100);
       window.dispatchEvent(drag('dragover', ['Files'])); // the same drag keeps pulsing
     }
-    expect(changeCallback).toHaveBeenCalledTimes(2); // armed, disarmed — not re-armed
+    expect(onDropActiveChange).toHaveBeenCalledTimes(2); // armed, disarmed — not re-armed
     vi.advanceTimersByTime(500); // the pulses paused: a later dragover is a new drag
     window.dispatchEvent(drag('dragover', ['Files']));
-    expect(changeCallback).toHaveBeenLastCalledWith(true);
+    expect(onDropActiveChange).toHaveBeenLastCalledWith(true);
     window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
     window.dispatchEvent(drag('dragenter', ['Files'])); // a new dragenter re-arms at once
-    expect(changeCallback).toHaveBeenLastCalledWith(true);
+    expect(onDropActiveChange).toHaveBeenLastCalledWith(true);
     stop();
   });
 
@@ -88,9 +88,9 @@ describe('createPointerDrag', () => {
       getSource: (t) => t.closest('li'),
       autoScroll: false,
       beforeStartCallback: (ctx) => void calls.push(`start:${ctx.source.id}`),
-      moveCallback: () => void calls.push('move'),
-      dropCallback: (ctx) => void calls.push(`drop:${ctx.x},${ctx.y}`),
-      cancelCallback: () => void calls.push('cancel'),
+      onDragMove: () => void calls.push('move'),
+      onDrop: (ctx) => void calls.push(`drop:${ctx.x},${ctx.y}`),
+      onDragCancel: () => void calls.push('cancel'),
       ...opts,
     });
     return { container, drag, calls, a: document.getElementById('a')! };
@@ -159,7 +159,7 @@ describe('createPointerDrag', () => {
     vi.useFakeTimers();
     const seen: [string, Event | null, Event][] = [];
     const log = (name: string) => (ctx: { event: Event | null; pressEvent: Event }) => void seen.push([name, ctx.event, ctx.pressEvent]);
-    const { a } = setup({ beforeStartCallback: log('start'), moveCallback: log('move'), dropCallback: log('drop'), cancelCallback: log('cancel') });
+    const { a } = setup({ beforeStartCallback: log('start'), onDragMove: log('move'), onDrop: log('drop'), onDragCancel: log('cancel') });
     const down = pointer('pointerdown', { clientX: 10, clientY: 10 });
     a.dispatchEvent(down);
     window.dispatchEvent(pointer('pointermove', { clientX: 30, clientY: 10 }));

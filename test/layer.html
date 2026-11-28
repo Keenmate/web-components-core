@@ -82,7 +82,7 @@
             document.body.append(panel);
             const close = () => {
                 session.end();
-                animateOut([panel], { className: 'km-drawer--closing', doneCallback: () => panel.remove() });
+                animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () => panel.remove() });
             };
             const session = startModalSession(panel, { backdrop: true, dismissCallback: close });
             panel.querySelector('#drawer-close').addEventListener('click', close);
@@ -98,7 +98,7 @@
             document.body.append(panel);
             const close = () => {
                 session.end();
-                animateOut([panel], { className: 'km-drawer--closing', doneCallback: () => panel.remove() });
+                animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () => panel.remove() });
             };
             const session = startPanelSession(panel, {
                 trigger: e.currentTarget,
@@ -116,7 +116,7 @@
             body.innerHTML = Array.from({ length: 60 }, (_, i) => `<button class="sheet-row">row ${i + 1}</button><br>`).join('');
             const close = () => {
                 session.end();
-                animateOut([sheet], { className: 'km-sheet--closing', doneCallback: () => sheet.remove() });
+                animateOut([sheet], { className: 'km-sheet--closing', afterExitCallback: () => sheet.remove() });
             };
             sheet.append(createSheetHeader({ title: 'Sheet', closeLabel: 'Close', closeCallback: close }).header, body);
             document.body.append(sheet);

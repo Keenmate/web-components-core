@@ -31,15 +31,15 @@ describe('anchor', () => {
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
-    const placedCallback = vi.fn();
+    const onPlaced = vi.fn();
 
-    const handle = anchor(floating, reference, { placedCallback });
+    const handle = anchor(floating, reference, { onPlaced });
     await Promise.resolve(); // let computePosition resolve
 
     expect(floating.style.position).toBe('fixed');
     expect(floating.style.left).toBe('10px');
     expect(floating.style.top).toBe('20px');
-    expect(placedCallback).toHaveBeenCalledWith('bottom-start');
+    expect(onPlaced).toHaveBeenCalledWith('bottom-start');
 
     const cleanup = vi.mocked(fui.autoUpdate).mock.results[0]!.value as ReturnType<typeof vi.fn>;
     handle.destroy();
@@ -92,7 +92,7 @@ describe('anchor', () => {
     document.body.append(floating, reference);
     const computedCallback = vi.fn();
     anchor(floating, reference, {
-      placedCallback: () => {
+      onPlaced: () => {
         throw new Error('placed boom');
       },
       computedCallback,
@@ -341,15 +341,15 @@ describe('anchor', () => {
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
-    const placedCallback = vi.fn();
+    const onPlaced = vi.fn();
     const computedCallback = vi.fn();
 
-    const handle = anchor(floating, reference, { placedCallback, computedCallback });
+    const handle = anchor(floating, reference, { onPlaced, computedCallback });
     handle.destroy(); // before computePosition's promise settles
     await Promise.resolve();
 
     expect(floating.style.left).toBe('0px');
-    expect(placedCallback).not.toHaveBeenCalled();
+    expect(onPlaced).not.toHaveBeenCalled();
     expect(computedCallback).not.toHaveBeenCalled();
 
     handle.update(); // a no-op once destroyed
@@ -381,36 +381,36 @@ describe('anchor', () => {
     expect(vi.mocked(fui.computePosition).mock.calls[0]![2]!.platform).toBe(platform);
   });
 
-  it('driftCallback reports when the panel lands away from where it was positioned', async () => {
+  it('onPositionDrift reports when the panel lands away from where it was positioned', async () => {
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
     // computePosition (mocked) writes x:10/y:20, but the panel actually renders at 100/100.
     floating.getBoundingClientRect = () =>
       ({ x: 100, y: 100, top: 100, left: 100, right: 100, bottom: 100, width: 0, height: 0, toJSON() {} }) as DOMRect;
-    const driftCallback = vi.fn();
+    const onPositionDrift = vi.fn();
 
-    anchor(floating, reference, { driftCallback });
+    anchor(floating, reference, { onPositionDrift });
     await Promise.resolve();
 
-    expect(driftCallback).toHaveBeenCalledOnce();
-    const report = driftCallback.mock.calls[0]![0] as { driftX: number; driftY: number };
+    expect(onPositionDrift).toHaveBeenCalledOnce();
+    const report = onPositionDrift.mock.calls[0]![0] as { driftX: number; driftY: number };
     expect(report.driftX).toBeCloseTo(90);
     expect(report.driftY).toBeCloseTo(80);
   });
 
-  it('driftCallback does not fire when the panel is on target', async () => {
+  it('onPositionDrift does not fire when the panel is on target', async () => {
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
     floating.getBoundingClientRect = () =>
       ({ x: 10, y: 20, top: 20, left: 10, right: 10, bottom: 20, width: 0, height: 0, toJSON() {} }) as DOMRect;
-    const driftCallback = vi.fn();
+    const onPositionDrift = vi.fn();
 
-    anchor(floating, reference, { driftCallback });
+    anchor(floating, reference, { onPositionDrift });
     await Promise.resolve();
 
-    expect(driftCallback).not.toHaveBeenCalled();
+    expect(onPositionDrift).not.toHaveBeenCalled();
   });
 });
 
@@ -1030,14 +1030,14 @@ describe('positioning — review fixes', () => {
     expect(floating.hasAttribute('data-bs-theme')).toBe(false);
   });
 
-  it('anchor: driftCallback is a fixed-strategy diagnosis — never called for absolute', async () => {
+  it('anchor: onPositionDrift is a fixed-strategy diagnosis — never called for absolute', async () => {
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
-    const driftCallback = vi.fn();
-    anchor(floating, reference, { strategy: 'absolute', driftCallback });
+    const onPositionDrift = vi.fn();
+    anchor(floating, reference, { strategy: 'absolute', onPositionDrift });
     await Promise.resolve();
     await Promise.resolve();
-    expect(driftCallback).not.toHaveBeenCalled();
+    expect(onPositionDrift).not.toHaveBeenCalled();
   });
 });

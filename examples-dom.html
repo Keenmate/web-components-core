@@ -35,9 +35,9 @@ this.#drag = createPointerDrag(this.#list, {
   getSource: (target) =&gt; target.closest('li'),       // null = not draggable here
   longPressMs: 300,                                  // touch: hold, then drag
   beforeStartCallback: ({ source }) =&gt; this.#canDrag(source),    // false refuses
-  moveCallback: ({ target, x, y }) =&gt; this.#showDropIndicator(target, x, y),
-  dropCallback: ({ source, target }) =&gt; this.#move(source, target),
-  cancelCallback: () =&gt; this.#hideDropIndicator(),         // Escape
+  onDragMove: ({ target, x, y }) =&gt; this.#showDropIndicator(target, x, y),
+  onDrop: ({ source, target }) =&gt; this.#move(source, target),
+  onDragCancel: () =&gt; this.#hideDropIndicator(),         // Escape
 });</code></pre></div>
         </div>
 
@@ -59,7 +59,7 @@ this.#drag = createPointerDrag(this.#list, {
             <div class="code-block" data-language="js"><pre><code>import { observePageDrag, setDropActiveState } from '@keenmate/web-components-core';
 
 // connect()
-this.#stopDropActive = observePageDrag({ types: ['Files'], changeCallback: (isDropActive) =&gt; setDropActiveState(this, this.internals, isDropActive) });
+this.#stopDropActive = observePageDrag({ types: ['Files'], onDropActiveChange: (isDropActive) =&gt; setDropActiveState(this, this.internals, isDropActive) });
 // disconnect()
 this.#stopDropActive();</code></pre></div>
         </div>
@@ -106,14 +106,14 @@ layer.destroy();
 adoptStyles(this.shadowRoot, SHEET_CHROME_CSS);
 panel.classList.add('km-drawer', 'km-drawer--end');
 const session = startModalSession(panel, { backdrop: true, dismissCallback: () =&gt; close() });
-const close = () =&gt; { session.end(); animateOut([panel], { className: 'km-drawer--closing', doneCallback: () =&gt; panel.remove() }); };
+const close = () =&gt; { session.end(); animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () =&gt; panel.remove() }); };
 
 // a phone full-screen sheet: header + scrolling body, the keyboard shrinks it
 sheet.classList.add('km-sheet');
 body.classList.add('km-sheet-body');
 sheet.replaceChildren(createSheetHeader({ title: 'Pick a city', closeLabel: 'Close', closeCallback: () =&gt; close() }).header, body);
 const session = startModalSession(sheet, { dismissCallback: () =&gt; close(), shouldFitToVisibleViewport: true });
-// close: session.end(); animateOut([sheet], { className: 'km-sheet--closing', doneCallback: () =&gt; sheet.remove() });</code></pre></div>
+// close: session.end(); animateOut([sheet], { className: 'km-sheet--closing', afterExitCallback: () =&gt; sheet.remove() });</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -474,9 +474,9 @@ protected override createController() {
             <table class="reference-table">
                 <thead><tr><th>API</th><th>What it does</th></tr></thead>
                 <tbody>
-                    <tr><td><code>createPointerDrag(container, { getSource, threshold, longPressMs, autoScroll, beforeStartCallback, moveCallback, dropCallback, cancelCallback })</code></td><td>Mouse + touch drags inside a component: threshold, touch long press, edge auto-scroll, Escape; the context has <code>source</code>, <code>x</code>, <code>y</code>, <code>target</code> (through shadow roots), <code>pointerType</code>. Returns <code>{ isDragging, cancel, destroy }</code>.</td></tr>
+                    <tr><td><code>createPointerDrag(container, { getSource, threshold, longPressMs, autoScroll, beforeStartCallback, onDragMove, onDrop, onDragCancel })</code></td><td>Mouse + touch drags inside a component: threshold, touch long press, edge auto-scroll, Escape; the context has <code>source</code>, <code>x</code>, <code>y</code>, <code>target</code> (through shadow roots), <code>pointerType</code>. Returns <code>{ isDragging, cancel, destroy }</code>.</td></tr>
                     <tr><td><code>deepElementFromPoint(document, x, y)</code></td><td>The innermost element at a point, through open shadow roots.</td></tr>
-                    <tr><td><code>observePageDrag({ types, changeCallback })</code> · <code>setDropActiveState(host, internals, isDropActive)</code></td><td>Files (or other types) dragged over the window, one shared listener set; returns a stop function. The <code>drop-active</code> attribute + <code>:state(drop-active)</code>.</td></tr>
+                    <tr><td><code>observePageDrag({ types, onDropActiveChange })</code> · <code>setDropActiveState(host, internals, isDropActive)</code></td><td>Files (or other types) dragged over the window, one shared listener set; returns a stop function. The <code>drop-active</code> attribute + <code>:state(drop-active)</code>.</td></tr>
                     <tr><td><code>createLayer(host, { css, className, zIndex, isInteractive, container })</code> (<code>/positioning</code>)</td><td>A themed panel in the overlay container with its own shadow root: <code>{ element, layer, place(rect), reconcileTheme, destroy }</code>.</td></tr>
                     <tr><td><code>startPanelSession(panel, { dismissCallback, shouldCloseOnEscape, shouldCloseOnOutsideClick, shouldCloseOnBack, trigger, initialFocus })</code></td><td>A non-modal panel: Escape / a click outside / Back → <code>dismissCallback(reason)</code>; no backdrop, inert page or focus trap. <code>{ end, rearmBack, isEnded }</code>.</td></tr>
                     <tr><td><code>.km-drawer</code> · <code>--start</code> / <code>--end</code> / <code>--top</code> / <code>--bottom</code> / <code>--closing</code> (<code>SHEET_CHROME_CSS</code>)</td><td>An edge drawer; <code>--km-sheet-drawer-size</code> / <code>-max-height</code> / <code>-bg</code> / <code>-color</code> / <code>-shadow</code> / <code>-border-radius</code> / <code>-duration</code>.</td></tr>
@@ -537,7 +537,7 @@ protected override createController() {
                 document.body.append(panel);
                 const close = () => {
                     session.end();
-                    animateOut([panel], { className: 'km-drawer--closing', doneCallback: () => panel.remove() });
+                    animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () => panel.remove() });
                 };
                 const session = startModalSession(panel, { backdrop: true, dismissCallback: close, isOpenedByPointer: e.detail > 0 });
                 panel.querySelector('[data-close]').addEventListener('click', close);
@@ -555,7 +555,7 @@ protected override createController() {
             document.body.append(panel);
             const close = () => {
                 session.end();
-                animateOut([panel], { className: 'km-drawer--closing', doneCallback: () => panel.remove() });
+                animateOut([panel], { className: 'km-drawer--closing', afterExitCallback: () => panel.remove() });
             };
             const session = startPanelSession(panel, { dismissCallback: close, trigger: e.currentTarget, isOpenedByPointer: e.detail > 0 });
             panel.querySelector('[data-close]').addEventListener('click', close);
@@ -581,7 +581,7 @@ protected override createController() {
             body.append(wrap);
             const close = () => {
                 session.end();
-                animateOut([sheet], { className: 'km-sheet--closing', doneCallback: () => sheet.remove() });
+                animateOut([sheet], { className: 'km-sheet--closing', afterExitCallback: () => sheet.remove() });
             };
             sheet.append(createSheetHeader({ title: 'Pick a city', closeLabel: 'Close', closeCallback: close }).header, body);
             document.body.append(sheet);

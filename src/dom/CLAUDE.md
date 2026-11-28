@@ -13,7 +13,7 @@ own CSS MUST be in `@layer component`, or custom CSS (a `<style>`) loses to it (
 sheets cascade after every `<style>`).
 
 `createCustomStyles(host, root, { getContext, getInstanceStyles, cssClass?, position?, getOwner?,
-appliedCallback? })` (`src/dom/custom-styles.ts`) → `{ refresh, destroy }`: two slots, page layer
+onCustomStylesApplied? })` (`src/dom/custom-styles.ts`) → `{ refresh, destroy }`: two slots, page layer
 (`window.components[tag].getCustomStylesCallback` > `.customStyles`, accessors installed by
 `registerComponent()`) before the instance layer (callback > CSS). Page writes refresh every
 live handle of the tag (WeakRef set in shared state). Components call `refresh()` where they
@@ -33,7 +33,7 @@ The owner's CSS = what the owner's own live handle last wrote (shared state `lay
 resolved layers; `dependents`: owner host → child handles, WeakRefs, registered even before the
 owner has a handle). Owner `refresh()` / page write for either tag → child refreshes; owner
 destroyed / really removed / `getOwner` null or throwing / self → no owner layers. Refresh is
-re-entry-guarded (an owner ↔ child cycle can't loop). `appliedCallback` gets only the child's own layers.
+re-entry-guarded (an owner ↔ child cycle can't loop). `onCustomStylesApplied` gets only the child's own layers.
 `lintCssVars?: { prefix, componentCss }` (G26): after each refresh, applied page + instance CSS → `lintCssVars`
 (`css-var-lint.ts`) against `extractConsumedCssVars(componentCss)` (module cache per prefix → CSS string), warns
 `coreLog(host, 'UI', 'THEME')` with "Did you mean"; dedupe per HOST in shared state `warnedVars` (so a
@@ -158,10 +158,10 @@ into the WHOLE state and the save callback gets all of it; cache per key, the ke
 
 ## Animating out (`src/dom/animate-out.ts`, SPEC §12.16 — implemented)
 
-`animateOut(elements, { className, doneCallback, shouldSetInert = true, shouldSetHeightVar = false })` →
+`animateOut(elements, { className, afterExitCallback, shouldSetInert = true, shouldSetHeightVar = false })` →
 `{ cancel(), finished }`: closing class (+ `inert`) → wait for each element's OWN `animationend` (timer
-fallback duration + 50ms) → `doneCallback` (via `runSafely`). Duration read back from CSS by `readAnimationMs`
-(longest delay + duration; `0` → synchronous `doneCallback`), so motion level / reduced motion need no code.
+fallback duration + 50ms) → `afterExitCallback` (via `runSafely`). Duration read back from CSS by `readAnimationMs`
+(longest delay + duration; `0` → synchronous `afterExitCallback`), so motion level / reduced motion need no code.
 `shouldSetHeightVar` → `--km-exit-height` (measure all, then write). Cancel restores class, inert, var;
 done keeps the class. `/menu`'s sheet close uses it; rulebook C-CA-18 bans own `animationend` waits.
 jsdom: no animations and no `inert` — tests fake `getComputedStyle`.

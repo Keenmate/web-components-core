@@ -6,13 +6,13 @@
  * - `run(task, onResult)` replaces the previous run: its debounce is dropped, its `AbortSignal` aborts, and
  *   a late answer from it is ignored — only the LATEST run reaches `onResult`.
  * - A synchronous result is handed over at once (after the debounce) and never shows the loader.
- * - The loader (`loadingChangeCallback(true)`) starts with the async task — after `loaderDelayMs` when set, so a
+ * - The loader (`onLoadingChange(true)`) starts with the async task — after `loaderDelayMs` when set, so a
  *   fast answer never flashes it — and stays up while a newer run replaces a loading one (no flicker).
  * - `concurrency: 'exclusive'` turns it around: while a task is RUNNING a new `run()` is refused (returns `false`,
  *   nothing queued) — month navigation, a save button. A debounce wait is not running: inside it the newest call
  *   still replaces the pending one.
  * - An `AbortError` is never an error (the task gave up on our signal, or its own timeout signal);
- *   any other rejection goes to `errorCallback`, or the logger when there is none.
+ *   any other rejection goes to `onError`, or the logger when there is none.
  */
 import { runSafely } from '../logging/safe-call.js';
 
@@ -28,10 +28,10 @@ export interface AsyncRunnerOptions {
   debounceMs?: number | (() => number);
   /** Show the loader only when the task is still running after this long. Default `0` (at once). */
   loaderDelayMs?: number;
-  /** The loading state changed (one call per change). */
-  loadingChangeCallback?(isLoading: boolean): void;
-  /** The latest run failed (never for an abort). Without it the error is logged. */
-  errorCallback?(error: unknown): void;
+  /** Event, dispatched when the loading state changes (once per change). */
+  onLoadingChange?(isLoading: boolean): void;
+  /** Event, dispatched when the latest run failed (never for an abort). Without it the error is logged. */
+  onError?(error: unknown): void;
   /** The element behind the runner — its logger reports thrown callbacks. */
   logSource?: Element | null;
 }
@@ -70,7 +70,7 @@ export function createAsyncRunner(opts: AsyncRunnerOptions = {}): AsyncRunner {
   const setLoading = (value: boolean): void => {
     if (value === isLoading) return;
     isLoading = value;
-    if (opts.loadingChangeCallback) runSafely(() => opts.loadingChangeCallback!(value), { source, message: 'async runner loadingChangeCallback threw' });
+    if (opts.onLoadingChange) runSafely(() => opts.onLoadingChange!(value), { source, message: 'async runner onLoadingChange threw' });
   };
 
   const stop = (): void => {
@@ -92,7 +92,7 @@ export function createAsyncRunner(opts: AsyncRunnerOptions = {}): AsyncRunner {
   const fail = (error: unknown): void => {
     settle();
     if (isAbortError(error)) return;
-    if (opts.errorCallback) runSafely(() => opts.errorCallback!(error), { source, message: 'async runner errorCallback threw' });
+    if (opts.onError) runSafely(() => opts.onError!(error), { source, message: 'async runner onError threw' });
     else runSafely(() => { throw error; }, { source, message: 'async task failed' });
   };
 

@@ -75,7 +75,7 @@ export class CoreDemoSortable extends BlissElement {
         this.#placeGhost(x, y);
         this.emit('drag-log', { text: `start "${source.textContent}" (${pointerType})`, tone: 'info' });
       },
-      moveCallback: ({ target, x, y }) => {
+      onDragMove: ({ target, x, y }) => {
         this.#placeGhost(x, y);
         const li = target?.closest<HTMLElement>('li') ?? null;
         const over = li && list.contains(li) ? li : null;
@@ -85,7 +85,7 @@ export class CoreDemoSortable extends BlissElement {
           this.#over = over;
         }
       },
-      dropCallback: ({ source }) => {
+      onDrop: ({ source }) => {
         const to = this.#over ? Number(this.#over.dataset.i) : -1;
         const from = Number(source.dataset.i);
         this.#end(source);
@@ -94,7 +94,7 @@ export class CoreDemoSortable extends BlissElement {
         this.#render();
         this.emit('drag-log', { text: `drop "${this.#items[to]}" ${from} → ${to}`, tone: 'ok' });
       },
-      cancelCallback: ({ source }) => {
+      onDragCancel: ({ source }) => {
         this.#end(source);
         this.emit('drag-log', { text: 'cancelled (Escape)', tone: 'warn' });
       },
@@ -149,7 +149,7 @@ export class CoreDemoDrop extends BlissElement {
   protected override connect(): void {
     this.#stopWatch = observePageDrag({
       types: ['Files'],
-      changeCallback: (isDropActive) => {
+      onDropActiveChange: (isDropActive) => {
         setDropActiveState(this, this.internals, isDropActive);
         this.emit('drop-active-change', { isDropActive });
       },

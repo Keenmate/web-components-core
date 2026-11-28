@@ -40,12 +40,12 @@
             getSource: (t) => t.closest('li'),
             longPressMs: 300,
             beforeStartCallback: ({ source, pointerType }) => { log.push(`start:${source.dataset.key}:${pointerType}`); },
-            moveCallback: ({ target }) => {
+            onDragMove: ({ target }) => {
                 const li = target?.closest?.('#list li') ?? null;
                 if (li !== over) { over?.classList.remove('is-over'); li?.classList.add('is-over'); over = li; }
                 if (target?.id === 'inner') log.push('over:shadow-inner');
             },
-            dropCallback: ({ source, target }) => {
+            onDrop: ({ source, target }) => {
                 const li = target?.closest?.('#list li');
                 over?.classList.remove('is-over'); over = null;
                 if (!li || li === source) return log.push('drop:none');
@@ -55,12 +55,12 @@
                 render();
                 log.push(`drop:${source.dataset.key}->${to}`);
             },
-            cancelCallback: () => { over?.classList.remove('is-over'); over = null; log.push('cancel'); },
+            onDragCancel: () => { over?.classList.remove('is-over'); over = null; log.push('cancel'); },
         });
         list.addEventListener('click', (e) => log.push(`click:${e.target.dataset?.key ?? ''}`));
 
         const zone = document.getElementById('zone');
-        observePageDrag({ changeCallback: (isDropActive) => setDropActiveState(zone, null, isDropActive) });
+        observePageDrag({ onDropActiveChange: (isDropActive) => setDropActiveState(zone, null, isDropActive) });
     </script>
 </body>
 </html>
