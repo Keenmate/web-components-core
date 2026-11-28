@@ -8,7 +8,8 @@
  * started, the page doesn't scroll (a non-passive `touchmove` is prevented) and the long-press context
  * menu is suppressed. While dragging: `onDragMove` with the element under the pointer (shadow roots
  * pierced — give the drag image `pointer-events: none`), auto-scroll near the scroll container's edges,
- * Escape / `pointercancel` → `onDragCancel`. After a drop the trailing click is swallowed.
+ * Escape / `pointercancel` → `onDragCancel`. The release's trailing click is swallowed after a drop, and after
+ * a drag cancelled while the pointer was still down (Escape, `cancel()`).
  */
 
 import { findScrollContainer } from './scroll-container.js';
@@ -210,8 +211,30 @@ export function createPointerDrag(container: HTMLElement, options: PointerDragOp
     reset();
   };
 
+  /**
+   * A drag cancelled while the pointer is still down (Escape, `cancel()`) ends at its release all the same: the
+   * click that follows that pointer's `pointerup` isn't a click either (it would land on the container — every
+   * engine when released inside it, WebKit even outside: it targets the press's capture container).
+   */
+  const guardReleaseClick = (src: HTMLElement, id: number): void => {
+    const onRelease = (event: PointerEvent): void => {
+      if (event.pointerId !== id) return;
+      view.removeEventListener('pointerup', onRelease, true);
+      view.removeEventListener('pointercancel', onRelease, true);
+      if (event.type === 'pointerup') guardGhostClick([src, container], { durationMs: 400 });
+    };
+    view.addEventListener('pointerup', onRelease, true);
+    view.addEventListener('pointercancel', onRelease, true);
+  };
+
   const cancel = (event: PointerDragContext['event']): void => {
-    if (isDragging) call(options.onDragCancel, event, 'onDragCancel');
+    if (isDragging) {
+      const src = source!;
+      const id = pointerId;
+      call(options.onDragCancel, event, 'onDragCancel');
+      // a pointercancel is the release itself (no click follows it)
+      if (id !== -1 && event?.type !== 'pointercancel') guardReleaseClick(src, id);
+    }
     reset();
   };
   const onCancelEvent = (event: PointerEvent): void => {

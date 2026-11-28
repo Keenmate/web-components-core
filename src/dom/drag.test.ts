@@ -222,4 +222,27 @@ describe('createPointerDrag', () => {
     window.dispatchEvent(pointer('pointermove', { clientX: 50 }));
     expect(refused.drag.isDragging).toBe(false);
   });
+
+  it('a drag cancelled with the pointer still down: the click after its release is swallowed, a later one is not', () => {
+    const { a, container } = setup();
+    const clicks: EventTarget[] = [];
+    container.addEventListener('click', (e) => void clicks.push(e.target!));
+    a.dispatchEvent(pointer('pointerdown', {}));
+    window.dispatchEvent(pointer('pointermove', { clientX: 50 }));
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    container.click(); // a stray click while still held: not the release's
+    expect(clicks).toEqual([container]);
+    window.dispatchEvent(pointer('pointerup', { clientX: 50 }));
+    container.click(); // the release's trailing click (WebKit targets the container)
+    expect(clicks).toEqual([container]);
+    a.click(); // a genuine click afterwards
+    expect(clicks).toEqual([container, a]);
+
+    // a pointercancel is the release itself: nothing to swallow after it
+    a.dispatchEvent(pointer('pointerdown', {}));
+    window.dispatchEvent(pointer('pointermove', { clientX: 50 }));
+    window.dispatchEvent(pointer('pointercancel', {}));
+    a.click();
+    expect(clicks).toEqual([container, a, a]);
+  });
 });

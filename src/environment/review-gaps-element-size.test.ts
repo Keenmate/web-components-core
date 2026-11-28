@@ -152,6 +152,8 @@ describe('V-19 #2 — two copies of core observing the same element', () => {
     roB.emitBox(el, 200, 100);
     expect(seenA).toEqual([{ width: 200, height: 100 }]);
     expect(seenB).toEqual([{ width: 200, height: 100 }]);
+    // an element whose listener fired in the callback sits out the rest of that step (pauseFiredTargets)
+    await new Promise((resolve) => requestAnimationFrame(resolve));
 
     unsubA();
     expect(roA.observed.has(el)).toBe(false);

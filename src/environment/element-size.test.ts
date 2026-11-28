@@ -169,6 +169,40 @@ describe('observeElementSize', () => {
     observer().emit(el);
     expect(cb).not.toHaveBeenCalled();
   });
+
+  it('a listener that fired in the observer callback: its element sits out that step, observed again next frame', async () => {
+    // A listener that resizes its own element would otherwise raise "ResizeObserver loop completed with
+    // undelivered notifications" (the browser holds back a change it can't deliver in the same step).
+    const el = sized(800);
+    const quiet = sized(300);
+    const seen: number[] = [];
+    const unsub = observeElementSize(el, (size) => {
+      seen.push(size.width);
+      setSize(el, size.width, 200); // the reflow changes the height
+    }, { shouldFireImmediately: false });
+    const unsubQuiet = observeElementSize(quiet, () => {}); // immediate fire at 300: the entry below is a dupe
+    setSize(el, 420);
+    observer().emit(el, quiet);
+    expect(seen).toEqual([420]); // ran inside the callback, before the paint
+    expect(observer().observed.has(el)).toBe(false); // sits out the rest of the step
+    expect(observer().observed.has(quiet)).toBe(true); // nothing fired for it: left alone
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(observer().observed.has(el)).toBe(true); // observed again
+    unsub();
+    unsubQuiet();
+  });
+
+  it('an element unsubscribed while it sits out the step is not observed again', async () => {
+    const el = sized(800);
+    const unsub = observeElementSize(el, () => {}, { shouldFireImmediately: false });
+    const keep = observeElementSize(sized(10), () => {}); // keeps the shared observer alive
+    setSize(el, 420);
+    observer().emit(el);
+    unsub();
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    expect(observer().observed.has(el)).toBe(false);
+    keep();
+  });
 });
 
 describe('SSR / no ResizeObserver', () => {

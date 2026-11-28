@@ -51,6 +51,15 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
   `LoaderRenderContext` carries them — `renderLoadingCallback` (instance and page-wide) reads `ctx.labels.text(key)` /
   `ctx.isReadonly` / `ctx.isDisabled` like every other render callback (final audit decision 7).
 
+### Fixed
+
+- `observeElementSize` / `sizeChanged()`: a listener that resizes its own element (a reflow changes the height) no
+  longer raises "ResizeObserver loop completed with undelivered notifications" (every engine; WebKit reports it as a
+  page error). An element whose listener ran inside the observer callback sits out the rest of that rendering step
+  and is observed again on the next frame — the listener still runs before the paint, a repeated size is deduped.
+- `createPointerDrag`: a drag cancelled while the pointer is still down (Escape, `cancel()`) swallows the click its
+  release brings, like a drop does (it landed on the container — WebKit even when released outside).
+
 ### Internal
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone
@@ -60,6 +69,8 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 - Docs: README browser floor Chrome / Edge 123+, Firefox 128+, Safari 18+ (the standalone colour fallbacks use
   `oklch(from …)` and `light-dark()`, the floor of `@keenmate/base-css-variables` 2.x).
 - Docs: SPEC `runSafely` / `dispatchToListeners` (§12.1) and `deepClosest` / `isDeepInside` (§12.20) described.
+- Tests: the e2e suite runs on Chromium, Firefox and WebKit (devkit rc18 shape: shared base test, `loadFixture`,
+  recorders, no fixed sleeps); the Firefox / WebKit expectations follow what those engines really do.
 
 ## [1.0.0-rc27] - 2026-11-27
 
