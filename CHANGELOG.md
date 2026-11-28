@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `createSheetHeader({ …, host })`: with the component host the sheet's ✕ is the icon `close`, drawn through
+  `renderIcon` — the component's `icons` map, `window.components.icons` (`'<tag>.close'`, then `'close'`) and the icon
+  hooks replace it; nothing set → the built-in ✕ (same look; `--km-sheet-close-icon` still applies). Without `host` it
+  stays the CSS mask (`openDialog`). The `/menu` sheet passes its component.
+
 ### Changed — BREAKING (renames, no aliases)
 
 Rule (D-NC-26 revised): an `on*` option is an event — it is dispatched, its return value is ignored and nothing

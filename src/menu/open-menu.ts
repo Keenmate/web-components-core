@@ -875,6 +875,7 @@ export function openMenu<Ctx, A extends string = string>(
       title: '',
       closeLabel: opts.labels?.close ?? 'Close',
       closeCallback: () => close('close-button'),
+      host: componentElement,
     });
     sheetHeader = chrome.header;
     sheetHeader.classList.add(`${SHEET}__header`);

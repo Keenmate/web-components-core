@@ -1821,7 +1821,9 @@ sheet / full-screen panel has ONE header bar: `.km-sheet-header` > `.km-sheet-ti
 `--base-icon-close` mask in `currentColor` (no text glyph), slid toward the trailing edge, and an
 invisible `::after` that stretches the tap target into the sheet's top-trailing corner without
 covering the first row; bg / border / radius turn it into a bordered button. A component adds the
-classes to its own elements (or builds them with `createSheetHeader({ title, closeLabel, closeCallback })`,
+classes to its own elements (or builds them with `createSheetHeader({ title, closeLabel, closeCallback, host })`;
+with `host` the ✕ is the icon `close` through `renderIcon` (§12.33), so the component's `icons` map / the page icons
+replace it — adopt `ICON_CSS` too; without `host` it is the CSS mask,
 then adds its BEM classes and any fields), adopts `SHEET_CHROME_CSS` into that root, and maps its
 own variables onto the private `--_km-sheet-*` on its host with no fallback (the `/menu` three-layer
 rule, §12.13); the page themes every sheet with `--km-sheet-*`. Sizes from base-css-variables

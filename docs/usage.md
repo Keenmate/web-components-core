@@ -335,13 +335,14 @@ Its variables (`--km-sheet-*`, a component's `--<prefix>-sheet-*`) style that to
 (`header-*`), its title (`title-*`) and the round close button (`close-*`):
 
 ```ts
-import { adoptStyles, createSheetHeader, SHEET_CHROME_CSS } from '@keenmate/web-components-core';
+import { adoptStyles, createSheetHeader, ICON_CSS, SHEET_CHROME_CSS } from '@keenmate/web-components-core';
 
-adoptStyles(this.shadowRoot!, SHEET_CHROME_CSS);          // once, into the root the sheet lives in
+adoptStyles(this.shadowRoot!, SHEET_CHROME_CSS, ICON_CSS); // once, into the root the sheet lives in
 const { header, title, close } = createSheetHeader({
   title: this.labels.sheetTitle,                         // null = no title (a search field instead)
   closeLabel: this.labels.close,                         // from the component's labels
   closeCallback: () => this.close('close-button'),
+  host: this,                                            // the ✕ = icon `close`: el.icons / page icons replace it
 });
 header.classList.add('xx__sheet-header');                // your own hooks
 // a search field instead of a title: createSheetHeader({ title: null, content: searchField, … })

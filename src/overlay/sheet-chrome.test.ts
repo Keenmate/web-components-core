@@ -2,6 +2,20 @@ import { describe, it, expect, vi } from 'vitest';
 import { createSheetHeader, SHEET_CHROME_CSS } from './sheet-chrome.js';
 
 describe('createSheetHeader (the shared sheet chrome)', () => {
+  it('with a host the ✕ is the icon `close`: the host icons map replaces it, none → the built-in', () => {
+    const host = document.createElement('my-comp') as HTMLElement & { icons?: Record<string, string> };
+    const builtIn = createSheetHeader({ closeLabel: 'Close', closeCallback: () => {}, host }).close;
+    expect(builtIn.classList.contains('km-sheet-close--icon')).toBe(true);
+    expect(builtIn.querySelector('.km-icon')?.getAttribute('aria-hidden')).toBe('true');
+    host.icons = { close: '<svg class="mine"></svg>' };
+    const mapped = createSheetHeader({ closeLabel: 'Close', closeCallback: () => {}, host }).close;
+    expect(mapped.querySelector('svg.mine')).not.toBeNull();
+    const noHost = createSheetHeader({ closeLabel: 'Close', closeCallback: () => {} }).close;
+    expect(noHost.classList.contains('km-sheet-close--icon')).toBe(false);
+    expect(noHost.childElementCount).toBe(0);
+  });
+
+
   it('builds header > title + close; the close is a labelled type=button with no text (the ✕ is a mask)', () => {
     const closeCallback = vi.fn();
     const { header, title, close } = createSheetHeader({ title: 'Pick a date', closeLabel: 'Zavřít', closeCallback });
