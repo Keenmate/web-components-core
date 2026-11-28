@@ -28,6 +28,15 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 - `animateOut`: `doneCallback` → `afterExitCallback` (stays a `*Callback`: the caller removes / collapses the element).
 - Internal `watchScrollClose`: `scrollCallback` → `closeCallback`.
 
+### Changed — BREAKING (flags, rulebook D-NC-30: modifier flags are `is*Pressed`, no bare positional booleans)
+
+- `/actions` `KeyChord` (`parseKeyChord` / `parseShortcut` results, `matchesKeyChord` input): `ctrl` / `shift` / `alt` /
+  `meta` → `isCtrlPressed` / `isShiftPressed` / `isAltPressed` / `isMetaPressed`.
+- `/a11y` `isPrintableKey(event, isSearching)` → `isPrintableKey(event, { isSearching })` (new type
+  `PrintableKeyOptions`; the options object is optional, Space is printable only with `isSearching: true`).
+- Loggers: `logger.setLevel(level, persist)` → `logger.setLevel(level, { shouldPersist })` (new type
+  `SetLevelOptions`; persisting stays the default). The engine's `enableAll` / `disableAll` take the same options.
+
 ### Internal
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone

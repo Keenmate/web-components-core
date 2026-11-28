@@ -57,6 +57,12 @@ export type MethodFactory = (
     loggerName: string | undefined,
 ) => LogFn;
 
+/** Options of `setLevel()` / `enableAll()` / `disableAll()`. */
+export interface SetLevelOptions {
+    /** Save the level to localStorage (`km-log:NS:CAT`) so it survives a reload. Default `true`. */
+    shouldPersist?: boolean;
+}
+
 /** The engine's full logger surface (superset of the public {@link Logger}). */
 export interface CoreLogger {
     readonly name: string | undefined;
@@ -69,11 +75,11 @@ export interface CoreLogger {
     error: LogFn;
     log: LogFn;
     getLevel(): number;
-    setLevel(level: LogLevelDesc, persist?: boolean): void;
+    setLevel(level: LogLevelDesc, opts?: SetLevelOptions): void;
     setDefaultLevel(level: LogLevelDesc): void;
     resetLevel(): void;
-    enableAll(persist?: boolean): void;
-    disableAll(persist?: boolean): void;
+    enableAll(opts?: SetLevelOptions): void;
+    disableAll(opts?: SetLevelOptions): void;
     rebuild(): void;
 }
 
@@ -271,9 +277,9 @@ class LoggerImpl implements CoreLogger {
         return this.inheritedLevel;
     }
 
-    setLevel(level: LogLevelDesc, persist?: boolean): void {
+    setLevel(level: LogLevelDesc, opts?: SetLevelOptions): void {
         this.userLevel = normalizeLevel(level);
-        if (persist !== false) this.persist(this.userLevel);
+        if (opts?.shouldPersist !== false) this.persist(this.userLevel);
         this.replaceLoggingMethods();
     }
 
@@ -293,12 +299,12 @@ class LoggerImpl implements CoreLogger {
         this.replaceLoggingMethods();
     }
 
-    enableAll(persist?: boolean): void {
-        this.setLevel(LOG_LEVELS.TRACE, persist);
+    enableAll(opts?: SetLevelOptions): void {
+        this.setLevel(LOG_LEVELS.TRACE, opts);
     }
 
-    disableAll(persist?: boolean): void {
-        this.setLevel(LOG_LEVELS.SILENT, persist);
+    disableAll(opts?: SetLevelOptions): void {
+        this.setLevel(LOG_LEVELS.SILENT, opts);
     }
 
     rebuild(): void {

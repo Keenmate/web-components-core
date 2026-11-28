@@ -8,7 +8,7 @@ export type { ActiveDescendant, ActiveDescendantOptions } from './active-descend
 export { createRovingFocus } from './roving-focus.js';
 export type { RovingFocus, RovingFocusOptions, RovingOrientation } from './roving-focus.js';
 export { createTypeahead, isPrintableKey, TYPEAHEAD_TIMEOUT_MS } from './typeahead.js';
-export type { Typeahead } from './typeahead.js';
+export type { PrintableKeyOptions, Typeahead } from './typeahead.js';
 // The trap alone: inert background + Tab cycling + focus in / back; tabbables in flat-tree order.
 export { createFocusTrap, getTabbables } from '../dom/focus-trap.js';
 export type { FocusTrap, FocusTrapOptions } from '../dom/focus-trap.js';

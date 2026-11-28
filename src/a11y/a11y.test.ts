@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createActiveDescendant, createRovingFocus, createTypeahead } from './index.js';
+import { createActiveDescendant, createRovingFocus, createTypeahead, isPrintableKey } from './index.js';
 
 const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}): KeyboardEvent => {
   const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
@@ -243,6 +243,17 @@ describe('createRovingFocus', () => {
     expect(tabIndexes(items())).toEqual([-1, 0]);
     rf.destroy();
     expect(key(items()[1]!, 'ArrowUp').defaultPrevented).toBe(false);
+  });
+});
+
+describe('isPrintableKey', () => {
+  it('a letter types; Space only while a search runs; modifiers never', () => {
+    const key = (k: string, init: KeyboardEventInit = {}) => new KeyboardEvent('keydown', { key: k, ...init });
+    expect(isPrintableKey(key('a'))).toBe(true);
+    expect(isPrintableKey(key(' '))).toBe(false);
+    expect(isPrintableKey(key(' '), { isSearching: true })).toBe(true);
+    expect(isPrintableKey(key('a', { ctrlKey: true }), { isSearching: true })).toBe(false);
+    expect(isPrintableKey(key('Enter'))).toBe(false);
   });
 });
 

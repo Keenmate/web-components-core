@@ -8,13 +8,13 @@ afterEach(() => document.body.replaceChildren());
 
 describe('parseShortcut', () => {
   it('reads chords, Mod per platform, aliases, ProseMirror style and sequences', () => {
-    expect(parseShortcut('Ctrl+Shift+Z')).toEqual([{ key: 'z', ctrl: true, shift: true, alt: false, meta: false }]);
-    expect(parseShortcut('Mod+S', { isApple: true })[0]).toMatchObject({ meta: true, ctrl: false, key: 's' });
-    expect(parseShortcut('Mod+S', { isApple: false })[0]).toMatchObject({ meta: false, ctrl: true });
-    expect(parseShortcut('Mod-Shift-z', { isApple: false })[0]).toMatchObject({ ctrl: true, shift: true, key: 'z' });
-    expect(parseShortcut('Ctrl++')[0]).toMatchObject({ ctrl: true, key: '+' });
+    expect(parseShortcut('Ctrl+Shift+Z')).toEqual([{ key: 'z', isCtrlPressed: true, isShiftPressed: true, isAltPressed: false, isMetaPressed: false }]);
+    expect(parseShortcut('Mod+S', { isApple: true })[0]).toMatchObject({ isMetaPressed: true, isCtrlPressed: false, key: 's' });
+    expect(parseShortcut('Mod+S', { isApple: false })[0]).toMatchObject({ isMetaPressed: false, isCtrlPressed: true });
+    expect(parseShortcut('Mod-Shift-z', { isApple: false })[0]).toMatchObject({ isCtrlPressed: true, isShiftPressed: true, key: 'z' });
+    expect(parseShortcut('Ctrl++')[0]).toMatchObject({ isCtrlPressed: true, key: '+' });
     expect(parseShortcut('Ctrl+Plus')[0]).toMatchObject({ key: '+' });
-    expect(parseShortcut('Shift+F3')[0]).toMatchObject({ shift: true, key: 'f3' });
+    expect(parseShortcut('Shift+F3')[0]).toMatchObject({ isShiftPressed: true, key: 'f3' });
     expect(parseShortcut('g f').map((c) => c.key)).toEqual(['g', 'f']);
     expect(parseShortcut('Ctrl+')).toEqual([]);
     expect(parseShortcut(undefined)).toEqual([]);

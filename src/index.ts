@@ -66,7 +66,7 @@ export { getInstances, getConnectedTags } from './global/instances.js';
 // ── 3. Logging ─────────────────────────────────────────────────────────────────────────────────────
 // SPEC §12.1 — the engine is vendored (no `loglevel` dependency); see log-core.ts.
 export { createLoggers, DEFAULT_LOG_CATEGORIES, DEFAULT_ENABLED_LOG_LEVEL, DEFAULT_LOG_LEVEL } from './logging/create-loggers.js';
-export type { LoggerBundle, Logger, LogLevelDesc, InstanceLogger, InstanceLabel } from './logging/create-loggers.js';
+export type { LoggerBundle, Logger, LogLevelDesc, SetLevelOptions, InstanceLogger, InstanceLabel } from './logging/create-loggers.js';
 export { getPageLogging } from './logging/global-logging.js';
 export type { PageLoggingControls } from './logging/global-logging.js';
 export { CORE_LOG_CATEGORIES, getCoreLogging } from './logging/element-logger.js';

@@ -10,7 +10,7 @@
  * for why. Consumers depend only on the {@link Logger} / {@link LogLevelDesc}
  * surface below, never on the engine internals.
  */
-import { DEFAULT_ENABLED_LOG_LEVEL, LOG_LEVELS, getLogger, isLogLevel, parseLogLevel, type LogLevelDesc, type CoreLogger } from './log-core.js';
+import { DEFAULT_ENABLED_LOG_LEVEL, LOG_LEVELS, getLogger, isLogLevel, parseLogLevel, type LogLevelDesc, type SetLevelOptions, type CoreLogger } from './log-core.js';
 import { registerPageLoggingTarget } from './global-logging.js';
 
 /**
@@ -25,15 +25,15 @@ export interface Logger {
   info(...args: unknown[]): void;
   warn(...args: unknown[]): void;
   error(...args: unknown[]): void;
-  /** Set this category's own level; persisted to localStorage (`km-log:NS:CAT`) unless `persist` is `false`. */
-  setLevel(level: LogLevelDesc, persist?: boolean): void;
+  /** Set this category's own level; persisted to localStorage (`km-log:NS:CAT`) unless `shouldPersist` is `false`. */
+  setLevel(level: LogLevelDesc, opts?: SetLevelOptions): void;
   /** The effective level: this category's own, else the page-wide level, else `warn`. */
   getLevel(): number;
   /** Drop this category's own level (and its persisted copy): it follows the page-wide level again. */
   resetLevel(): void;
 }
 
-export type { LogLevelDesc };
+export type { LogLevelDesc, SetLevelOptions };
 
 /** Baseline categories. A component uses these as-is, redefines, or extends them. */
 export const DEFAULT_LOG_CATEGORIES = ['INIT', 'DATA', 'UI'] as const;
@@ -210,7 +210,7 @@ export function createLoggers<C extends string>(
   });
 
   const setAll = (level: LogLevelDesc): void => {
-    for (const category of categories) loggers[category].setLevel(level, false);
+    for (const category of categories) loggers[category].setLevel(level, { shouldPersist: false });
   };
 
   const bundle: LoggerBundle<C> = {
@@ -242,7 +242,7 @@ export function createLoggers<C extends string>(
       }
       const logger = (loggers as Record<string, Logger>)[name] ?? (loggers as Record<string, Logger>)[name.toUpperCase()];
       if (level === null) logger?.resetLevel();
-      else logger?.setLevel(level, false);
+      else logger?.setLevel(level, { shouldPersist: false });
     },
     forInstance(instanceId: InstanceLabel, getOverrideLevel: () => LogLevelDesc | undefined) {
       const result = {} as Record<C, InstanceLogger>;

@@ -129,7 +129,19 @@ describe('parseLogLevel / isLogLevel', () => {
   });
 
   it('setLevel() rejects what the parser rejects', () => {
-    expect(() => getLogger('L17:CAT').setLevel(2.5 as never, false)).toThrow(/invalid level/);
+    expect(() => getLogger('L17:CAT').setLevel(2.5 as never, { shouldPersist: false })).toThrow(/invalid level/);
+  });
+
+  it('setLevel() persists by default; { shouldPersist: false } keeps it to this page load', () => {
+    const before = localStorage.length;
+    const logger = getLogger('SLO:CAT');
+    logger.setLevel('error', { shouldPersist: false });
+    expect(logger.getLevel()).toBe(LOG_LEVELS.ERROR);
+    expect(localStorage.length).toBe(before);
+    logger.setLevel('debug');
+    expect(localStorage.length).toBe(before + 1);
+    logger.resetLevel();
+    expect(localStorage.length).toBe(before);
   });
 });
 

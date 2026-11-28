@@ -12,11 +12,16 @@ export interface Typeahead {
 
 export const TYPEAHEAD_TIMEOUT_MS = 500;
 
+export interface PrintableKeyOptions {
+  /** A type-to-find search is running, so Space types a space (otherwise Space activates). Default `false`. */
+  isSearching?: boolean;
+}
+
 /** A key that types a character (no Ctrl / Alt / Meta; Space only inside a running search). */
-export function isPrintableKey(event: KeyboardEvent, isSearching: boolean): boolean {
+export function isPrintableKey(event: KeyboardEvent, opts: PrintableKeyOptions = {}): boolean {
   if (event.ctrlKey || event.altKey || event.metaKey || event.isComposing) return false;
   if (event.key.length !== 1 && !/^\p{L}$/u.test(event.key)) return false;
-  return event.key !== ' ' || isSearching;
+  return event.key !== ' ' || !!opts.isSearching;
 }
 
 export function createTypeahead(timeoutMs = TYPEAHEAD_TIMEOUT_MS): Typeahead {
@@ -26,7 +31,7 @@ export function createTypeahead(timeoutMs = TYPEAHEAD_TIMEOUT_MS): Typeahead {
     handle(event, texts, currentIndex) {
       const now = Date.now();
       if (now - lastAt > timeoutMs) buffer = '';
-      if (!isPrintableKey(event, buffer !== '')) return -1;
+      if (!isPrintableKey(event, { isSearching: buffer !== '' })) return -1;
       lastAt = now;
       const ch = event.key.toLocaleLowerCase();
       // Same letter repeated: cycle through the items starting with it.
