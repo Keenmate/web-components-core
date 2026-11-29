@@ -193,7 +193,8 @@ test('a throwing reinit() is rethrown, owed, and retried; no connect() before a 
 
   // A failed FIRST build: no connect(), no ready, until a flush succeeds.
   await act(page, "stage.replaceChildren(); const el = makeCard('c8', { label: 'Fresh, armed' }); el.shouldThrowNextReinit = true; stage.append(el);");
-  await expect.poll(() => hooks(page)).toContain('reinit() threw');
+  // c7's removedCallback comes a frame after its disconnect (late in WebKit) — wait for it, then hold still.
+  await expect.poll(() => hooks(page)).toEqual(expect.arrayContaining(['reinit() threw', 'removedCallback']));
   const afterFresh = await expectUnchanged(() => hooks(page));
   expect(afterFresh).not.toContain('connect');
   expect(afterFresh).not.toContain('ready event');

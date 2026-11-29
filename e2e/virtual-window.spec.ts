@@ -28,6 +28,8 @@ test('wheel scrolling renders the rows under the viewport, positioned where they
   // per wheel event, whatever its delta — a single 12 000px wheel moves it 268px (Chromium / WebKit: 12 000).
   for (let notch = 0; notch < 50; notch++) await page.mouse.wheel(0, 24 * 10);
   await expect.poll(() => vw(page, (v) => v.range.start)).toBeGreaterThan(400);
+  // the wheel scroll has landed (Firefox / WebKit animate it): 50 notches × 240px, each under Firefox's one-page cap
+  await expect.poll(() => page.locator('#list').evaluate((el) => el.scrollTop)).toBe(50 * 24 * 10);
   const check = await page.locator('#list').evaluate((list) => {
     const box = list.getBoundingClientRect();
     const hit = document.elementFromPoint(box.left + 20, box.top + 150) as HTMLElement;
