@@ -7,7 +7,7 @@
  *
  * - `observeTextInput(input, callback)` calls `callback(value)` once per committed change: `input` events while
  *   composing are skipped, `compositionend` delivers the result, and Firefox's extra `input` after
- *   `compositionend` (same value) is dropped. `{ selector }` = delegated: one subscription on a container
+ *   `compositionend` (same task; same value, or the value the callback left in the field) is dropped. `{ selector }` = delegated: one subscription on a container
  *   covers every matching (re-rendered) input under it.
  * - `isImeEnter(event)` — the keydown belongs to the IME (confirming a candidate), not to the component.
  */
@@ -36,6 +36,9 @@ export function observeTextInput(
   const { selector } = options;
   /** The value `compositionend` just delivered (and where) — Firefox follows it with a plain `input` of the same value. */
   let composedValue: string | null = null;
+  /** The field's value once the callback returned — a callback that rewrites the field (a palette turning a typed
+   *  prefix into a chip) makes Firefox's duplicate `input` carry that value instead. */
+  let settledValue: string | null = null;
   let composedTarget: EventTarget | null = null;
   let clearTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -52,11 +55,15 @@ export function observeTextInput(
     const target = targetOf(event);
     if (!target) return;
     const value = valueOf(target);
-    if (composedValue !== null && composedTarget === target && value === composedValue) {
-      composedValue = null;
+    if (
+      composedValue !== null &&
+      composedTarget === target &&
+      (value === composedValue || value === settledValue || (event as InputEvent).inputType === 'insertCompositionText')
+    ) {
+      composedValue = settledValue = null;
       return;
     }
-    composedValue = null;
+    composedValue = settledValue = null;
     callback(value, event, target);
   };
   const onCompositionEnd = (event: Event): void => {
@@ -68,10 +75,11 @@ export function observeTextInput(
     if (clearTimer) clearTimeout(clearTimer);
     // The duplicate (if any) comes in the same task; after that a same-value `input` is a real edit.
     clearTimer = setTimeout(() => {
-      composedValue = null;
+      composedValue = settledValue = null;
       clearTimer = null;
     }, 0);
     callback(value, event, target);
+    if (composedValue !== null) settledValue = valueOf(target);
   };
   input.addEventListener('input', onInput);
   input.addEventListener('compositionend', onCompositionEnd);

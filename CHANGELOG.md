@@ -59,6 +59,11 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
   and is observed again on the next frame — the listener still runs before the paint, a repeated size is deduped.
 - `createPointerDrag`: a drag cancelled while the pointer is still down (Escape, `cancel()`) swallows the click its
   release brings, like a drop does (it landed on the container — WebKit even when released outside).
+- `observeTextInput`: Firefox's duplicate `input` after `compositionend` is dropped even when the callback rewrote
+  the field (web-commandpalette turning a typed `:p ` prefix into a context chip searched twice). The duplicate is
+  the same-task `input` whose value is the composed one, the value the callback left, or an `insertCompositionText`.
+- `scrollIntoContainer` docs: `behavior: 'auto'` follows the container's CSS `scroll-behavior` (animates in a
+  `smooth` one) — use `'instant'` to position a list that just opened.
 
 ### Internal
 

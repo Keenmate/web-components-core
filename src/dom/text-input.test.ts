@@ -49,6 +49,19 @@ describe('observeTextInput', () => {
     expect(cb.mock.calls.map((c) => c[0])).toEqual(['漢', '漢']);
   });
 
+  it('Firefox order with a callback that rewrites the field (a typed prefix becomes a chip): the duplicate is still dropped', () => {
+    vi.useFakeTimers();
+    const el = document.createElement('input');
+    const cb = vi.fn((value: string) => { if (value.startsWith(':p ')) el.value = value.slice(3); });
+    observeTextInput(el, cb);
+    compositionEnd(el, ':p late');
+    el.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText' })); // value is 'late' now
+    expect(cb.mock.calls.map((c) => c[0])).toEqual([':p late']);
+    vi.advanceTimersByTime(1);
+    type(el, 'later');
+    expect(cb.mock.calls.map((c) => c[0])).toEqual([':p late', 'later']);
+  });
+
   it('delegated ({ selector }): one subscription on a shadow root covers re-rendered inputs; the target comes along', () => {
     const host = document.createElement('div');
     document.body.append(host);
