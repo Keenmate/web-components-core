@@ -51,6 +51,14 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
   `LoaderRenderContext` carries them — `renderLoadingCallback` (instance and page-wide) reads `ctx.labels.text(key)` /
   `ctx.isReadonly` / `ctx.isDisabled` like every other render callback (final audit decision 7).
 
+### Changed — focus marks readable with any primary (`@keenmate/base-css-variables` 2.3.0)
+
+- The dialog buttons and the sheet close button draw keyboard focus with `--base-focused-outline` /
+  `--base-focused-outline-color` (the primary moved just far enough for 3:1), 2px — not the raw primary. The dialog
+  input takes the contract's field focus: `--base-input-border-focus` + `--base-input-box-shadow-focus` (a focus-coloured
+  border and a ring outside it, one 2px line). Without the contract the fallbacks are the same formulas.
+  `--km-sheet-close-focus-color` still overrides the close button's ring. devDependency `^2.3.0`.
+
 ### Fixed
 
 - `observeElementSize` / `sizeChanged()`: a listener that resizes its own element (a reflow changes the height) no

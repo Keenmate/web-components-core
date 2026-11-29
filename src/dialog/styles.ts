@@ -8,6 +8,7 @@
  * In `@layer component`.
  */
 import { Z_INDEX } from '../dom/z-index.js';
+import { FIELD_FOCUS_BORDER, FIELD_FOCUS_SHADOW, FOCUS_OUTLINE } from '../dom/focus-style.js';
 
 const REM = 'var(--base-rem, 10px)';
 const rem = (token: string, multiplier: number): string => `calc(var(--base-${token}, ${multiplier}) * ${REM})`;
@@ -77,7 +78,12 @@ export const DIALOG_CSS = `
   border-radius: ${rem('border-radius-sm', 0.4)};
 }
 
-.km-dialog__input:focus-visible { outline: 2px solid ${PRIMARY}; outline-offset: -1px; }
+/* A field's focus (base-css-variables 2.3.0): the border takes the focus color, a ring outside it — one 2px line. */
+.km-dialog__input:focus-visible {
+  outline: none;
+  border: ${FIELD_FOCUS_BORDER};
+  box-shadow: ${FIELD_FOCUS_SHADOW};
+}
 .km-dialog__input[aria-invalid="true"] { border-color: ${DANGER}; }
 .km-dialog__error { color: ${DANGER}; font-size: ${rem('font-size-sm', 1.4)}; }
 .km-dialog__error:empty { display: none; }
@@ -106,7 +112,7 @@ export const DIALOG_CSS = `
   .km-dialog__action:hover { background: ${HOVER_BG}; }
 }
 
-.km-dialog__action:focus-visible { outline: 2px solid ${PRIMARY}; outline-offset: 2px; }
+.km-dialog__action:focus-visible { outline: ${FOCUS_OUTLINE}; outline-offset: 2px; }
 .km-dialog__action.is-primary { color: #fff; background: ${PRIMARY}; border-color: ${PRIMARY}; }
 .km-dialog__action.is-danger { color: #fff; background: ${DANGER}; border-color: ${DANGER}; }
 

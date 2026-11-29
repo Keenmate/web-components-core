@@ -16,6 +16,7 @@
  * In `@layer component`, so a component's `overrides` layer and unlayered consumer CSS win.
  */
 import { renderIcon } from '../dom/render-icon.js';
+import { FOCUS_COLOR, FOCUS_WIDTH } from '../dom/focus-style.js';
 
 /** `var(--_km-sheet-<name>, var(--km-sheet-<name>, <fallback>))` — the 3-layer read. */
 function ks(name: string, fallback: string): string {
@@ -151,8 +152,8 @@ export const SHEET_CHROME_CSS = `
 }
 
 .km-sheet-close:focus-visible {
-  outline: 2px solid ${ks('close-focus-color', 'var(--base-primary-color, #3b82f6)')};
-  outline-offset: -2px;
+  outline: ${FOCUS_WIDTH} solid ${ks('close-focus-color', FOCUS_COLOR)};
+  outline-offset: calc(-1 * ${FOCUS_WIDTH});
 }
 
 /* ── Drawer preset (SPEC §12.9, B14): a non-anchored panel on one edge of the viewport ──────────────
