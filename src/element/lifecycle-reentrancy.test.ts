@@ -3,6 +3,7 @@ import { BlissElement } from './bliss-element.js';
 import { define } from './define.js';
 import { toBool } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
+import { afterRemovalCheck, cleanup, mount, resetPageState } from '../testing/index.js';
 
 /**
  * A DOM write to an OBSERVED attribute inside `disconnect()` during a move makes the browser run
@@ -57,44 +58,34 @@ class ReentrantConnectElement extends BlissElement {
 }
 define('reentrant-connect-element', ReentrantConnectElement as unknown as CustomElementConstructor);
 
-const nextFrame = (): Promise<void> =>
-  new Promise((resolve) => {
-    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(resolve, 0));
-    else setTimeout(resolve, 20);
-  });
-
 describe('lifecycle re-entrancy', () => {
   afterEach(() => {
-    document.body.innerHTML = '';
+    cleanup();
+    resetPageState();
   });
 
   it('a move whose disconnect() writes an observed attribute runs connect() once, AFTER disconnect()', async () => {
     const a = document.createElement('div');
     const b = document.createElement('div');
     document.body.append(a, b);
-    const el = document.createElement('reentrant-element') as ReentrantElement;
-    el.setAttribute('open', '');
-    a.appendChild(el);
-    await el.whenSettled();
+    const el = await mount<ReentrantElement>('reentrant-element', { attrs: { open: true }, parent: a });
     el.events.length = 0;
     b.appendChild(el); // a DOM move
     expect(el.events).toEqual(['disconnect:start', 'disconnect:end', 'update:isOpen', 'connect']);
     expect(el.isListening).toBe(true);
     expect(el.hasAttribute('open')).toBe(false);
-    await nextFrame();
+    await afterRemovalCheck();
     expect(el.events).not.toContain('removed'); // still a move, not a removal
     expect(el.events.filter((e) => e === 'reinit')).toEqual([]); // moved without a rebuild
   });
 
   it('a removal (not a move) stays detached and inactive', async () => {
-    const el = document.createElement('reentrant-element') as ReentrantElement;
-    el.setAttribute('open', '');
-    document.body.appendChild(el);
+    const el = await mount<ReentrantElement>('reentrant-element', { attrs: { open: true } });
     el.events.length = 0;
     el.remove();
     expect(el.events).toEqual(['disconnect:start', 'disconnect:end']);
     expect(el.isListening).toBe(false);
-    await nextFrame();
+    await afterRemovalCheck();
     expect(el.events).toContain('removed');
   });
 

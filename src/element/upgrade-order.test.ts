@@ -1,13 +1,10 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
-import { consoleLines } from '../logging/console-line.test-util.js';
+import { captureConsole, cleanup, nextTick, resetPageState, uniqueTag } from '../testing/index.js';
 
 // Review 2026-11-03 (WP3): upgrade order and the core-declared properties.
-
-let seq = 0;
-const tagName = (): string => `upgrade-order-${seq++}`;
 
 class Labelled extends BlissElement {
   protected static override inputs: readonly InputDef[] = [
@@ -25,13 +22,13 @@ class Labelled extends BlissElement {
 type El = Labelled & Record<string, unknown>;
 
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 describe('upgrade order', () => {
   it('motion and themeSource assigned before upgrade are applied (E-04)', () => {
-    const tag = tagName();
+    const tag = uniqueTag('upgrade-order');
     const el = document.createElement(tag) as unknown as El;
     el.motion = 'none';
     el.themeSource = '#theme-root';
@@ -43,7 +40,7 @@ describe('upgrade order', () => {
   });
 
   it('a pre-upgrade property wins over the initial attribute, but a later setAttribute() still applies (E-11)', () => {
-    const tag = tagName();
+    const tag = uniqueTag('upgrade-order');
     const el = document.createElement(tag) as unknown as El;
     el.label = 'from-property';
     el.setAttribute('label', 'from-markup');
@@ -55,7 +52,7 @@ describe('upgrade order', () => {
   });
 
   it('setProperties({ shouldDefer: false, … }) builds once, with every value (E-10)', () => {
-    const tag = tagName();
+    const tag = uniqueTag('upgrade-order');
     customElements.define(tag, class extends Labelled {} as unknown as CustomElementConstructor);
     const el = document.createElement(tag) as unknown as El;
     el.setAttribute('defer', '');
@@ -70,8 +67,8 @@ describe('upgrade order', () => {
 
 describe('input table check (E-16)', () => {
   it('warns about an unknown `on` value and a configKey that hides a core member', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = tagName();
+    const warn = captureConsole(['warn']);
+    const tag = uniqueTag('upgrade-order');
     class Bad extends BlissElement {
       protected static override inputs: readonly InputDef[] = [
         { configKey: 'label', attribute: 'label', converter: toText(), on: 'rebuild' as never },
@@ -80,14 +77,14 @@ describe('input table check (E-16)', () => {
     }
     customElements.define(tag, Bad as unknown as CustomElementConstructor);
     document.createElement(tag);
-    const lines = consoleLines(warn).join('\n');
+    const lines = warn.lines().join('\n');
     expect(lines).toContain(`"label" has on: "rebuild"`);
     expect(lines).toContain(`configKey "controller" hides BlissElement's own "controller"`);
   });
 
   it('warns when an input has the name of a getter / method, which it silently replaces (C-A3)', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = tagName();
+    const warn = captureConsole(['warn']);
+    const tag = uniqueTag('upgrade-order');
     class Shadowing extends BlissElement {
       protected static override inputs: readonly InputDef[] = [
         { configKey: 'items', converter: toText() },
@@ -101,7 +98,7 @@ describe('input table check (E-16)', () => {
     }
     customElements.define(tag, Shadowing as unknown as CustomElementConstructor);
     document.createElement(tag);
-    const lines = consoleLines(warn).join('\n');
+    const lines = warn.lines().join('\n');
     expect(lines).toContain('"items" is also a getter/setter on Shadowing');
     expect(lines).toContain('"refresh" is also a method on Shadowing');
     expect(lines).not.toContain('"label" is also');
@@ -133,7 +130,7 @@ describe('own accessors assigned before upgrade (value, items, …)', () => {
   }
 
   it('a connected element: replayed through the setter before the first build', () => {
-    const tag = tagName();
+    const tag = uniqueTag('upgrade-order');
     const el = document.createElement(tag) as unknown as WithValue;
     (el as unknown as Record<string, unknown>).value = ['cz', 'sk'];
     document.body.append(el);
@@ -147,25 +144,25 @@ describe('own accessors assigned before upgrade (value, items, …)', () => {
   });
 
   it('a detached element: replayed on the next microtask', async () => {
-    const tag = tagName();
+    const tag = uniqueTag('upgrade-order');
     const el = document.createElement(tag) as unknown as Record<string, unknown>;
     el.value = ['a'];
     customElements.define(tag, class extends WithValue {});
     customElements.upgrade(el as unknown as Element);
     expect(Object.prototype.hasOwnProperty.call(el, 'value')).toBe(false);
-    await Promise.resolve();
+    await nextTick();
     expect((el as unknown as WithValue).value).toEqual(['a']);
     expect((el as unknown as WithValue).setCalls).toBe(1);
   });
 
   it('a read-only accessor assigned early: dropped with a warning, the getter works again', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = tagName();
+    const warn = captureConsole(['warn']);
+    const tag = uniqueTag('upgrade-order');
     const el = document.createElement(tag) as unknown as Record<string, unknown>;
     el.version = '9';
     customElements.define(tag, class extends WithValue {});
     customElements.upgrade(el as unknown as Element);
     expect(el.version).toBe('1');
-    expect(warn.mock.calls.map((c) => c.join(' ')).some((m) => m.includes('read-only'))).toBe(true);
+    expect(warn.records.map((r) => r.args.join(' ')).some((m) => m.includes('read-only'))).toBe(true);
   });
 });

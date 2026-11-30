@@ -4,7 +4,17 @@ import { dispatch } from './dispatch.js';
 import { define } from './define.js';
 import { toBool, toCustom, toEnum, toFunction, toInt, toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
-import { consoleLines } from '../logging/console-line.test-util.js';
+import {
+  captureConsole,
+  cleanup,
+  mount,
+  nextTick,
+  resetPageState,
+  setElementSize,
+  stubElementInternals,
+  stubResizeObserver,
+  type ConsoleCapture,
+} from '../testing/index.js';
 
 const SELECTION = ['single', 'multiple', 'range'] as const;
 
@@ -156,10 +166,9 @@ class DirInputElement extends BlissElement {
 }
 define('dir-input-element', DirInputElement as unknown as CustomElementConstructor);
 
-const tick = (): Promise<void> => new Promise((r) => queueMicrotask(() => r()));
-
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('BlissElement', () => {
@@ -180,11 +189,8 @@ describe('BlissElement', () => {
   });
 
   it('fires directionChanged on a post-connect dir change, not on the initial attribute', async () => {
-    const el = document.createElement('test-element') as TestElement;
     // Initial `dir` set before connect is consumed by the first build — no hook.
-    el.setAttribute('dir', 'rtl');
-    document.body.appendChild(el);
-    await tick();
+    const el = await mount<TestElement>('test-element', { attrs: { dir: 'rtl' } });
     expect(el.dirChanges).toEqual([]);
 
     // Post-connect changes fire the hook once each.
@@ -199,12 +205,10 @@ describe('BlissElement', () => {
     // `dir` listed once (deduped), not appended a second time.
     expect(DirInputElement.observedAttributes).toEqual(['dir', 'theme-source', 'defer', 'responsive', 'motion']);
 
-    const el = document.createElement('dir-input-element') as DirInputElement;
-    document.body.appendChild(el);
-    await tick();
+    const el = await mount<DirInputElement>('dir-input-element');
 
     el.setAttribute('dir', 'rtl');
-    await tick();
+    await nextTick();
     // The declared input wins: config updated, update() called, hook NOT fired.
     expect(el.peek().dir).toBe('rtl');
     expect(el.updates).toEqual([{ dir: 'rtl' }]);
@@ -234,35 +238,32 @@ describe('BlissElement', () => {
   });
 
   it('patches update-only changes via update() with just the changed keys', async () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
     el.setAttribute('selection-mode', 'range');
     el.setAttribute('placeholder', 'Find');
     expect(el.updates).toHaveLength(0); // batched
-    await tick();
+    await nextTick();
     expect(el.reinits).toBe(0);
     expect(el.updates).toHaveLength(1);
     expect(el.updates[0]).toEqual({ selectionMode: 'range', placeholder: 'Find' });
   });
 
   it('calls reinit() (not update) when a reinit-level key changes', async () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
     el.setAttribute('option-height', '30'); // on: 'reinit'
-    await tick();
+    await nextTick();
     expect(el.reinits).toBe(1);
     expect(el.updates).toHaveLength(0);
   });
 
-  it('reinit absorbs update keys when a batch mixes both', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('reinit absorbs update keys when a batch mixes both', async () => {
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
@@ -273,50 +274,45 @@ describe('BlissElement', () => {
   });
 
   it('reacts to property assignment through the validate path', async () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
     (el as unknown as { selectionMode: string }).selectionMode = 'multiple';
-    await tick();
+    await nextTick();
     expect(el.peek().selectionMode).toBe('multiple');
     expect(el.updates[0]).toEqual({ selectionMode: 'multiple' });
   });
 
   it('ignores invalid property assignments and warns', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const log = captureConsole(['warn']);
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
     (el as unknown as { selectionMode: string }).selectionMode = 'bogus';
-    await tick();
+    await nextTick();
     expect(el.peek().selectionMode).toBe('single'); // unchanged
     expect(el.updates).toHaveLength(0);
     expect(el.reinits).toBe(0);
-    expect(warn).toHaveBeenCalledOnce();
-    expect(consoleLines(warn)[0]).toContain('rejected invalid value for property "selectionMode"');
-    warn.mockRestore();
+    expect(log.lines('warn')).toHaveLength(1);
+    expect(log.lines('warn')[0]).toContain('rejected invalid value for property "selectionMode"');
   });
 
   it('treats callbacks as reactive property-only update inputs', async () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
     const fn = (): void => {};
 
     (el as unknown as { onPick: () => void }).onPick = fn;
-    await tick();
+    await nextTick();
     expect(el.peek().onPick).toBe(fn);
     expect(el.updates[0]).toEqual({ onPick: fn });
   });
 
-  it('coalesces setProperties into a single update', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('coalesces setProperties into a single update', async () => {
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
@@ -325,23 +321,21 @@ describe('BlissElement', () => {
     expect(el.updates[0]).toEqual({ selectionMode: 'range', placeholder: 'Find' });
   });
 
-  it('setProperties warns about a key that is not an input — and still applies the rest', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('setProperties warns about a key that is not an input — and still applies the rest', async () => {
+    const log = captureConsole(['warn']);
+    const el = await mount(new TestElement());
     el.updates.length = 0;
 
     // `data` was renamed (e.g. to `nodes`): it must not vanish silently.
     el.setProperties({ data: [1, 2], placeholder: 'Find', 'selection-mode': 'range' });
 
     expect(el.updates).toEqual([{ placeholder: 'Find', selectionMode: 'range' }]);
-    expect(warn).toHaveBeenCalledOnce();
-    expect(consoleLines(warn)[0]).toContain('setProperties: "data" is not an input of <');
-    warn.mockRestore();
+    expect(log.lines('warn')).toHaveLength(1);
+    expect(log.lines('warn')[0]).toContain('setProperties: "data" is not an input of <');
   });
 
   it('setProperties accepts the core-declared properties without a warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     const el = new TestElement();
     el.setProperties({ shouldDefer: true });
     expect(el.hasAttribute('defer')).toBe(true);
@@ -349,13 +343,11 @@ describe('BlissElement', () => {
     expect(el.hasAttribute('defer')).toBe(false);
     expect(el.themeSource).toBe('#panel');
     expect(el.responsive).toEqual({ device: { mobile: {} } });
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
+    expect(log.lines('warn')).toEqual([]);
   });
 
-  it('reflects a property to its attribute', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('reflects a property to its attribute', async () => {
+    const el = await mount(new TestElement());
 
     (el as unknown as { disabled: boolean }).disabled = true;
     expect(el.hasAttribute('disabled')).toBe(true);
@@ -364,42 +356,38 @@ describe('BlissElement', () => {
   });
 
   it("stores 'none'-reactivity inputs without calling reinit or update", async () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const el = await mount(new TestElement());
     el.reinits = 0;
     el.updates.length = 0;
 
     el.setAttribute('note', 'hello');
-    await tick();
+    await nextTick();
     expect(el.peek().note).toBe('hello');
     expect(el.reinits).toBe(0);
     expect(el.updates).toHaveLength(0);
   });
 
   it('warns and falls back to default when a converter throws', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     const el = new ThrowingElement(); // seedDefaults triggers the throwing converter
-    expect(warn).toHaveBeenCalled();
-    expect(consoleLines(warn)[0]).toContain('threw computing its default');
+    expect(log.lines('warn').length).toBeGreaterThan(0);
+    expect(log.lines('warn')[0]).toContain('threw computing its default');
     expect((el as unknown as { bad: unknown }).bad).toBeUndefined(); // fell back to (absent) default
-    warn.mockRestore();
   });
 });
 
 // Review I-09: a framework binding that clears a text field assigns ''.
 describe("a text input cleared through the property", () => {
-  it("el.label = '' resolves like label=\"\" (the default), with no warning", () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it("el.label = '' resolves like label=\"\" (the default), with no warning", async () => {
+    const log = captureConsole(['warn']);
+    const el = await mount(new TestElement());
     const view = el as unknown as { placeholder: string };
     view.placeholder = 'Find a city';
     view.placeholder = '';
     expect(view.placeholder).toBe('Search...');
     el.setAttribute('placeholder', '');
     expect(view.placeholder).toBe('Search...');
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
+    expect(log.lines('warn')).toEqual([]);
   });
 });
 
@@ -413,7 +401,7 @@ describe('row-level default', () => {
   define('row-default-element', RowDefaultElement as unknown as CustomElementConstructor);
 
   it('applies when the converter has no default: absent, removed; unparsable keeps the previous value', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    captureConsole(['warn']);
     const el = document.createElement('row-default-element') as unknown as RowDefaultElement & { size: unknown };
     expect(el.size).toBe(5);
     (el as unknown as HTMLElement).setAttribute('size', '7');
@@ -422,14 +410,12 @@ describe('row-level default', () => {
     expect(el.size).toBe(7);
     (el as unknown as HTMLElement).removeAttribute('size');
     expect(el.size).toBe(5);
-    vi.restoreAllMocks();
   });
 });
 
 describe('BlissElement batching', () => {
-  it('batch() coalesces all changes into one update', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('batch() coalesces all changes into one update', async () => {
+    const el = await mount(new TestElement());
     el.updates.length = 0;
 
     el.batch(() => {
@@ -442,21 +428,19 @@ describe('BlissElement batching', () => {
   });
 
   it('coalesces a property + an attribute change in one microtask (last value wins)', async () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+    const el = await mount(new TestElement());
     el.updates.length = 0;
 
     (el as unknown as { placeholder: string }).placeholder = 'first';
     el.setAttribute('placeholder', 'second');
-    await tick();
+    await nextTick();
 
     expect(el.updates).toHaveLength(1);
     expect(el.updates[0]).toEqual({ placeholder: 'second' });
   });
 
-  it('flush() applies a pending property write synchronously (imperative-method ordering)', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('flush() applies a pending property write synchronously (imperative-method ordering)', async () => {
+    const el = await mount(new TestElement());
     el.updates.length = 0;
 
     // A loose property write coalesces on a microtask...
@@ -469,9 +453,8 @@ describe('BlissElement batching', () => {
     expect(el.updates[0]).toEqual({ placeholder: 'x' });
   });
 
-  it('an equal write still dispatches — re-setting a value re-triggers it (E-13, by design)', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('an equal write still dispatches — re-setting a value re-triggers it (E-13, by design)', async () => {
+    const el = await mount(new TestElement());
     const view = el as unknown as { placeholder: string; optionHeight: number };
     el.updates.length = 0;
     const reinits = el.reinits;
@@ -485,9 +468,8 @@ describe('BlissElement batching', () => {
     expect(el.reinits).toBe(reinits + 1);
   });
 
-  it('flush() is a no-op when nothing is pending', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('flush() is a no-op when nothing is pending', async () => {
+    const el = await mount(new TestElement());
     el.updates.length = 0;
 
     el.flush();
@@ -496,9 +478,8 @@ describe('BlissElement batching', () => {
 });
 
 describe('BlissElement reflection', () => {
-  it('reflects non-boolean property values to attribute strings', () => {
-    const el = new ReflectElement();
-    document.body.appendChild(el);
+  it('reflects non-boolean property values to attribute strings', async () => {
+    const el = await mount(new ReflectElement());
     (el as unknown as { count: number }).count = 42;
     (el as unknown as { mode: string }).mode = 'b';
     expect(el.getAttribute('count')).toBe('42');
@@ -506,35 +487,32 @@ describe('BlissElement reflection', () => {
   });
 
   it('a nullable enum clears via `el.x = null` like removing the attribute (no warning)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = new NullableEnumElement();
-    document.body.appendChild(el);
+    const log = captureConsole(['warn']);
+    const el = await mount(new NullableEnumElement());
     const host = el as unknown as { size: string | null };
 
     host.size = 'lg';
-    await tick();
+    await nextTick();
     expect(el.peek().size).toBe('lg');
     expect(el.getAttribute('size')).toBe('lg');
 
     host.size = null;
-    await tick();
+    await nextTick();
     expect(el.peek().size).toBeNull();
     expect(el.hasAttribute('size')).toBe(false);
 
     host.size = 'huge' as never; // an unknown value is still rejected
-    await tick();
+    await nextTick();
     expect(el.peek().size).toBeNull();
-    expect(warn).toHaveBeenCalledTimes(1);
-    warn.mockRestore();
+    expect(log.lines('warn')).toHaveLength(1);
   });
 
   it('does not double-process a reflected change (no attribute feedback loop)', async () => {
-    const el = new ReflectElement();
-    document.body.appendChild(el);
+    const el = await mount(new ReflectElement());
     el.updates = 0;
 
     (el as unknown as { count: number }).count = 7;
-    await tick();
+    await nextTick();
 
     expect(el.updates).toBe(1); // exactly one — the reflected setAttribute did not re-stage
     expect(el.getAttribute('count')).toBe('7');
@@ -564,13 +542,12 @@ describe('BlissElement reflection', () => {
         { configKey: 'mode', attribute: 'mode', converter: toEnum(['a', 'b'] as const, { default: 'a' }) },
       ];
     }
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     const el = document.createElement('rejected-pre-upgrade-element');
     el.setAttribute('mode', 'b'); // valid initial attribute
     (el as unknown as { mode: string }).mode = 'bogus'; // invalid pre-upgrade property
     define('rejected-pre-upgrade-element', RejectedPreUpgradeElement as unknown as CustomElementConstructor);
     customElements.upgrade(el);
-    warn.mockRestore();
 
     expect((el as unknown as { mode: string }).mode).toBe('b');
   });
@@ -590,14 +567,14 @@ describe('BlissElement reflection', () => {
     define('dualpath-element', DualPathElement as unknown as CustomElementConstructor);
     customElements.upgrade(el);
     document.body.appendChild(el);
-    await tick();
+    await nextTick();
 
     // Property assigned before upgrade wins over the replayed initial attribute.
     expect((el as DualPathElement).read()).toMatchObject({ mode: 'b' });
 
     // But a genuine attribute change after connect still reacts.
     el.setAttribute('mode', 'a');
-    await tick();
+    await nextTick();
     expect((el as DualPathElement).read()).toMatchObject({ mode: 'a' });
   });
 });
@@ -610,18 +587,16 @@ describe('BlissElement lifecycle (build-once + activate/deactivate)', () => {
     expect(el.connects).toBe(1);
   });
 
-  it('calls disconnect() on removal', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('calls disconnect() on removal', async () => {
+    const el = await mount(new TestElement());
     el.events.length = 0;
     document.body.removeChild(el);
     expect(el.events).toEqual(['disconnect']);
     expect(el.disconnects).toBe(1);
   });
 
-  it('re-activates on reconnect WITHOUT rebuilding (a DOM move)', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('re-activates on reconnect WITHOUT rebuilding (a DOM move)', async () => {
+    const el = await mount(new TestElement());
     el.events.length = 0;
     el.reinits = 0;
 
@@ -633,9 +608,8 @@ describe('BlissElement lifecycle (build-once + activate/deactivate)', () => {
     expect(el.connects).toBe(2);
   });
 
-  it('applies config changed while disconnected, then re-activates (update → connect)', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('applies config changed while disconnected, then re-activates (update → connect)', async () => {
+    const el = await mount(new TestElement());
     el.events.length = 0;
     el.reinits = 0;
     el.updates.length = 0;
@@ -648,9 +622,8 @@ describe('BlissElement lifecycle (build-once + activate/deactivate)', () => {
     expect(el.peek().selectionMode).toBe('range');
   });
 
-  it('rebuilds on reconnect when a reinit-level input changed while disconnected', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('rebuilds on reconnect when a reinit-level input changed while disconnected', async () => {
+    const el = await mount(new TestElement());
     el.events.length = 0;
     el.reinits = 0;
 
@@ -664,68 +637,60 @@ describe('BlissElement lifecycle (build-once + activate/deactivate)', () => {
 });
 
 describe('BlissElement table validation (warn-only, once per class)', () => {
-  const tableWarnings = (warn: ReturnType<typeof vi.spyOn>): string[] =>
-    consoleLines(warn).filter((m) => m.includes('invalid input table'));
+  const tableWarnings = (log: ConsoleCapture): string[] =>
+    log.lines('warn').filter((m) => m.includes('invalid input table'));
 
   it('warns on duplicate configKey', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     new DupKeyElement();
-    expect(tableWarnings(warn).some((m) => m.includes('duplicate configKey "a"'))).toBe(true);
-    warn.mockRestore();
+    expect(tableWarnings(log).some((m) => m.includes('duplicate configKey "a"'))).toBe(true);
   });
 
   it('warns on duplicate attribute', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     new DupAttrElement();
-    expect(tableWarnings(warn).some((m) => m.includes('duplicate attribute "x"'))).toBe(true);
-    warn.mockRestore();
+    expect(tableWarnings(log).some((m) => m.includes('duplicate attribute "x"'))).toBe(true);
   });
 
   it('warns on shouldReflect:true without an attribute', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     new ReflectNoAttrElement();
-    expect(tableWarnings(warn).some((m) => m.includes('no attribute to reflect to'))).toBe(true);
-    warn.mockRestore();
+    expect(tableWarnings(log).some((m) => m.includes('no attribute to reflect to'))).toBe(true);
   });
 
   it('warns on shouldReflect:true without converter.toAttribute', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     new ReflectNoToAttrElement();
-    expect(tableWarnings(warn).some((m) => m.includes('has no toAttribute'))).toBe(true);
-    warn.mockRestore();
+    expect(tableWarnings(log).some((m) => m.includes('has no toAttribute'))).toBe(true);
   });
 
   it('warns when the converter resolves a missing attribute to something other than the row default', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     const el = new DeadDefaultElement();
-    const lines = tableWarnings(warn).filter((m) => m.includes('the default never applies'));
+    const lines = tableWarnings(log).filter((m) => m.includes('the default never applies'));
     expect(lines.map((m) => m.match(/"(\w+)" declares/)?.[1]).sort()).toEqual(['isOpen', 'isShown', 'label']);
     expect(lines.find((m) => m.includes('"isOpen"'))).toContain('declares default true, but its converter resolves a missing attribute to false');
     // what the element actually holds — the reason for the warning
     const config = (el as unknown as { config: Record<string, unknown> }).config;
     expect(config).toMatchObject({ isOpen: false, isShown: false, label: '', isOn: true, kind: 'x', size: 5, mode: null, isSorted: null });
-    warn.mockRestore();
   });
 
   it('does not warn on a valid table', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     new ValidTableElement();
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
+    expect(log.lines('warn')).toEqual([]);
   });
 
   it('validates a class only once, not per instance', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     new DupKeyElement(); // already validated in the first test — no repeat warning
-    expect(tableWarnings(warn)).toHaveLength(0);
-    warn.mockRestore();
+    expect(tableWarnings(log)).toHaveLength(0);
   });
 });
 
 describe('dispatch', () => {
-  it('emits a bubbling, non-composed CustomEvent by default', () => {
-    const el = new TestElement();
-    document.body.appendChild(el);
+  it('emits a bubbling, non-composed CustomEvent by default', async () => {
+    const el = await mount(new TestElement());
     const handler = vi.fn();
     el.addEventListener('picked', handler);
 
@@ -746,27 +711,25 @@ define('form-el', FormEl as unknown as CustomElementConstructor);
 describe('BlissElement form association', () => {
   it('exposes internals lazily and memoizes the same object (attachInternals called once)', () => {
     const el = new FormEl();
-    const spy = vi.spyOn(el, 'attachInternals');
+    const stub = stubElementInternals(el);
     const a = (el as unknown as { internals: ElementInternals | null }).internals;
     const b = (el as unknown as { internals: ElementInternals | null }).internals;
     expect(a).not.toBeNull();
     expect(b).toBe(a); // memoized
-    expect(spy).toHaveBeenCalledTimes(1); // attachInternals may run at most once
+    expect(stub.attachCount).toBe(1); // attachInternals may run at most once
   });
 
   it('form getter reads through ElementInternals.form', () => {
     const el = new FormEl();
     const form = document.createElement('form');
     // jsdom does not wire real form association, so model it via attachInternals.
-    vi.spyOn(el, 'attachInternals').mockReturnValue({ form } as unknown as ElementInternals);
+    stubElementInternals(el, { form });
     expect(el.form).toBe(form);
   });
 
-  it('form is null when not inside a form', () => {
-    const el = new FormEl();
-    document.body.appendChild(el);
+  it('form is null when not inside a form', async () => {
+    const el = await mount(new FormEl());
     expect(el.form).toBeNull(); // internals.form is undefined → null
-    el.remove();
   });
 
   it('form is null on a class that is NOT form-associated, without touching internals', () => {
@@ -775,13 +738,12 @@ describe('BlissElement form association', () => {
     class PlainEl extends BlissElement {}
     define('test-plain-form-el', PlainEl);
     const el = new PlainEl();
-    const spy = vi.spyOn(el, 'attachInternals');
+    const stub = stubElementInternals(el);
     const form = document.createElement('form');
     form.appendChild(el);
-    document.body.appendChild(form);
+    document.body.appendChild(form); // sync: before the ready microtask (:state(ready) attaches internals)
     expect(el.form).toBeNull();
-    expect(spy).not.toHaveBeenCalled();
-    form.remove();
+    expect(stub.attachCount).toBe(0);
   });
 
   it('degrades to null when attachInternals is unavailable (SSR / older jsdom)', () => {
@@ -846,7 +808,6 @@ describe('viewportChanged hook', () => {
     const el = document.createElement('viewport-element') as ViewportElement;
     document.body.appendChild(el);
     expect(el.count).toBe(1);
-    el.remove();
   });
 
   it('re-subscribes across a disconnect/reconnect (DOM move)', () => {
@@ -855,7 +816,6 @@ describe('viewportChanged hook', () => {
     el.remove();
     document.body.appendChild(el);
     expect(el.count).toBe(2);
-    el.remove();
   });
 
   it('does not attach for an element that leaves the hook as the no-op default', () => {
@@ -870,29 +830,6 @@ describe('viewportChanged hook', () => {
   });
 });
 
-// A minimal controllable ResizeObserver — jsdom ships none.
-class MockRO {
-  static instances: MockRO[] = [];
-  readonly cb: ResizeObserverCallback;
-  readonly observed = new Set<Element>();
-  constructor(cb: ResizeObserverCallback) {
-    this.cb = cb;
-    MockRO.instances.push(this);
-  }
-  observe(el: Element): void {
-    this.observed.add(el);
-  }
-  unobserve(el: Element): void {
-    this.observed.delete(el);
-  }
-  disconnect(): void {
-    this.observed.clear();
-  }
-  emit(...els: Element[]): void {
-    this.cb(els.map((target) => ({ target }) as unknown as ResizeObserverEntry), this as unknown as ResizeObserver);
-  }
-}
-
 class SizedElement extends BlissElement {
   readonly widths: number[] = [];
   protected override sizeChanged(size: { width: number; height: number }): void {
@@ -902,45 +839,34 @@ class SizedElement extends BlissElement {
 define('sized-element', SizedElement as unknown as CustomElementConstructor);
 
 describe('sizeChanged hook', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
   it('observes the element on connect and fires on a box change (not before layout)', () => {
-    MockRO.instances = [];
-    vi.stubGlobal('ResizeObserver', MockRO);
+    const ro = stubResizeObserver(); // jsdom ships none
     const el = document.createElement('sized-element') as SizedElement;
-    Object.defineProperties(el, { offsetWidth: { value: 300 }, offsetHeight: { value: 100 } });
     document.body.appendChild(el);
     // shouldFireImmediately:false → no pre-layout fire; the observer is watching this element.
     expect(el.widths).toEqual([]);
-    const ro = MockRO.instances[MockRO.instances.length - 1]!;
-    expect(ro.observed.has(el)).toBe(true);
-    ro.emit(el); // real laid-out box delivered
+    expect(ro.observers[ro.observers.length - 1]!.observed.has(el)).toBe(true);
+    setElementSize(el, 300, 100); // real laid-out box delivered
     expect(el.widths).toEqual([300]);
-    el.remove();
   });
 
   it('unobserves on disconnect', () => {
-    MockRO.instances = [];
-    vi.stubGlobal('ResizeObserver', MockRO);
+    const stub = stubResizeObserver();
     const el = document.createElement('sized-element') as SizedElement;
-    el.getBoundingClientRect = () => ({ width: 300, height: 100 }) as DOMRect;
+    setElementSize(el, 300, 100);
     document.body.appendChild(el);
-    const ro = MockRO.instances[MockRO.instances.length - 1]!;
+    const ro = stub.observers[stub.observers.length - 1]!;
     el.remove();
     expect(ro.observed.has(el)).toBe(false);
   });
 
   it('does not observe for an element that leaves the hook as the no-op default', () => {
-    MockRO.instances = [];
-    vi.stubGlobal('ResizeObserver', MockRO);
+    const ro = stubResizeObserver();
     const el = document.createElement('plain-element') as PlainElement;
     document.body.appendChild(el);
     // No observer is created at all when nothing overrides sizeChanged.
-    expect(MockRO.instances).toHaveLength(0);
+    expect(ro.observers).toHaveLength(0);
     expect((el as unknown as { sizeChanged: unknown }).sizeChanged).toBe(BlissElement.prototype['sizeChanged' as keyof BlissElement]);
-    el.remove();
   });
 });
 

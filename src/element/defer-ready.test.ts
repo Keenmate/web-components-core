@@ -3,6 +3,7 @@ import { BlissElement } from './bliss-element.js';
 import { define } from './define.js';
 import { toBool, toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
+import { captureConsole, cleanup, nextTick, resetPageState } from '../testing/index.js';
 
 class GatedElement extends BlissElement {
   protected static override inputs: readonly InputDef[] = [
@@ -38,8 +39,8 @@ function make(isDeferred: boolean): Gated {
 
 describe('defer / release() / ready', () => {
   afterEach(() => {
-    document.body.innerHTML = '';
-    vi.restoreAllMocks();
+    cleanup();
+    resetPageState();
   });
 
   it('without defer: builds on connect, then announces ready once (attribute, event, twin, isReady)', async () => {
@@ -53,7 +54,7 @@ describe('defer / release() / ready', () => {
     expect(el.calls).toEqual(['reinit', 'connect']);
     expect(el.isReady).toBe(false);
     expect(el.hasAttribute('ready')).toBe(false);
-    await Promise.resolve();
+    await nextTick();
     expect(el.calls).toEqual(['reinit', 'connect', 'ready']);
     expect(el.isReady).toBe(true);
     expect(el.hasAttribute('ready')).toBe(true);
@@ -74,7 +75,7 @@ describe('defer / release() / ready', () => {
     el.label = 'a';
     el.isCompact = true;
     el.label = 'b';
-    await Promise.resolve();
+    await nextTick();
     el.flush();
     expect(el.calls).toEqual([]);
     expect(el.isReady).toBe(false);
@@ -93,7 +94,7 @@ describe('defer / release() / ready', () => {
     const el = make(true);
     document.body.appendChild(el);
     el.removeAttribute('defer');
-    await Promise.resolve();
+    await nextTick();
     expect(el.calls).toEqual(['reinit', 'connect', 'ready']);
     el.shouldDefer = true;
     el.isCompact = true;
@@ -108,7 +109,7 @@ describe('defer / release() / ready', () => {
     document.body.appendChild(el);
     expect(el.calls).toEqual([]);
     el.shouldDefer = false;
-    await Promise.resolve();
+    await nextTick();
     expect(el.calls).toEqual(['reinit', 'connect', 'ready']);
   });
 
@@ -126,7 +127,7 @@ describe('defer / release() / ready', () => {
     el.release();
     expect(el.calls).toEqual([]);
     document.body.appendChild(el);
-    await Promise.resolve();
+    await nextTick();
     expect(el.calls).toEqual(['reinit', 'connect', 'ready']);
     expect(el.seenLabel).toBe('z');
   });
@@ -136,11 +137,11 @@ describe('defer / release() / ready', () => {
     document.body.appendChild(el);
     let isSettled = false;
     void el.whenSettled().then(() => (isSettled = true));
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick();
+    await nextTick();
     expect(isSettled).toBe(false);
     el.release();
-    await Promise.resolve();
+    await nextTick();
     expect(isSettled).toBe(true);
   });
 
@@ -156,7 +157,7 @@ describe('defer / release() / ready', () => {
     // A reaction's error is reported to window `error`, not thrown out of append().
     const onError = (e: ErrorEvent): void => e.preventDefault();
     window.addEventListener('error', onError);
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     try {
       document.body.appendChild(el);
     } finally {
@@ -165,7 +166,7 @@ describe('defer / release() / ready', () => {
     expect(el.isReady).toBe(false);
     el.shouldFail = false;
     el.flush();
-    await Promise.resolve();
+    await nextTick();
     expect(el.isReady).toBe(true);
   });
 
@@ -182,7 +183,7 @@ describe('defer / release() / ready', () => {
     const listener = vi.fn();
     el.addEventListener('ready', listener);
     expect(el.isReady).toBe(false);
-    await Promise.resolve();
+    await nextTick();
     expect(listener).toHaveBeenCalledTimes(1);
     expect(el.isReady).toBe(true);
   });
@@ -192,7 +193,7 @@ describe('defer / release() / ready', () => {
     document.body.appendChild(el);
     el.remove();
     document.body.appendChild(el);
-    await Promise.resolve();
+    await nextTick();
     expect(el.calls.filter((c) => c === 'ready')).toHaveLength(1);
   });
 
@@ -200,7 +201,7 @@ describe('defer / release() / ready', () => {
     const el = make(false);
     document.body.appendChild(el);
     el.destroy();
-    await Promise.resolve();
+    await nextTick();
     expect(el.isReady).toBe(false);
     expect(el.calls).not.toContain('ready');
   });

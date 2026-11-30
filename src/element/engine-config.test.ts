@@ -3,8 +3,7 @@ import { BlissElement } from './bliss-element.js';
 import { define } from './define.js';
 import { toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
-
-const tick = (): Promise<void> => new Promise((r) => queueMicrotask(() => r()));
+import { cleanup, resetPageState } from '../testing/index.js';
 
 /**
  * A stub engine that merges like a real one (TreeController.updateProps): the
@@ -50,7 +49,8 @@ define('engine-host', EngineHost as unknown as CustomElementConstructor);
 
 describe('BlissElement.getEngineConfig — null-clear contract (integration)', () => {
   afterEach(() => {
-    document.body.innerHTML = '';
+    cleanup();
+    resetPageState();
   });
 
   it('derives the right clearable keys from the table', () => {

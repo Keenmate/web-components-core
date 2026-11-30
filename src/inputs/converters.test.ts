@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { toBool, toBytes, toCssLength, toCustom, toEnum, toFloat, toFunction, toInt, toList, toObject, toObjectArray, toText, toValue } from './converters.js';
+import { runConverter } from '../testing/index.js';
 
 describe('toEnum', () => {
   const SELECTION = ['single', 'multiple', 'range'] as const;
@@ -326,57 +327,38 @@ function reader(attrs: Record<string, string> = {}) {
 }
 
 describe('reportInvalid (attribute path)', () => {
-  /** Parse `raw` and return the reason reported, or `undefined` when it wasn't. */
-  const reported = (c: { fromAttribute?: (...a: never[]) => unknown }, raw: string | null): string | undefined => {
-    let reason: string | undefined;
-    let isInvalid = false;
-    (c.fromAttribute as (r: string | null, el: unknown, a: string, rep: (s?: string) => void) => unknown)(raw, reader(), 'x', (s) => {
-      isInvalid = true;
-      reason = s;
-    });
-    return isInvalid ? reason ?? '' : undefined;
-  };
-
   it('reports an unusable present value, with a reason', () => {
-    expect(reported(toEnum(['a', 'b']), 'c')).toBe('expected one of a | b');
-    expect(reported(toInt(), 'abc')).toBe('expected an integer');
-    expect(reported(toInt({ min: 1, max: 5 }), '9')).toBe('out of range 1..5');
-    expect(reported(toFloat(), 'x')).toBe('expected a number');
-    expect(reported(toBool('default-true'), 'maybe')).toBe('expected true | false');
-    expect(reported(toBool('tristate'), 'maybe')).toBe('expected true | false');
-    expect(reported(toBytes(), '1.5 HB')).toBe('expected a size like "10mb" or "300 kB"');
-    expect(reported(toList({ itemType: 'int' }), '1,x')).toBe('expected integers separated by ","');
-    expect(reported(toList({ requiredCount: 2 }), 'a')).toBe('expected 2 items separated by ","');
-    expect(reported(toValue(), '{bad')).toBe('malformed JSON');
-    expect(reported(toObjectArray(), '{}')).toBe('expected a JSON array');
-    expect(reported(toObject(), '[]')).toBe('expected a JSON object');
-    expect(reported(toCustom((_raw, rep) => rep?.('nope')), 'z')).toBe('nope');
+    expect(runConverter(toEnum(['a', 'b']), 'c')).toMatchObject({ isInvalid: true, reason: 'expected one of a | b' });
+    expect(runConverter(toInt(), 'abc')).toMatchObject({ isInvalid: true, reason: 'expected an integer' });
+    expect(runConverter(toInt({ min: 1, max: 5 }), '9')).toMatchObject({ isInvalid: true, reason: 'out of range 1..5' });
+    expect(runConverter(toFloat(), 'x')).toMatchObject({ isInvalid: true, reason: 'expected a number' });
+    expect(runConverter(toBool('default-true'), 'maybe')).toMatchObject({ isInvalid: true, reason: 'expected true | false' });
+    expect(runConverter(toBool('tristate'), 'maybe')).toMatchObject({ isInvalid: true, reason: 'expected true | false' });
+    expect(runConverter(toBytes(), '1.5 HB')).toMatchObject({ isInvalid: true, reason: 'expected a size like "10mb" or "300 kB"' });
+    expect(runConverter(toList({ itemType: 'int' }), '1,x')).toMatchObject({ isInvalid: true, reason: 'expected integers separated by ","' });
+    expect(runConverter(toList({ requiredCount: 2 }), 'a')).toMatchObject({ isInvalid: true, reason: 'expected 2 items separated by ","' });
+    expect(runConverter(toValue(), '{bad')).toMatchObject({ isInvalid: true, reason: 'malformed JSON' });
+    expect(runConverter(toObjectArray(), '{}')).toMatchObject({ isInvalid: true, reason: 'expected a JSON array' });
+    expect(runConverter(toObject(), '[]')).toMatchObject({ isInvalid: true, reason: 'expected a JSON object' });
+    expect(runConverter(toCustom((_raw, rep) => rep?.('nope')), 'z')).toMatchObject({ isInvalid: true, reason: 'nope' });
   });
 
   it('never reports absent, blank-as-unset or always-valid values', () => {
-    expect(reported(toEnum(['a']), null)).toBeUndefined();
-    expect(reported(toInt(), null)).toBeUndefined();
-    expect(reported(toInt(), '010')).toBeUndefined();
-    expect(reported(toBool('presence'), 'false')).toBeUndefined();
-    expect(reported(toBool('default-true'), '')).toBeUndefined();
-    expect(reported(toText(), '')).toBeUndefined();
-    expect(reported(toList(), '')).toBeUndefined();
-    expect(reported(toObject(), '  ')).toBeUndefined();
-    expect(reported(toBytes(), '10mb')).toBeUndefined();
+    expect(runConverter(toEnum(['a']), null).isInvalid).toBe(false);
+    expect(runConverter(toInt(), null).isInvalid).toBe(false);
+    expect(runConverter(toInt(), '010').isInvalid).toBe(false);
+    expect(runConverter(toBool('presence'), 'false').isInvalid).toBe(false);
+    expect(runConverter(toBool('default-true'), '').isInvalid).toBe(false);
+    expect(runConverter(toText(), '').isInvalid).toBe(false);
+    expect(runConverter(toList(), '').isInvalid).toBe(false);
+    expect(runConverter(toObject(), '  ').isInvalid).toBe(false);
+    expect(runConverter(toBytes(), '10mb').isInvalid).toBe(false);
   });
 });
 
 // Review 2026-11-03 (WP4a): one parsing contract — the whole attribute must be the value.
 describe('strict parsing (attribute path)', () => {
-  /** [raw, value] for valid input; [raw, 'invalid'] for a value that must be reported. */
-  const parse = (c: { fromAttribute?: (...a: never[]) => unknown }, raw: string): unknown => {
-    let isInvalid = false;
-    const value = (c.fromAttribute as (r: string | null, el: unknown, a: string, rep: () => void) => unknown)(raw, reader(), 'x', () => {
-      isInvalid = true;
-    });
-    return isInvalid ? 'invalid' : value;
-  };
-
+  // [raw, value] for valid input; [raw, 'invalid'] for a value that must be reported.
   it.each([
     ['12', 12],
     [' 5 ', 5],
@@ -388,7 +370,10 @@ describe('strict parsing (attribute path)', () => {
     ['0x10', 'invalid'],
     ['1,5', 'invalid'],
     ['', 'invalid'],
-  ])('toInt %j → %j', (raw, expected) => expect(parse(toInt(), raw)).toBe(expected));
+  ])('toInt %j → %j', (raw, expected) => {
+    const run = runConverter(toInt(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 
   it.each([
     ['1.5', 1.5],
@@ -399,7 +384,10 @@ describe('strict parsing (attribute path)', () => {
     ['1,5', 'invalid'],
     ['Infinity', 'invalid'],
     ['NaN', 'invalid'],
-  ])('toFloat %j → %j', (raw, expected) => expect(parse(toFloat(), raw)).toBe(expected));
+  ])('toFloat %j → %j', (raw, expected) => {
+    const run = runConverter(toFloat(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 
   it.each([
     ['1024', 1024],
@@ -411,7 +399,10 @@ describe('strict parsing (attribute path)', () => {
     ['1.2.3mb', 'invalid'],
     ['1.5b', 'invalid'],
     ['10 parsecs', 'invalid'],
-  ])('toBytes %j → %j', (raw, expected) => expect(parse(toBytes(), raw)).toBe(expected));
+  ])('toBytes %j → %j', (raw, expected) => {
+    const run = runConverter(toBytes(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 
   it('toBytes rejects a fractional byte count on the property path', () => {
     expect(toBytes().validate!(1.5)).toBe(false);
@@ -419,25 +410,17 @@ describe('strict parsing (attribute path)', () => {
   });
 
   it('toList int items are whole-string integers', () => {
-    expect(parse(toList({ itemType: 'int' }), '1, 2,3')).toEqual([1, 2, 3]);
-    expect(parse(toList({ itemType: 'int' }), '1,2px')).toBe('invalid');
-    expect(parse(toList({ itemType: 'int' }), '1.5')).toBe('invalid');
+    expect(runConverter(toList({ itemType: 'int' }), '1, 2,3')).toMatchObject({ value: [1, 2, 3], isInvalid: false });
+    expect(runConverter(toList({ itemType: 'int' }), '1,2px').isInvalid).toBe(true);
+    expect(runConverter(toList({ itemType: 'int' }), '1.5').isInvalid).toBe(true);
   });
 
   it('toEnum trims the attribute', () => {
-    expect(parse(toEnum(['sm', 'lg'] as const), ' lg ')).toBe('lg');
+    expect(runConverter(toEnum(['sm', 'lg'] as const), ' lg ')).toMatchObject({ value: 'lg', isInvalid: false });
   });
 });
 
 describe('toCssLength', () => {
-  const parse = (c: { fromAttribute?: (...a: never[]) => unknown }, raw: string): unknown => {
-    let isInvalid = false;
-    const value = (c.fromAttribute as (r: string | null, el: unknown, a: string, rep: () => void) => unknown)(raw, reader(), 'x', () => {
-      isInvalid = true;
-    });
-    return isInvalid ? 'invalid' : value;
-  };
-
   it.each([
     ['120', '120px'],
     ['12px', '12px'],
@@ -450,11 +433,14 @@ describe('toCssLength', () => {
     ['wide', 'invalid'],
     ['-4px', 'invalid'],
     ['', 'invalid'],
-  ])('%j → %j', (raw, expected) => expect(parse(toCssLength(), raw)).toBe(expected));
+  ])('%j → %j', (raw, expected) => {
+    const run = runConverter(toCssLength(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 
   it('keywords and negatives are opt-in', () => {
-    expect(parse(toCssLength({ keywords: ['auto', 'none'] }), 'Auto')).toBe('auto');
-    expect(parse(toCssLength({ allowNegative: true }), '-4px')).toBe('-4px');
+    expect(runConverter(toCssLength({ keywords: ['auto', 'none'] }), 'Auto')).toMatchObject({ value: 'auto', isInvalid: false });
+    expect(runConverter(toCssLength({ allowNegative: true }), '-4px')).toMatchObject({ value: '-4px', isInvalid: false });
   });
 
   it('the property path takes a length string, or a number as pixels (like the attribute)', () => {
@@ -504,8 +490,6 @@ describe('toEnum / toList — rc19 contract', () => {
   });
 
   it('toList: a JSON array with the wrong item type is invalid', () => {
-    let isInvalid = false;
-    toList({ itemType: 'int' }).fromAttribute!('["1"]', reader(), 'x', () => (isInvalid = true));
-    expect(isInvalid).toBe(true);
+    expect(runConverter(toList({ itemType: 'int' }), '["1"]').isInvalid).toBe(true);
   });
 });

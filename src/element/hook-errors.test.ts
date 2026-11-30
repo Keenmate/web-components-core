@@ -2,9 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toInt, toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
-import { configureBreakpoints, __resetEnvironment } from '../environment/environment.js';
-
-let seq = 0;
+import { configureBreakpoints } from '../environment/environment.js';
+import { captureConsole, cleanup, mount, resetPageState, stubViewport, uniqueTag } from '../testing/index.js';
 
 /** Hooks throw while `shouldThrow*` is set — a component bug, not a core one. */
 class FlakyElement extends BlissElement {
@@ -35,7 +34,7 @@ class FlakyElement extends BlissElement {
 type Flaky = FlakyElement & Record<string, unknown>;
 
 function makeEl(): Flaky {
-  const tag = `flaky-element-${seq++}`;
+  const tag = uniqueTag('flaky-element');
   class El extends FlakyElement {}
   customElements.define(tag, El as unknown as CustomElementConstructor);
   return document.createElement(tag) as unknown as Flaky;
@@ -48,21 +47,23 @@ function makeEl(): Flaky {
 function connectThrowing(el: Flaky): void {
   const onError = (e: ErrorEvent): void => e.preventDefault();
   window.addEventListener('error', onError);
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = captureConsole(['error']);
   try {
     document.body.append(el as unknown as Node);
   } finally {
     window.removeEventListener('error', onError);
-    consoleError.mockRestore();
+    consoleError.restore();
   }
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('a hook that throws', () => {
   it('still resolves whenSettled() waiters, and rethrows to the flusher', async () => {
-    const el = makeEl();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeEl());
     el.shouldThrowUpdate = true;
     el.label = 'x';
     const settled = el.whenSettled();
@@ -155,7 +156,7 @@ class Trouble extends BlissElement {
 }
 
 function makeTrouble(setup: (el: Trouble & Record<string, unknown>) => void = () => {}): Trouble & Record<string, unknown> {
-  const tag = `trouble-element-${seq++}`;
+  const tag = uniqueTag('trouble-element');
   class El extends Trouble {}
   customElements.define(tag, El as unknown as CustomElementConstructor);
   const el = document.createElement(tag) as unknown as Trouble & Record<string, unknown>;
@@ -167,21 +168,16 @@ function makeTrouble(setup: (el: Trouble & Record<string, unknown>) => void = ()
 function appendQuietly(el: unknown): void {
   const onError = (e: ErrorEvent): void => e.preventDefault();
   window.addEventListener('error', onError);
-  const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+  const consoleError = captureConsole(['error']);
   try {
     document.body.append(el as Node);
   } finally {
     window.removeEventListener('error', onError);
-    consoleError.mockRestore();
+    consoleError.restore();
   }
 }
 
 describe('a hook that throws — activation and recovery', () => {
-  afterEach(() => {
-    __resetEnvironment();
-    vi.restoreAllMocks();
-  });
-
   it('a throwing connect() still announces ready and makes the subscriptions', async () => {
     const el = makeTrouble((e) => (e.shouldThrow = 'connect'));
     appendQuietly(el);
@@ -199,7 +195,7 @@ describe('a hook that throws — activation and recovery', () => {
       addEventListener: () => attached++,
       removeEventListener: () => attached--,
     }));
-    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
+    stubViewport({ width: 800, height: window.innerHeight });
     const el = makeTrouble((e) => (e.shouldThrow = 'env'));
     appendQuietly(el);
     await el.whenReady();
@@ -222,9 +218,8 @@ describe('a hook that throws — activation and recovery', () => {
     expect(el.reinits).toBe(2);
   });
 
-  it('the keys of a throwing update() are applied again by the next flush', () => {
-    const el = makeTrouble();
-    document.body.append(el as unknown as Node);
+  it('the keys of a throwing update() are applied again by the next flush', async () => {
+    const el = await mount(makeTrouble());
     el.shouldThrow = 'update';
     el.label = 'a';
     expect(() => el.flush()).toThrow('update boom');
@@ -235,24 +230,22 @@ describe('a hook that throws — activation and recovery', () => {
   });
 
   it('whenSettled() does not wait after a throwing update()', async () => {
-    const el = makeTrouble();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeTrouble());
     el.shouldThrow = 'update';
     el.label = 'a';
     expect(() => el.flush()).toThrow('update boom');
     await expect(el.whenSettled()).resolves.toBeUndefined();
   });
 
-  it('a converter whose toAttribute throws: the property is set, the attribute is left, nothing throws', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = makeTrouble();
-    document.body.append(el as unknown as Node);
+  it('a converter whose toAttribute throws: the property is set, the attribute is left, nothing throws', async () => {
+    const log = captureConsole(['warn']);
+    const el = await mount(makeTrouble());
     const circular: Record<string, unknown> = {};
     circular.self = circular;
     expect(() => (el.data = circular)).not.toThrow();
     expect(el.data).toBe(circular);
     expect(el.hasAttribute('data')).toBe(false);
-    expect(warn).toHaveBeenCalled();
+    expect(log.lines('warn').length).toBeGreaterThan(0);
   });
 
   it('destroy() inside connect() makes no subscriptions', async () => {

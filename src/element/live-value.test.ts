@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toInt } from '../inputs/converters.js';
 import type { Converter, InputDef } from '../inputs/types.js';
+import { captureConsole, cleanup, mount, resetPageState, uniqueTag } from '../testing/index.js';
 
-let seq = 0;
 const toArray: Converter<string[]> = { validate: (v): v is string[] => Array.isArray(v) };
 
 /** A component that owns its `items` state after the build (like tree nodes / grid rows). */
@@ -44,15 +44,15 @@ class LiveElement extends BlissElement {
 type El = LiveElement & { items: string[]; height: number };
 
 function makeEl(): El {
-  const tag = `live-value-test-${seq++}`;
+  const tag = uniqueTag('live-value-test');
   class Sub extends LiveElement {}
   customElements.define(tag, Sub as unknown as CustomElementConstructor);
   return document.createElement(tag) as unknown as El;
 }
 
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 describe('InputDef.getLiveValue', () => {
@@ -74,8 +74,7 @@ describe('InputDef.getLiveValue', () => {
   });
 
   it('read-after-write returns the assigned value until the flush applies it', async () => {
-    const el = makeEl();
-    document.body.append(el);
+    const el = await mount(makeEl());
     el.addItem('x');
     const next = ['n'];
     el.items = next;
@@ -118,9 +117,8 @@ describe('InputDef.getLiveValue', () => {
     expect(el.items).toEqual(['a', 'c']);
   });
 
-  it('keeps live reads across a DOM move (no rebuild)', () => {
-    const el = makeEl();
-    document.body.append(el);
+  it('keeps live reads across a DOM move (no rebuild)', async () => {
+    const el = await mount(makeEl());
     el.addItem('a');
     const other = document.createElement('div');
     document.body.append(other);
@@ -130,8 +128,8 @@ describe('InputDef.getLiveValue', () => {
   });
 
   it('warns once per class when getLiveValue is not a function, and reads the stored value', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = `live-value-test-${seq++}`;
+    const log = captureConsole(['warn']);
+    const tag = uniqueTag('live-value-test');
     class Bad extends BlissElement {
       protected static override inputs: readonly InputDef[] = [
         { configKey: 'items', converter: toArray, default: [], getLiveValue: 42 as never },
@@ -142,13 +140,13 @@ describe('InputDef.getLiveValue', () => {
     document.body.append(el);
     el.items = ['a'];
     expect(el.items).toEqual(['a']);
-    expect(warn.mock.calls.flat().join(' ')).toContain('getLiveValue that is not a function');
+    expect(log.records.flatMap((r) => r.args).join(' ')).toContain('getLiveValue that is not a function');
   });
 
   // Review E-15: the pair can only be a mistake — the write never reaches the live state.
   it("warns once per class when getLiveValue is combined with on: 'none'", () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = `live-value-test-${seq++}`;
+    const log = captureConsole(['warn']);
+    const tag = uniqueTag('live-value-test');
     class Mixed extends BlissElement {
       protected static override inputs: readonly InputDef[] = [
         { configKey: 'items', converter: toArray, default: [], on: 'none', getLiveValue: () => ['live'] },
@@ -157,7 +155,7 @@ describe('InputDef.getLiveValue', () => {
     }
     customElements.define(tag, Mixed as unknown as CustomElementConstructor);
     document.body.append(document.createElement(tag), document.createElement(tag));
-    const lines = warn.mock.calls.flat().join(' ');
+    const lines = log.records.flatMap((r) => r.args).join(' ');
     expect(lines.match(/has getLiveValue but on: 'none'/g)).toHaveLength(1); // once per class, only "items"
     expect(lines).toContain('"items" has getLiveValue');
     expect(lines).not.toContain('"other" has getLiveValue');

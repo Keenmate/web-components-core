@@ -1,7 +1,8 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import * as ts from 'typescript';
 import { extractBlissClasses, extractRegistrations, type ModuleReader } from './extract.js';
 import { blissInputsPlugin } from './plugin.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 // web-grid CEM adoption: `registerComponent('web-grid', _GridElement)` with the class imported
 // under an alias produced "No components found" — the class must be matched by its DECLARED name.
@@ -70,7 +71,10 @@ describe('table spreads follow re-exports the same way', () => {
 });
 
 describe('blissInputsPlugin — registerComponent() across modules', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    cleanup();
+    resetPageState();
+  });
 
   /** Run the analyzer phases over in-memory modules, in the given order (index.ts last = the web-grid case). */
   const analyze = (modules: Record<string, string>) => {
@@ -100,7 +104,7 @@ describe('blissInputsPlugin — registerComponent() across modules', () => {
     const dir = mkdtempSync(join(tmpdir(), 'bliss-cem-reg-'));
     const grid = `export class GridElement extends BlissElement { static inputs = [{ configKey: 'label', attribute: 'label', converter: toText() }]; }`;
     writeFileSync(join(dir, 'grid.ts'), grid);
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const [gridDoc] = analyze({
       [join(dir, 'grid.ts')]: grid,
       [join(dir, 'index.ts')]: `import { GridElement as _GridElement } from './grid.js';\nregisterComponent('web-grid', _GridElement);`,
@@ -109,14 +113,14 @@ describe('blissInputsPlugin — registerComponent() across modules', () => {
     expect(gridDoc!.exports).toEqual([
       { kind: 'custom-element-definition', name: 'web-grid', declaration: { name: 'GridElement', module: join(dir, 'grid.ts') } },
     ]);
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.lines()).toEqual([]);
   });
 
   it('warns with the tag and the identifier when the class cannot be resolved', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     analyze({ 'src/index.ts': `import { Grid as _G } from '@scope/grid';\nregisterComponent('web-grid', _G);` });
-    expect(warn).toHaveBeenCalledTimes(1);
-    expect(warn.mock.calls[0]![0]).toContain("registerComponent('web-grid', _G)");
-    expect(warn.mock.calls[0]![0]).toContain("'web-grid' is missing from the manifest");
+    expect(warn.lines()).toHaveLength(1);
+    expect(warn.records[0]!.args[0]).toContain("registerComponent('web-grid', _G)");
+    expect(warn.records[0]!.args[0]).toContain("'web-grid' is missing from the manifest");
   });
 });

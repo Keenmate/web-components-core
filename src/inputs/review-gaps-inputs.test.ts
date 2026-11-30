@@ -18,25 +18,13 @@ import {
   toValue,
 } from './converters.js';
 import type { AttrReader, Converter, InputDef } from './types.js';
-import { consoleLines } from '../logging/console-line.test-util.js';
+import { captureConsole, cleanup, mount, resetPageState, runConverter, uniqueTag } from '../testing/index.js';
 
 const reader: AttrReader = { getAttribute: () => null, hasAttribute: () => false };
 
-/** Parse `raw`; `'invalid'` when the converter reported it. */
-const parse = (c: Converter<unknown>, raw: string): unknown => {
-  let isInvalid = false;
-  const value = c.fromAttribute!(raw, reader, 'x', () => {
-    isInvalid = true;
-  });
-  return isInvalid ? 'invalid' : value;
-};
-
-let seq = 0;
-const freshTag = (): string => `i18-gap-${seq++}`;
-
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 // I-18 #1 — the strict-number cases not already in converters.test.ts.
@@ -46,18 +34,24 @@ describe('toInt / toFloat — remaining strict cases', () => {
     ['-Infinity', 'invalid'],
     ['NaN', 'invalid'],
     ['\t7\n', 7],
-  ])('toInt %j → %j', (raw, expected) => expect(parse(toInt() as Converter<unknown>, raw)).toBe(expected));
+  ])('toInt %j → %j', (raw, expected) => {
+    const run = runConverter(toInt(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 
   it.each([
     ['0x10', 'invalid'],
     ['1e3', 1000],
     ['12px', 'invalid'],
     ['-Infinity', 'invalid'],
-  ])('toFloat %j → %j', (raw, expected) => expect(parse(toFloat() as Converter<unknown>, raw)).toBe(expected));
+  ])('toFloat %j → %j', (raw, expected) => {
+    const run = runConverter(toFloat(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 
   it('"-5" with min: 0 is out of range on the attribute path, -5 rejected on the property path', () => {
     const c = toInt({ min: 0, default: 1 });
-    expect(parse(c as Converter<unknown>, '-5')).toBe('invalid');
+    expect(runConverter(c, '-5').isInvalid).toBe(true);
     expect(c.fromAttribute!('-5', reader, 'x')).toBe(1); // the fallback
     expect(c.validate!(-5)).toBe(false);
     expect(c.validate!(Infinity)).toBe(false);
@@ -70,12 +64,10 @@ describe('toInt / toFloat — remaining strict cases', () => {
 describe('toList — remaining edge cases', () => {
   it('a stray separator (empty item) is invalid; an explicit "" goes through JSON and round-trips', () => {
     for (const raw of ['a,b,', 'a,,b', ',a', 'a, ,b']) {
-      expect(parse(toList() as Converter<unknown>, raw)).toBe('invalid');
+      expect(runConverter(toList(), raw).isInvalid).toBe(true);
     }
-    expect(parse(toList({ itemType: 'int' }) as Converter<unknown>, '1,2,')).toBe('invalid');
-    let reason: string | undefined;
-    toList().fromAttribute!('a,b,', reader, 'x', (r) => (reason = r));
-    expect(reason).toBe('empty item (a stray ",")');
+    expect(runConverter(toList({ itemType: 'int' }), '1,2,').isInvalid).toBe(true);
+    expect(runConverter(toList(), 'a,b,')).toMatchObject({ isInvalid: true, reason: 'empty item (a stray ",")' });
     // Property path / JSON form: an empty item is deliberate and allowed.
     const c = toList();
     expect(c.validate!(['a', ''])).toBe(true);
@@ -110,7 +102,10 @@ describe('toBytes — whitespace and case', () => {
     ['1TB', 1024 ** 4],
     ['10 m b', 'invalid'],
     ['-1kb', 'invalid'],
-  ])('%j → %j', (raw, expected) => expect(parse(toBytes() as Converter<unknown>, raw)).toBe(expected));
+  ])('%j → %j', (raw, expected) => {
+    const run = runConverter(toBytes(), raw);
+    expect(run.isInvalid ? 'invalid' : run.value).toBe(expected);
+  });
 });
 
 // I-18 #2 / #3 / #8 — element-level behaviour per converter family.
@@ -134,57 +129,50 @@ describe('element: enum null / nullable invalid-after-valid / undefined reset pe
       { configKey: 'formatCallback', converter: toFunction(), default: null },
     ];
   }
-  const TAG = freshTag();
+  const TAG = uniqueTag('i18-gap');
   define(TAG, FamilyElement as unknown as CustomElementConstructor);
   type F = FamilyElement & Record<string, unknown>;
-  const make = (html = `<${TAG}></${TAG}>`): F => {
-    const host = document.createElement('div');
-    host.innerHTML = html;
-    const el = host.firstElementChild as unknown as F;
-    document.body.append(el as unknown as Node);
-    return el;
-  };
 
-  it('#2 a plain enum with only a row default resolves a missing attribute to null (by design)', () => {
-    const el = make();
+  it('#2 a plain enum with only a row default resolves a missing attribute to null (by design)', async () => {
+    const el = await mount<F>(TAG);
     expect(el.mode).toBeNull();
     el.mode = 'b';
     expect(el.mode).toBe('b');
   });
 
-  it('#2 el.x = null on a plain (non-nullable) enum warns and keeps the previous value', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = make(`<${TAG} tone="y"></${TAG}>`);
+  it('#2 el.x = null on a plain (non-nullable) enum warns and keeps the previous value', async () => {
+    const warn = captureConsole(['warn']);
+    const el = await mount<F>(`<${TAG} tone="y"></${TAG}>`);
     el.tone = null;
     expect(el.tone).toBe('y');
     expect(el.getAttribute('tone')).toBe('y');
-    expect(consoleLines(warn).join('\n')).toMatch(/rejected invalid value for property "tone"/);
+    expect(warn.lines().join('\n')).toMatch(/rejected invalid value for property "tone"/);
   });
 
   it('#3 isNullable: an invalid attribute AFTER a valid one keeps the valid value (not null) and writes it back', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = make(`<${TAG} theme="dark"></${TAG}>`);
+    const warn = captureConsole(['warn']);
+    const el = await mount<F>(`<${TAG} theme="dark"></${TAG}>`);
     expect(el.theme).toBe('dark');
     (el as unknown as HTMLElement).setAttribute('theme', 'purple');
     await el.whenSettled();
     expect(el.theme).toBe('dark');
     expect(el.getAttribute('theme')).toBe('dark');
-    expect(consoleLines(warn).join('\n')).toMatch(/theme="purple"/);
+    expect(warn.lines().join('\n')).toMatch(/theme="purple"/);
     // a nullable enum still clears by property and by removal
     el.theme = null;
     expect(el.theme).toBeNull();
   });
 
-  it('#3 isNullable: an invalid PROPERTY after a valid one keeps the valid value', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = make();
+  it('#3 isNullable: an invalid PROPERTY after a valid one keeps the valid value', async () => {
+    captureConsole(['warn']);
+    const el = await mount<F>(TAG);
     el.theme = 'light';
     el.theme = 'purple';
     expect(el.theme).toBe('light');
   });
 
-  it('toCssLength: el.x = 120 stores "120px", like the attribute "120"', () => {
-    const el = make();
+  it('toCssLength: el.x = 120 stores "120px", like the attribute "120"', async () => {
+    const el = await mount<F>(TAG);
     const rejected = vi.fn();
     (el as unknown as HTMLElement).addEventListener('input-rejected', rejected);
     el.gap = 120;
@@ -195,7 +183,7 @@ describe('element: enum null / nullable invalid-after-valid / undefined reset pe
   });
 
   it('#8 el.x = undefined resets every converter family to its absent value', async () => {
-    const el = make(
+    const el = await mount<F>(
       `<${TAG} label="L" hint="h" is-on="false" is-sorted="true" ratio="2" max-size="2kb" gap="4px" tags="a,b" theme="dark"></${TAG}>`,
     );
     const fn = (): string => 'x';
@@ -255,10 +243,10 @@ describe('runBeforeCallbackEager — a non-Promise thenable', () => {
   });
 
   it('a thenable that rejects rejects and is logged', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const failing: PromiseLike<unknown> = { then: (_ok, fail) => Promise.reject(new Error('nope')).then(undefined, fail) };
     await expect(runBeforeCallbackEager(() => failing, {})).resolves.toEqual({ isRejected: true });
-    expect(error).toHaveBeenCalledOnce();
+    expect(error.lines()).toHaveLength(1);
   });
 });
 
@@ -270,13 +258,12 @@ describe('event table — two events, one property', () => {
       this.emit(name, { n: 1 });
     }
   }
-  const TAG = freshTag();
+  const TAG = uniqueTag('i18-gap');
   customElements.define(TAG, TwoEvents as unknown as CustomElementConstructor);
 
-  it('a shared property: the later event owns it, the earlier event has no reachable twin (the table check warns)', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = document.createElement(TAG) as unknown as TwoEvents & { onOpen: unknown };
-    document.body.append(el as unknown as Node);
+  it('a shared property: the later event owns it, the earlier event has no reachable twin (the table check warns)', async () => {
+    captureConsole(['warn']);
+    const el = await mount<TwoEvents & { onOpen: unknown }>(TAG);
     const handler = vi.fn();
     el.onOpen = handler;
     el.fire('open');
@@ -287,29 +274,29 @@ describe('event table — two events, one property', () => {
 
   // I-18 #12 (fixed): the table check now warns when two events share one property.
   it('warns when two events declare the same property', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = freshTag();
+    const warn = captureConsole(['warn']);
+    const tag = uniqueTag('i18-gap');
     class Dup extends BlissElement {
       protected static override events = [{ name: 'open', property: 'onOpen' }, { name: 'show', property: 'onOpen' }];
     }
     customElements.define(tag, Dup as unknown as CustomElementConstructor);
     document.body.append(document.createElement(tag));
-    expect(consoleLines(warn).join('\n')).toMatch(/onOpen/);
+    expect(warn.lines().join('\n')).toMatch(/onOpen/);
   });
 });
 
 // I-18 #14.
 describe('define() — a name taken by a different constructor', () => {
   it('is skipped silently: no throw, the first class stays registered', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = freshTag();
+    const warn = captureConsole(['warn']);
+    const tag = uniqueTag('i18-gap');
     class First extends BlissElement {}
     class Second extends BlissElement {}
     define(tag, First as unknown as CustomElementConstructor);
     expect(() => define(tag, Second as unknown as CustomElementConstructor)).not.toThrow();
     expect(customElements.get(tag)).toBe(First);
     expect(document.createElement(tag)).toBeInstanceOf(First);
-    expect(warn).not.toHaveBeenCalled(); // deliberate: another bundle's copy of the same component
+    expect(warn.lines()).toEqual([]); // deliberate: another bundle's copy of the same component
   });
 });
 
@@ -333,16 +320,13 @@ describe('getEngineConfig() — clearing a tristate bool, a nullable enum and a 
       return this.clearableConfigKeys;
     }
   }
-  const TAG = freshTag();
+  const TAG = uniqueTag('i18-gap');
   define(TAG, ClearHost as unknown as CustomElementConstructor);
 
   it('every family is clearable, and a clear reaches the engine as a present null', async () => {
-    const host = document.createElement('div');
-    host.innerHTML = `<${TAG} is-sorted="true" theme="dark"></${TAG}>`;
-    const el = host.firstElementChild as unknown as ClearHost & Record<string, unknown>;
-    el.formatCallback = () => 'x';
-    document.body.append(el as unknown as Node);
-    await el.whenSettled();
+    const el = await mount<ClearHost & Record<string, unknown>>(`<${TAG} is-sorted="true" theme="dark"></${TAG}>`, {
+      props: { formatCallback: () => 'x' },
+    });
     expect([...el.clearable()].sort()).toEqual(['formatCallback', 'isSorted', 'theme']);
     expect(el.sent.at(-1)).toMatchObject({ isSorted: true, theme: 'dark' });
 

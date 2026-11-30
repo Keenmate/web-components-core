@@ -1,6 +1,11 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runBeforeCallback, runBeforeCallbackEager, runBeforeCallbackSync } from './before-callback.js';
-import { consoleLines } from '../logging/console-line.test-util.js';
+import { captureConsole, cleanup, nextTask, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('runBeforeCallback', () => {
   it('unset → continue', async () => {
@@ -25,14 +30,13 @@ describe('runBeforeCallback', () => {
   });
 
   it('a throw (sync or async) rejects and is logged', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = captureConsole(['error']);
     await expect(runBeforeCallback(() => { throw new Error('x'); }, {})).resolves.toEqual({ isRejected: true });
     await expect(runBeforeCallback(async () => { throw new Error('y'); }, {}, 'beforeDeleteCallback')).resolves.toEqual({
       isRejected: true,
     });
-    expect(error).toHaveBeenCalledTimes(2);
-    expect(consoleLines(error)[1]).toContain('beforeDeleteCallback');
-    error.mockRestore();
+    expect(log.lines('error')).toHaveLength(2);
+    expect(log.lines('error')[1]).toContain('beforeDeleteCallback');
   });
 });
 
@@ -44,30 +48,25 @@ describe('runBeforeCallbackSync', () => {
   });
 
   it('a returned Promise is warned and treated as continue', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     expect(runBeforeCallbackSync(async () => false, {}, 'beforeDragStartCallback')).toEqual({
       isRejected: false,
       hasValue: false,
     });
-    expect(consoleLines(warn)[0]).toContain('beforeDragStartCallback must be synchronous');
-    warn.mockRestore();
+    expect(log.lines('warn')[0]).toContain('beforeDragStartCallback must be synchronous');
   });
 
   // Review I-04.
   it('a returned Promise that rejects is reported, not left unhandled', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = captureConsole(['warn', 'error']);
     runBeforeCallbackSync(() => Promise.reject(new Error('async boom')), {}, 'beforeDragStartCallback');
-    await new Promise((r) => setTimeout(r, 0));
-    expect(error).toHaveBeenCalled();
-    warn.mockRestore();
-    error.mockRestore();
+    await nextTask();
+    expect(log.lines('error').length).toBeGreaterThan(0);
   });
 
   it('a throw rejects', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     expect(runBeforeCallbackSync(() => { throw new Error('x'); }, {})).toEqual({ isRejected: true });
-    error.mockRestore();
   });
 });
 
@@ -85,10 +84,9 @@ describe('runBeforeCallbackEager', () => {
   });
 
   it('a throw or a rejection rejects and is logged', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = captureConsole(['error']);
     expect(runBeforeCallbackEager(() => { throw new Error('x'); }, {})).toEqual({ isRejected: true });
     await expect(runBeforeCallbackEager(async () => { throw new Error('y'); }, {})).resolves.toEqual({ isRejected: true });
-    expect(error).toHaveBeenCalledTimes(2);
-    error.mockRestore();
+    expect(log.lines('error')).toHaveLength(2);
   });
 });

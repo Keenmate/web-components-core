@@ -2,9 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toInt, toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
-
-let seq = 0;
-const freshTag = (): string => `settle-test-${seq++}`;
+import { cleanup, nextTick, resetPageState, uniqueTag } from '../testing/index.js';
 
 class SettleElement extends BlissElement {
   protected static override inputs: readonly InputDef[] = [
@@ -22,13 +20,16 @@ class SettleElement extends BlissElement {
 }
 
 function makeEl(): SettleElement & Record<string, unknown> {
-  const tag = freshTag();
+  const tag = uniqueTag('settle-test');
   class El extends SettleElement {} // fresh subclass — one constructor per tag
   customElements.define(tag, El as unknown as CustomElementConstructor);
   return document.createElement(tag) as unknown as SettleElement & Record<string, unknown>;
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('whenSettled', () => {
   it('resolves immediately when nothing is pending', async () => {
@@ -73,7 +74,7 @@ describe('whenSettled', () => {
 
     let settled = false;
     void el.whenSettled().then(() => (settled = true));
-    await Promise.resolve();
+    await nextTick();
     expect(settled).toBe(false); // still pending — not connected
     expect(el.reinits).toBe(0);
 

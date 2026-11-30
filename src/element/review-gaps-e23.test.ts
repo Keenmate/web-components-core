@@ -2,16 +2,23 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toEnum, toText } from '../inputs/converters.js';
 import type { Converter, InputDef } from '../inputs/types.js';
-import { consoleLines } from '../logging/console-line.test-util.js';
 import { MOTION_CSS } from '../environment/motion.js';
 import { sharedStateKey } from '../global/shared-state.js';
-import { __resetEnvironment } from '../environment/environment.js';
-import { __resetResponsive } from './responsive.js';
+import {
+  afterRemovalCheck,
+  captureConsole,
+  cleanup,
+  mount,
+  nextTask,
+  nextTick,
+  onCleanup,
+  resetPageState,
+  stubAnimationFrames,
+  stubMatchMedia,
+  uniqueTag,
+} from '../testing/index.js';
 
 // Review 2026-11-03 E-23: element scenarios the suite did not pin yet.
-
-let seq = 0;
-const tagName = (base: string): string => `e23-${base}-${seq++}`;
 
 /** A converter whose `validate` throws (a component bug). */
 const throwingValidate: Converter<unknown> = {
@@ -76,24 +83,20 @@ class Probe extends BlissElement {
 type P = Probe & Record<string, unknown>;
 
 function makeProbe(base: typeof Probe = Probe): P {
-  const tag = tagName('probe');
+  const tag = uniqueTag('e23-probe');
   customElements.define(tag, class extends base {} as unknown as CustomElementConstructor);
   return document.createElement(tag) as unknown as P;
 }
 
-const microtask = (): Promise<void> => new Promise((r) => queueMicrotask(r));
-
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
-  vi.unstubAllGlobals();
+  cleanup();
+  resetPageState();
 });
 
 // ── #2: flush() / release() / destroy() from inside a hook (E-02, E-12) ────────────
 describe('E-23 #2 — re-entrant calls from inside a hook', () => {
-  it('flush() inside update() is a no-op (no recursion)', () => {
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+  it('flush() inside update() is a no-op (no recursion)', async () => {
+    const el = await mount(makeProbe());
     el.onUpdateHook = (self) => self.callFlush();
     el.label = 'a';
     el.flush();
@@ -103,8 +106,7 @@ describe('E-23 #2 — re-entrant calls from inside a hook', () => {
   // E-23 #2 (fixed): #flushNow() used to cancel the microtask before #flush() bailed out on
   // #isApplying, stranding the write.
   it('a write the hook stages before its own flush() still applies on the next microtask', async () => {
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeProbe());
     el.onUpdateHook = (self) => {
       self.onUpdateHook = undefined;
       (self as P).note = 'from-hook';
@@ -113,7 +115,7 @@ describe('E-23 #2 — re-entrant calls from inside a hook', () => {
     el.label = 'a';
     el.flush();
     expect(el.updates).toEqual([{ label: 'a' }]);
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(el.updates).toEqual([{ label: 'a' }, { note: 'from-hook' }]);
   });
 
@@ -145,14 +147,13 @@ describe('E-23 #2 — re-entrant calls from inside a hook', () => {
     expect(el.calls).toEqual(['reinit', 'destroy']);
     await expect(el.whenSettled()).resolves.toBeUndefined();
     await expect(el.whenReady()).resolves.toBeUndefined();
-    await microtask();
+    await nextTick();
     expect(el.isReady).toBe(false);
     expect(el.hasAttribute('ready')).toBe(false);
   });
 
   it('destroy() inside update(): disconnect → destroyCallback; later writes are inert', async () => {
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeProbe());
     el.onUpdateHook = (self) => self.destroy();
     el.label = 'a';
     el.flush();
@@ -166,7 +167,7 @@ describe('E-23 #2 — re-entrant calls from inside a hook', () => {
 // ── #4: event twin assigned before upgrade (E-04) ──────────────────────────────────
 describe('E-23 #4 — onReady assigned before upgrade', () => {
   it('a pre-upgrade el.onReady becomes the twin and is called once', async () => {
-    const tag = tagName('pre-ready');
+    const tag = uniqueTag('e23-pre-ready');
     const el = document.createElement(tag) as unknown as P;
     const onReady = vi.fn();
     el.onReady = onReady;
@@ -195,9 +196,8 @@ describe('E-23 #5 — destroy() before a build could happen', () => {
   });
 
   it('while detached with pending writes: whenSettled() resolves, the writes never apply, a reconnect stays inert', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+    captureConsole(['warn']);
+    const el = await mount(makeProbe());
     el.remove();
     el.label = 'detached';
     el.size = 'big'; // a reinit-level write, held until reconnect
@@ -229,80 +229,60 @@ describe('E-23 #6 — throwing converters on the batch-value, deferred-reflect a
       this.updates.push({ ...partial });
     }
   }
-  const makeBatch = (html?: string): BatchProbe & Record<string, unknown> => {
-    const tag = tagName('batch');
+  const makeBatch = (html?: string): Promise<BatchProbe & Record<string, unknown>> => {
+    const tag = uniqueTag('e23-batch');
     customElements.define(tag, class extends BatchProbe {} as unknown as CustomElementConstructor);
-    if (html) {
-      const host = document.createElement('div');
-      document.body.append(host);
-      host.innerHTML = html.replaceAll('TAG', tag);
-      return host.firstElementChild as unknown as BatchProbe & Record<string, unknown>;
-    }
-    const el = document.createElement(tag) as unknown as BatchProbe & Record<string, unknown>;
-    document.body.append(el as unknown as Node);
-    return el;
+    return mount<BatchProbe & Record<string, unknown>>(html ? html.replaceAll('TAG', tag) : tag);
   };
 
-  it('a batch value whose validate throws is skipped with a warning; the others apply', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = makeBatch();
+  it('a batch value whose validate throws is skipped with a warning; the others apply', async () => {
+    const warn = captureConsole(['warn']);
+    const el = await makeBatch();
     expect(() => el.setProperties({ mode: 'preset' })).not.toThrow();
     expect(el.label).toBe('set');
     expect(el.broken).toBe('');
     expect(el.shown).toBe('b'); // staged, though its attribute could not be written
     expect(el.hasAttribute('shown')).toBe(false);
-    const lines = consoleLines(warn).join('\n');
+    const lines = warn.lines().join('\n');
     expect(lines).toContain('returned an invalid value for "broken"');
     expect(lines).toContain('threw serialising it to attribute shown');
   });
 
-  it('a batch value in markup reflected at connect: a throwing toAttribute does not abort the build', () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = makeBatch('<TAG mode="preset"></TAG>');
+  it('a batch value in markup reflected at connect: a throwing toAttribute does not abort the build', async () => {
+    captureConsole(['warn']);
+    const el = await makeBatch('<TAG mode="preset"></TAG>');
     expect(el.isConnected).toBe(true);
     expect(el.shown).toBe('b');
     expect(el.label).toBe('set');
   });
 
-  it('an invalid reflected attribute in markup (deferred write-back) with a throwing toAttribute: connect still builds', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = makeBatch('<TAG shown="zzz" label="after"></TAG>');
+  it('an invalid reflected attribute in markup (deferred write-back) with a throwing toAttribute: connect still builds', async () => {
+    const warn = captureConsole(['warn']);
+    const el = await makeBatch('<TAG shown="zzz" label="after"></TAG>');
     expect(el.shown).toBe('a');
     expect(el.label).toBe('after');
     expect(el.getAttribute('shown')).toBe('zzz'); // could not be written back — left as it was
-    expect(consoleLines(warn).join('\n')).toContain('threw serialising it to attribute shown');
+    expect(warn.lines().join('\n')).toContain('threw serialising it to attribute shown');
   });
 
-  it('a responsive rule value whose validate throws is skipped with a warning; the other keys apply', () => {
-    vi.stubGlobal('matchMedia', (media: string) => ({
-      media,
-      matches: false,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    try {
-      const el = makeBatch();
-      expect(() => {
-        el.responsiveCallback = () => ({ broken: 'x', label: 'responsive' });
-        el.flush();
-      }).not.toThrow();
-      expect(el.label).toBe('responsive');
-      expect(el.broken).toBe('');
-      expect(consoleLines(warn).join('\n')).toContain('invalid value for "broken" skipped');
-    } finally {
-      document.body.replaceChildren();
-      __resetResponsive();
-      __resetEnvironment();
-    }
+  it('a responsive rule value whose validate throws is skipped with a warning; the other keys apply', async () => {
+    stubMatchMedia();
+    const warn = captureConsole(['warn']);
+    const el = await makeBatch();
+    expect(() => {
+      el.responsiveCallback = () => ({ broken: 'x', label: 'responsive' });
+      el.flush();
+    }).not.toThrow();
+    expect(el.label).toBe('responsive');
+    expect(el.broken).toBe('');
+    expect(warn.lines().join('\n')).toContain('invalid value for "broken" skipped');
   });
 });
 
 // ── #10: whenSettled() when the hook itself stages more writes ─────────────────────
 describe('E-23 #10 — whenSettled() and writes staged by the hook', () => {
   it('a waiter resolves after the flush it awaited; by then the hook\'s own write has been applied too', async () => {
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeProbe());
     el.onUpdateHook = (self) => {
       self.onUpdateHook = undefined;
       (self as P).note = 'chained';
@@ -315,8 +295,7 @@ describe('E-23 #10 — whenSettled() and writes staged by the hook', () => {
   });
 
   it('a waiter taken while the chained write is pending resolves after that write', async () => {
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeProbe());
     let chained: Promise<void> | undefined;
     el.onUpdateHook = (self) => {
       self.onUpdateHook = undefined;
@@ -333,11 +312,10 @@ describe('E-23 #10 — whenSettled() and writes staged by the hook', () => {
 
 // ── #11: the page motion level is not an element subscription (V-10) ──────────────
 describe('E-23 #11 — page-level motion listeners', () => {
-  it('connect / disconnect / destroy never add a page-motion listener (the page level lives on <html>)', () => {
+  it('connect / disconnect / destroy never add a page-motion listener (the page level lives on <html>)', async () => {
     const listenerCount = (): number =>
       (globalThis as unknown as Record<symbol, { listeners: Set<unknown> }>)[Symbol.for(sharedStateKey('motion'))]!.listeners.size;
-    const el = makeProbe();
-    document.body.append(el as unknown as Node);
+    const el = await mount(makeProbe());
     const before = listenerCount();
     const other = document.createElement(el.localName);
     document.body.append(other);
@@ -376,10 +354,10 @@ describe('E-23 #12 — adoptNode into an iframe document', () => {
     expect(hasMotionCss(doc)).toBe(true);
     expect(el.getAttribute('data-motion')).toBe('none');
 
-    await new Promise((r) => setTimeout(r, 30));
+    await afterRemovalCheck();
     expect(el.removed).toBe(0);
     el.remove();
-    await new Promise((r) => setTimeout(r, 30));
+    await afterRemovalCheck();
     expect(el.removed).toBe(1);
   });
 });
@@ -393,16 +371,14 @@ describe('E-23 e2e #3 — removedCallback while the document is hidden', () => {
         this.removed += 1;
       }
     }
-    const raf = vi.fn(() => 1);
-    vi.stubGlobal('requestAnimationFrame', raf);
-    vi.stubGlobal('cancelAnimationFrame', () => {});
+    const frames = stubAnimationFrames();
     const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    onCleanup(() => visibility.mockRestore());
     const el = makeProbe(Watched) as unknown as Watched & P;
     document.body.append(el as unknown as Node);
     el.remove();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(raf).not.toHaveBeenCalled();
+    await nextTask();
+    expect(frames.pending).toBe(0); // no frame requested
     expect(el.removed).toBe(1);
-    visibility.mockRestore();
   });
 });

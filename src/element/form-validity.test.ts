@@ -2,45 +2,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { define } from './define.js';
 import { toBool } from '../inputs/converters.js';
-
-/**
- * jsdom's ElementInternals has no constraint-validation support, so model the
- * browser's: setValidity stores flags + message, the anchor must be a
- * shadow-including descendant, checkValidity fires a cancelable `invalid`.
- */
-function fakeInternals(host: HTMLElement) {
-  let flags: ValidityStateFlags = {};
-  let message = '';
-  const valid = (): boolean => !Object.values(flags).some(Boolean);
-  const internals = {
-    form: null,
-    willValidate: true,
-    get validity() {
-      return { ...flags, valid: valid() } as unknown as ValidityState;
-    },
-    get validationMessage() {
-      return message;
-    },
-    setValidity: vi.fn((next: ValidityStateFlags = {}, msg?: string, anchor?: HTMLElement) => {
-      const invalid = Object.values(next).some(Boolean);
-      if (invalid && !msg) throw new TypeError('message required');
-      if (anchor && !host.contains(anchor) && !host.shadowRoot?.contains(anchor)) {
-        throw new DOMException('anchor', 'NotFoundError');
-      }
-      flags = { ...next };
-      message = invalid ? msg! : '';
-    }),
-    checkValidity: vi.fn(() => {
-      if (valid()) return true;
-      host.dispatchEvent(new Event('invalid', { cancelable: true }));
-      return false;
-    }),
-    reportValidity: vi.fn(() => internals.checkValidity()),
-    ariaRequired: null as string | null,
-    states: new Set<string>(),
-  };
-  return internals;
-}
+import {
+  captureConsole,
+  cleanup,
+  mount,
+  resetPageState,
+  stubElementInternals,
+  type ElementInternalsStub,
+} from '../testing/index.js';
 
 class FormatField extends BlissElement {
   static formAssociated = true;
@@ -60,14 +29,15 @@ class PlainField extends BlissElement {
 }
 define('plain-field-element', PlainField as unknown as CustomElementConstructor);
 
-function make(): { el: FormatField; internals: ReturnType<typeof fakeInternals> } {
+function make(): { el: FormatField; internals: ElementInternalsStub } {
   const el = new FormatField();
-  const internals = fakeInternals(el);
-  vi.spyOn(el, 'attachInternals').mockReturnValue(internals as unknown as ElementInternals);
-  return { el, internals };
+  return { el, internals: stubElementInternals(el) };
 }
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('form validity API (SPEC §6.6)', () => {
   it('reads validity / validationMessage / willValidate through internals', () => {
@@ -85,7 +55,7 @@ describe('form validity API (SPEC §6.6)', () => {
     el.addEventListener('invalid', onInvalid);
 
     el.fail(new Error('boom'), 'The value could not be formatted.');
-    expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'The value could not be formatted.');
+    expect(internals.validityCalls.at(-1)).toEqual([{ customError: true }, 'The value could not be formatted.']);
     expect(el.validity?.valid).toBe(false);
     expect(el.validity?.customError).toBe(true);
     expect(el.validationMessage).toBe('The value could not be formatted.');
@@ -94,7 +64,7 @@ describe('form validity API (SPEC §6.6)', () => {
     expect(onInvalid).toHaveBeenCalledTimes(2);
 
     el.fail(null);
-    expect(internals.setValidity).toHaveBeenLastCalledWith({});
+    expect(internals.validityCalls.at(-1)).toEqual([{}]);
     expect(el.validity?.valid).toBe(true);
     expect(el.validationMessage).toBe('');
     expect(el.checkValidity()).toBe(true);
@@ -115,26 +85,26 @@ describe('form validity API (SPEC §6.6)', () => {
     const inside = document.createElement('input');
     el.appendChild(inside);
     el.fail(new Error('x'), 'msg', inside);
-    expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'msg', inside);
+    expect(internals.validityCalls.at(-1)).toEqual([{ customError: true }, 'msg', inside]);
 
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     const outside = document.createElement('input');
     el.fail(new Error('x'), 'msg', outside);
-    expect(internals.setValidity).toHaveBeenLastCalledWith({ customError: true }, 'msg');
+    expect(internals.validityCalls.at(-1)).toEqual([{ customError: true }, 'msg']);
     expect(el.validity?.customError).toBe(true);
-    expect(warn).toHaveBeenCalled();
+    expect(log.lines('warn').length).toBeGreaterThan(0);
   });
 
   it('is inert on a non-form-associated class (no attachInternals, no-constraint answers)', () => {
     const el = new PlainField();
-    const spy = vi.spyOn(el, 'attachInternals');
+    const internals = stubElementInternals(el);
     el.fail(new Error('x'), 'msg');
     expect(el.validity).toBeUndefined();
     expect(el.validationMessage).toBe('');
     expect(el.willValidate).toBe(false);
     expect(el.checkValidity()).toBe(true);
     expect(el.reportValidity()).toBe(true);
-    expect(spy).not.toHaveBeenCalled();
+    expect(internals.attachCount).toBe(0);
   });
 
   it('degrades when attachInternals is unavailable (SSR / older jsdom)', () => {
@@ -192,18 +162,11 @@ class RequiredFlagField extends FormatField {}
 define('required-flag-field-element', RequiredFlagField as unknown as CustomElementConstructor);
 
 describe('isRequired → valueMissing (SPEC §6.6)', () => {
-  function mount(attrs = ''): { el: RequiredField & Record<string, unknown>; internals: ReturnType<typeof fakeInternals> } {
-    const el = new RequiredField() as RequiredField & Record<string, unknown>;
-    const internals = fakeInternals(el);
-    vi.spyOn(el, 'attachInternals').mockReturnValue(internals as unknown as ElementInternals);
-    for (const name of attrs.split(' ').filter(Boolean)) el.setAttribute(name, '');
-    document.body.append(el);
-    return { el, internals };
-  }
-  afterEach(() => document.body.replaceChildren());
 
   it('required + empty → valueMissing with the component message, aria-required, :state(required); a value clears it', async () => {
-    const { el, internals } = mount('required');
+    const el = new RequiredField() as RequiredField & Record<string, unknown>;
+    const internals = stubElementInternals(el);
+    await mount(el, { attrs: { required: true } });
     await el.whenSettled();
     expect(el.validity?.valueMissing).toBe(true);
     expect(el.validationMessage).toBe('Pick something.');
@@ -216,7 +179,9 @@ describe('isRequired → valueMissing (SPEC §6.6)', () => {
   });
 
   it('toggling isRequired re-evaluates on the flush; not required → valid, no aria-required / state', async () => {
-    const { el, internals } = mount();
+    const el = new RequiredField() as RequiredField & Record<string, unknown>;
+    const internals = stubElementInternals(el);
+    await mount(el);
     await el.whenSettled();
     expect(el.validity?.valid).toBe(true);
     expect(internals.ariaRequired).toBeNull();
@@ -230,7 +195,9 @@ describe('isRequired → valueMissing (SPEC §6.6)', () => {
   });
 
   it('readonly / disabled is never missing (native semantics); the flag returns when it is editable again', async () => {
-    const { el } = mount('required readonly');
+    const el = new RequiredField() as RequiredField & Record<string, unknown>;
+    stubElementInternals(el);
+    await mount(el, { attrs: { required: true, readonly: true } });
     await el.whenSettled();
     expect(el.validity?.valid).toBe(true);
     el.isReadonly = false;
@@ -242,13 +209,15 @@ describe('isRequired → valueMissing (SPEC §6.6)', () => {
   });
 
   it('keeps the other flags (a format error) and passes the anchor', async () => {
-    const { el, internals } = mount('required');
+    const el = new RequiredField() as RequiredField & Record<string, unknown>;
+    const internals = stubElementInternals(el);
+    await mount(el, { attrs: { required: true } });
     const anchor = document.createElement('input');
     el.append(anchor);
     el.anchor = anchor;
     el.setValue([]);
     await el.whenSettled();
-    expect(internals.setValidity).toHaveBeenLastCalledWith({ valueMissing: true }, 'Pick something.', anchor);
+    expect(internals.validityCalls.at(-1)).toEqual([{ valueMissing: true }, 'Pick something.', anchor]);
     (el as unknown as { setFormatError(e: unknown): void }).setFormatError.call(el, new Error('bad'));
     el.setValue(['a']);
     expect(el.validity?.customError).toBe(true);
@@ -256,7 +225,9 @@ describe('isRequired → valueMissing (SPEC §6.6)', () => {
   });
 
   it('the anchor (focus target) gets aria-required when its role supports it; cleared when not required / swapped', async () => {
-    const { el } = mount('required');
+    const el = new RequiredField() as RequiredField & Record<string, unknown>;
+    stubElementInternals(el);
+    await mount(el, { attrs: { required: true } });
     const input = document.createElement('input');
     const button = document.createElement('button');
     el.append(input, button);
@@ -276,9 +247,8 @@ describe('isRequired → valueMissing (SPEC §6.6)', () => {
 
   it('a class without an isRequired row never touches valueMissing (its own flag stays)', async () => {
     const el = new RequiredFlagField();
-    const internals = fakeInternals(el);
-    vi.spyOn(el, 'attachInternals').mockReturnValue(internals as unknown as ElementInternals);
-    document.body.append(el);
+    stubElementInternals(el);
+    await mount(el);
     el.flag('valueMissing', 'Mine.');
     el.setAttribute('data-x', '1');
     (el as unknown as { flush(): void }).flush();

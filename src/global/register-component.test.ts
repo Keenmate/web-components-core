@@ -3,20 +3,16 @@ import { BlissElement } from '../element/bliss-element.js';
 import { createLoggers } from '../logging/create-loggers.js';
 import { getInstances, getConnectedTags } from './instances.js';
 import { registerComponent } from './register-component.js';
-
-let seq = 0;
-/** A fresh tag per test so the global registry / customElements never collide. */
-function freshTag(): string {
-  return `reg-test-${seq++}`;
-}
+import { captureConsole, cleanup, resetPageState, uniqueTag } from '../testing/index.js';
 
 afterEach(() => {
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 describe('registerComponent', () => {
   it('publishes to window.components and auto-defines the element', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     const entry = registerComponent(tag, El as unknown as CustomElementConstructor, {
       config: { name: '@keenmate/x', version: '1.2.3', author: 'KM' },
@@ -33,7 +29,7 @@ describe('registerComponent', () => {
   });
 
   it('shouldAutoDefine:false leaves the element undefined until register()', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     const entry = registerComponent(tag, El as unknown as CustomElementConstructor, {
       config: { name: 'x', version: '0.0.0' },
@@ -45,7 +41,7 @@ describe('registerComponent', () => {
   });
 
   it('flattens a LoggerBundle into logging controls', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     const logging = createLoggers('REGTEST', ['INIT', 'DATA']);
     const spy = vi.spyOn(logging, 'setCategoryLevel');
@@ -63,7 +59,7 @@ describe('registerComponent', () => {
   });
 
   it('omits logging when no bundle is supplied', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     const entry = registerComponent(tag, El as unknown as CustomElementConstructor, {
       config: { name: 'x', version: '1' },
@@ -74,7 +70,7 @@ describe('registerComponent', () => {
 
 describe('live-instance registry', () => {
   it('tracks instances on connect and drops them on disconnect', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     registerComponent(tag, El as unknown as CustomElementConstructor, {
       config: { name: 'x', version: '1' },
@@ -97,8 +93,8 @@ describe('live-instance registry', () => {
   });
 
   it('per-instance logging: enableLogging() makes only that element loud', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const tag = freshTag();
+    const log = captureConsole(['debug', 'log']);
+    const tag = uniqueTag('reg-test');
     // Expose this.log through a tiny method so the test can drive it.
     class El extends BlissElement {
       shout(): void {
@@ -118,23 +114,23 @@ describe('live-instance registry', () => {
 
     a.shout();
     b.shout();
-    expect(spy).not.toHaveBeenCalled(); // type silent, no overrides
+    expect(log.records).toHaveLength(0); // type silent, no overrides
 
     a.enableLogging(); // overlay picks element a
     a.shout();
     b.shout();
-    expect(spy).toHaveBeenCalledOnce(); // only a
+    expect(log.records).toHaveLength(1); // only a
     // Own bundle → the tag is dropped from the instance part (the namespace already names it).
-    expect(spy.mock.calls[0]![0]!).toMatch(/^%c\[PERINST:DATA\]%c #\d+$/);
+    expect(log.records[0]!.args[0]).toMatch(/^%c\[PERINST:DATA\]%c #\d+$/);
 
     a.disableLogging();
     a.shout();
-    expect(spy).toHaveBeenCalledOnce(); // back to silent
+    expect(log.records).toHaveLength(1); // back to silent
   });
 
   it('the instance log label prefers the element id, else a counter', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const tag = freshTag();
+    const log = captureConsole(['debug', 'log']);
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {
       shout(): void {
         this.log.DATA!.debug('hi');
@@ -154,15 +150,15 @@ describe('live-instance registry', () => {
 
     named.enableLogging();
     named.shout();
-    expect(spy.mock.calls[0]![0]!).toBe('%c[LABELID:DATA]%c #country-picker');
+    expect(log.records[0]!.args[0]).toBe('%c[LABELID:DATA]%c #country-picker');
 
     anon.enableLogging();
     anon.shout();
-    expect(spy.mock.calls[1]![0]!).toMatch(/^%c\[LABELID:DATA\]%c #\d+$/);
+    expect(log.records[1]!.args[0]).toMatch(/^%c\[LABELID:DATA\]%c #\d+$/);
   });
 
   it('a DOM move re-tracks the same instance without duplicating it', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     registerComponent(tag, El as unknown as CustomElementConstructor, {
       config: { name: 'x', version: '1' },
@@ -182,7 +178,7 @@ describe('live-instance registry', () => {
 // Review V-02 / V-03 / L-11: every component bundles its own copy of core.
 describe('two copies of core on one page', () => {
   it('getInstances() / getConnectedTags() from another copy see this copy’s elements', async () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     registerComponent(tag, El as unknown as CustomElementConstructor, { config: { name: 'x', version: '1' } });
     const el = document.createElement(tag);
@@ -195,10 +191,10 @@ describe('two copies of core on one page', () => {
   });
 
   it('a second copy registering an already-defined tag keeps the first entry and warns', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = freshTag();
+    const warn = captureConsole(['warn']);
+    const tag = uniqueTag('reg-test');
     class First extends BlissElement {}
-    const logging = createLoggers(`TWICE${seq}`);
+    const logging = createLoggers(`TWICE-${tag}`);
     const first = registerComponent(tag, First as unknown as CustomElementConstructor, { config: { name: 'x', version: '2.0.0' }, logging });
     const el = document.createElement(tag);
     document.body.append(el);
@@ -214,12 +210,11 @@ describe('two copies of core on one page', () => {
     expect(first.version()).toBe('2.0.0');
     expect(first.logging).toBeDefined();
     expect(first.getInstances()).toEqual([el]);
-    expect(warn.mock.calls.some((args) => args.some((x) => String(x).includes('a second copy (version 1.9.0) was ignored')))).toBe(true);
-    warn.mockRestore();
+    expect(warn.records.some((r) => r.args.some((x) => String(x).includes('a second copy (version 1.9.0) was ignored')))).toBe(true);
   });
 
   it('registering the SAME class again still updates the entry (HMR / re-import)', () => {
-    const tag = freshTag();
+    const tag = uniqueTag('reg-test');
     class El extends BlissElement {}
     registerComponent(tag, El as unknown as CustomElementConstructor, { config: { name: 'x', version: '1' } });
     const again = registerComponent(tag, El as unknown as CustomElementConstructor, { config: { name: 'x', version: '1.0.1' } });

@@ -1,15 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { normalizeEventDefs, defaultEventProperty } from './events.js';
-import { consoleLines } from '../logging/console-line.test-util.js';
-
-let seq = 0;
-function freshTag(): string {
-  return `evt-test-${seq++}`;
-}
+import { captureConsole, cleanup, listen, mount, resetPageState, uniqueTag } from '../testing/index.js';
 
 afterEach(() => {
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 describe('normalizeEventDefs', () => {
@@ -35,8 +31,8 @@ describe('normalizeEventDefs', () => {
 });
 
 describe('emit', () => {
-  it('dispatches a bubbling, non-composed CustomEvent by default', () => {
-    const tag = freshTag();
+  it('dispatches a bubbling, non-composed CustomEvent by default', async () => {
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ select: { option: string } }> {
       protected static override events = ['select'];
       fire(o: string): void {
@@ -45,8 +41,7 @@ describe('emit', () => {
     }
     customElements.define(tag, El as unknown as CustomElementConstructor);
 
-    const el = document.createElement(tag) as unknown as El;
-    document.body.append(el as unknown as Node);
+    const el = await mount<El>(tag);
     const outer = vi.fn();
     document.body.addEventListener('select', outer); // bubbles → reaches ancestor
 
@@ -58,8 +53,8 @@ describe('emit', () => {
     expect(evt.composed).toBe(false);
   });
 
-  it('applies per-event dispatch overrides from the table', () => {
-    const tag = freshTag();
+  it('applies per-event dispatch overrides from the table', async () => {
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ ping: undefined }> {
       protected static override events = [{ name: 'ping', bubbles: false }];
       fire(): void {
@@ -68,8 +63,7 @@ describe('emit', () => {
     }
     customElements.define(tag, El as unknown as CustomElementConstructor);
 
-    const el = document.createElement(tag) as unknown as El;
-    document.body.append(el as unknown as Node);
+    const el = await mount<El>(tag);
     const onEl = vi.fn();
     const onBody = vi.fn();
     el.addEventListener('ping', onEl);
@@ -82,8 +76,8 @@ describe('emit', () => {
 });
 
 describe('managed on<Name> handler property', () => {
-  it('assigning a handler makes it the on* twin: called with the detail, before the DOM event, same object', () => {
-    const tag = freshTag();
+  it('assigning a handler makes it the on* twin: called with the detail, before the DOM event, same object', async () => {
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ select: { option: string } }> {
       protected static override events = ['select'];
       fire(o: string): void {
@@ -92,8 +86,7 @@ describe('managed on<Name> handler property', () => {
     }
     customElements.define(tag, El as unknown as CustomElementConstructor);
 
-    const el = document.createElement(tag) as unknown as El & { onSelect: ((d: unknown) => void) | null };
-    document.body.append(el as unknown as Node);
+    const el = await mount<El & { onSelect: ((d: unknown) => void) | null }>(tag);
 
     const order: string[] = [];
     const handler = vi.fn(() => order.push('twin'));
@@ -108,9 +101,9 @@ describe('managed on<Name> handler property', () => {
     expect(el.onSelect).toBe(handler); // getter returns the assigned twin
   });
 
-  it('a throwing twin is logged and the DOM event still fires', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const tag = freshTag();
+  it('a throwing twin is logged and the DOM event still fires', async () => {
+    const log = captureConsole(['error']);
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ select: { option: string } }> {
       protected static override events = ['select'];
       fire(): void {
@@ -118,8 +111,7 @@ describe('managed on<Name> handler property', () => {
       }
     }
     customElements.define(tag, El as unknown as CustomElementConstructor);
-    const el = document.createElement(tag) as unknown as El & { onSelect: unknown };
-    document.body.append(el as unknown as Node);
+    const el = await mount<El & { onSelect: unknown }>(tag);
     el.onSelect = () => {
       throw new Error('boom');
     };
@@ -127,12 +119,11 @@ describe('managed on<Name> handler property', () => {
     el.addEventListener('select', listener);
     el.fire();
     expect(listener).toHaveBeenCalledOnce();
-    expect(error).toHaveBeenCalledOnce();
-    error.mockRestore();
+    expect(log.lines('error')).toHaveLength(1);
   });
 
-  it('reassigning replaces the previous listener; null removes it', () => {
-    const tag = freshTag();
+  it('reassigning replaces the previous listener; null removes it', async () => {
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ select: undefined }> {
       protected static override events = ['select'];
       fire(): void {
@@ -141,8 +132,7 @@ describe('managed on<Name> handler property', () => {
     }
     customElements.define(tag, El as unknown as CustomElementConstructor);
 
-    const el = document.createElement(tag) as unknown as El & { onSelect: ((e: Event) => void) | null };
-    document.body.append(el as unknown as Node);
+    const el = await mount<El & { onSelect: ((e: Event) => void) | null }>(tag);
 
     const first = vi.fn();
     const second = vi.fn();
@@ -160,8 +150,8 @@ describe('managed on<Name> handler property', () => {
 
   // Review I-13.
   it('assigning something that is not a function warns and keeps the handler', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = freshTag();
+    const log = captureConsole(['warn']);
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ select: undefined }> {
       protected static override events = ['select'];
     }
@@ -171,12 +161,11 @@ describe('managed on<Name> handler property', () => {
     el.onSelect = handler;
     el.onSelect = 'doSomething()';
     expect(el.onSelect).toBe(handler);
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(log.lines('warn').length).toBeGreaterThan(0);
   });
 
-  it('property:false exposes the event with no managed property', () => {
-    const tag = freshTag();
+  it('property:false exposes the event with no managed property', async () => {
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ internal: undefined }> {
       protected static override events = [{ name: 'internal', property: false as const }];
     }
@@ -204,17 +193,11 @@ describe('component context on event details', () => {
       else this.emit('ready');
     }
   }
-  const tag = freshTag();
+  const tag = uniqueTag('evt-test');
   customElements.define(tag, El as unknown as CustomElementConstructor);
 
-  function make(): El {
-    const el = document.createElement(tag) as unknown as El;
-    document.body.append(el as unknown as Node);
-    return el;
-  }
-
-  it('attaches controller + element non-enumerable, extras enumerable', () => {
-    const el = make();
+  it('attaches controller + element non-enumerable, extras enumerable', async () => {
+    const el = await mount<El>(tag);
     const listener = vi.fn();
     el.addEventListener('select', listener);
     el.fire({ option: 'a' });
@@ -229,16 +212,16 @@ describe('component context on event details', () => {
     expect(JSON.parse(JSON.stringify(detail))).toEqual({ option: 'a', presentation: 'floating', isFullscreen: false });
   });
 
-  it('a field the detail already has wins over the component-wide extra', () => {
-    const el = make();
+  it('a field the detail already has wins over the component-wide extra', async () => {
+    const el = await mount<El>(tag);
     const listener = vi.fn();
     el.addEventListener('select', listener);
     el.fire({ option: 'a', presentation: 'fullscreen' });
     expect((listener.mock.calls[0]![0] as CustomEvent).detail.presentation).toBe('fullscreen');
   });
 
-  it('an event without a detail still carries the context', () => {
-    const el = make();
+  it('an event without a detail still carries the context', async () => {
+    const el = await mount<El>(tag);
     const listener = vi.fn();
     el.addEventListener('ready', listener);
     el.fire();
@@ -247,8 +230,8 @@ describe('component context on event details', () => {
     expect(detail.controller.ping()).toBe('pong');
   });
 
-  it('the caller\'s plain-object detail is never mutated; a re-emit gets fresh extras', () => {
-    const el = make();
+  it('the caller\'s plain-object detail is never mutated; a re-emit gets fresh extras', async () => {
+    const el = await mount<El>(tag);
     const listener = vi.fn();
     el.addEventListener('select', listener);
     const data = { option: 'a' };
@@ -262,8 +245,8 @@ describe('component context on event details', () => {
     expect(second.isFullscreen).toBe(true);
   });
 
-  it('the copy keeps non-enumerable fields and getters the detail already had', () => {
-    const el = make();
+  it('the copy keeps non-enumerable fields and getters the detail already had', async () => {
+    const el = await mount<El>(tag);
     const listener = vi.fn();
     el.addEventListener('select', listener);
     const own = {};
@@ -278,8 +261,8 @@ describe('component context on event details', () => {
     expect(Object.keys(got)).toEqual(['option', 'presentation', 'isFullscreen']);
   });
 
-  it('the on<Name> twin and the event get the same (copied) object', () => {
-    const el = make() as El & { onSelect?: (d: unknown) => void };
+  it('the on<Name> twin and the event get the same (copied) object', async () => {
+    const el = (await mount<El>(tag)) as El & { onSelect?: (d: unknown) => void };
     const seen: unknown[] = [];
     el.onSelect = (d) => seen.push(d);
     el.addEventListener('select', (e) => seen.push((e as CustomEvent).detail));
@@ -288,8 +271,8 @@ describe('component context on event details', () => {
     expect(seen[0]).toBe(seen[1]);
   });
 
-  it('a frozen detail is copied, not mutated', () => {
-    const el = make();
+  it('a frozen detail is copied, not mutated', async () => {
+    const el = await mount<El>(tag);
     const listener = vi.fn();
     el.addEventListener('select', listener);
     const frozen = Object.freeze({ option: 'f' });
@@ -301,7 +284,7 @@ describe('component context on event details', () => {
   });
 
   it('controller is undefined for a component without createController', () => {
-    const t = freshTag();
+    const t = uniqueTag('evt-test');
     class Plain extends BlissElement {}
     customElements.define(t, Plain as unknown as CustomElementConstructor);
     const el = document.createElement(t) as unknown as Plain;
@@ -310,8 +293,8 @@ describe('component context on event details', () => {
 });
 
 describe('on() typed subscription', () => {
-  it('adds a listener and returns an unsubscribe', () => {
-    const tag = freshTag();
+  it('adds a listener and returns an unsubscribe', async () => {
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement<{ change: { n: number } }> {
       protected static override events = ['change'];
       fire(n: number): void {
@@ -323,8 +306,7 @@ describe('on() typed subscription', () => {
     }
     customElements.define(tag, El as unknown as CustomElementConstructor);
 
-    const el = document.createElement(tag) as unknown as El;
-    document.body.append(el as unknown as Node);
+    const el = await mount<El>(tag);
     const handler = vi.fn();
     const off = el.listen(handler);
     el.fire(1);
@@ -344,34 +326,28 @@ describe('runCallback', () => {
       return this.runCallback('beforeSelectCallback', ctx, opts);
     }
   }
-  const hostTag = freshTag();
+  const hostTag = uniqueTag('evt-test');
   customElements.define(hostTag, Host as unknown as CustomElementConstructor);
 
-  function makeHost(): Host & { beforeSelectCallback?: unknown } {
-    const el = document.createElement(hostTag) as unknown as Host & { beforeSelectCallback?: unknown };
-    document.body.append(el as unknown as Node);
-    return el;
-  }
-
   it('returns whenUnset when no callback is set', async () => {
-    const el = makeHost();
+    const el = await mount<Host & { beforeSelectCallback?: unknown }>(hostTag);
     await expect(el.run({}, { whenUnset: { action: 'accept' } })).resolves.toEqual({ action: 'accept' });
   });
 
   it('calls the callback with a single ctx and normalizes a sync result', async () => {
-    const el = makeHost();
+    const el = await mount<Host & { beforeSelectCallback?: unknown }>(hostTag);
     el.beforeSelectCallback = (ctx: { date: number }) => ({ action: 'adjust', date: ctx.date + 1 });
     await expect(el.run({ date: 1 }, { whenUnset: { action: 'accept' } })).resolves.toEqual({ action: 'adjust', date: 2 });
   });
 
   it('awaits an async (Promise) result', async () => {
-    const el = makeHost();
+    const el = await mount<Host & { beforeSelectCallback?: unknown }>(hostTag);
     el.beforeSelectCallback = async () => ({ action: 'block' });
     await expect(el.run({}, { whenUnset: { action: 'accept' } })).resolves.toEqual({ action: 'block' });
   });
 
   it('routes a throw to errorCallback when provided', async () => {
-    const el = makeHost();
+    const el = await mount<Host & { beforeSelectCallback?: unknown }>(hostTag);
     el.beforeSelectCallback = () => {
       throw new Error('boom');
     };
@@ -381,7 +357,7 @@ describe('runCallback', () => {
   });
 
   it('re-throws when no errorCallback is given (no silent swallow)', async () => {
-    const el = makeHost();
+    const el = await mount<Host & { beforeSelectCallback?: unknown }>(hostTag);
     el.beforeSelectCallback = () => {
       throw new Error('boom');
     };
@@ -391,8 +367,8 @@ describe('runCallback', () => {
 
 describe('event-table lint (warn-only)', () => {
   it('warns on uppercase names, duplicates, and property/input collisions', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const tag = freshTag();
+    const log = captureConsole(['warn']);
+    const tag = uniqueTag('evt-test');
     class El extends BlissElement {
       protected static override inputs = [{ configKey: 'onSelect', on: 'none' as const }];
       protected static override events = ['Select', 'change', 'change', 'select', 'copy', 'pointerdown'];
@@ -400,13 +376,12 @@ describe('event-table lint (warn-only)', () => {
     customElements.define(tag, El as unknown as CustomElementConstructor);
     document.body.append(document.createElement(tag)); // construct → validate once
 
-    const messages = consoleLines(warn);
+    const messages = log.lines('warn');
     expect(messages.join('\n')).toMatch(/event "Select" should be lowercase/);
     expect(messages.join('\n')).toMatch(/duplicate event "change"/);
     expect(messages.join('\n')).toMatch(/property "onSelect" collides with an input configKey/);
     expect(messages.join('\n')).toMatch(/event "copy" reuses a composed native event name/);
     expect(messages.join('\n')).toMatch(/event "pointerdown" reuses a composed native event name/);
     expect(messages.join('\n')).not.toMatch(/event "change" reuses/);
-    warn.mockRestore();
   });
 });

@@ -1,24 +1,22 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from '../element/bliss-element.js';
 import { createLoggers } from '../logging/create-loggers.js';
 import { registerComponent } from './register-component.js';
+import { cleanup, resetPageState, uniqueTag } from '../testing/index.js';
 
 // Review 2026-11-03 V-19 #5 (global test gaps). Cross-copy getInstances / getConnectedTags (V-02)
 // and the same tag from two copies (V-03) are in register-component.test.ts ('two copies of core on one page').
 
-let seq = 0;
-const freshTag = (): string => `gap-reg-${seq++}`;
-
 afterEach(() => {
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 describe('V-19 #5 — registerComponent with an existing NON-object window.components[tag]', () => {
   it.each([['a string', 'oops'], ['a number', 42], ['true', true], ['a function', () => 'x']])(
     '%s is replaced by the full registry entry',
     (_label, value) => {
-      const tag = freshTag();
+      const tag = uniqueTag('gap-reg');
       window.components ??= {};
       (window.components as Record<string, unknown>)[tag] = value;
       class El extends BlissElement {}
@@ -39,11 +37,11 @@ describe('V-19 #5 — registerComponent after the page replaced window.component
     const original = window.components;
     try {
       (window as { components?: unknown }).components = { motion: 'none' }; // a plain value, set before re-publish
-      const tag = freshTag();
+      const tag = uniqueTag('gap-reg');
       class El extends BlissElement {}
       const entry = registerComponent(tag, El as unknown as CustomElementConstructor, {
         config: { name: 'x', version: '1' },
-        logging: createLoggers(`GAPREG${seq}`),
+        logging: createLoggers(`GAPREG-${tag}`),
       });
       const components = window.components!;
       expect(components[tag]).toBe(entry);

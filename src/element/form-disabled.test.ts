@@ -1,8 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { define } from './define.js';
 import { toBool } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
+import { captureConsole, cleanup, mount, resetPageState } from '../testing/index.js';
 
 class FieldElement extends BlissElement {
   static formAssociated = true;
@@ -31,12 +32,12 @@ type Field = FieldElement & { isDisabled: boolean; isWide: boolean };
 
 describe('fieldset disabled (formDisabledCallback)', () => {
   afterEach(() => {
-    document.body.innerHTML = '';
+    cleanup();
+    resetPageState();
   });
 
-  it('merges a disabled fieldset with the isDisabled input; the fieldset never writes el.isDisabled', () => {
-    const el = document.createElement('form-disabled-element') as Field;
-    document.body.appendChild(el);
+  it('merges a disabled fieldset with the isDisabled input; the fieldset never writes el.isDisabled', async () => {
+    const el = await mount<Field>('form-disabled-element');
     expect(el.effective).toBe(false);
     el.formDisabledCallback(true);
     expect(el.fromFieldset).toBe(true);
@@ -49,8 +50,7 @@ describe('fieldset disabled (formDisabledCallback)', () => {
   });
 
   it('fires disabledChanged only on a flip of the merged state', async () => {
-    const el = document.createElement('form-disabled-element') as Field;
-    document.body.appendChild(el);
+    const el = await mount<Field>('form-disabled-element');
     el.isDisabled = true;
     await el.whenSettled();
     expect(el.flips).toEqual([true]);
@@ -82,9 +82,8 @@ describe('fieldset disabled (formDisabledCallback)', () => {
     expect(el.flips).toEqual([]);
   });
 
-  it('a change while detached is reported at reconnect', () => {
-    const el = document.createElement('form-disabled-element') as Field;
-    document.body.appendChild(el);
+  it('a change while detached is reported at reconnect', async () => {
+    const el = await mount<Field>('form-disabled-element');
     el.remove();
     el.formDisabledCallback(true);
     expect(el.flips).toEqual([]);
@@ -165,7 +164,7 @@ describe('fieldset disabled (formDisabledCallback)', () => {
   });
 
   it('warns when a form-associated element declares a non-reflecting disabled input', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['warn']);
     class Bad extends BlissElement {
       static formAssociated = true;
       protected static override inputs: readonly InputDef[] = [
@@ -174,7 +173,6 @@ describe('fieldset disabled (formDisabledCallback)', () => {
     }
     define('form-disabled-bad-element', Bad as unknown as CustomElementConstructor);
     document.createElement('form-disabled-bad-element');
-    expect(warn.mock.calls.some((c) => c.join(' ').includes('must have shouldReflect:true'))).toBe(true);
-    warn.mockRestore();
+    expect(log.records.some((r) => r.args.join(' ').includes('must have shouldReflect:true'))).toBe(true);
   });
 });

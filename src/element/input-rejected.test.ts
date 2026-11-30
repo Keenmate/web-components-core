@@ -3,6 +3,7 @@ import { BlissElement, INPUT_REJECTED_EVENT, type InputRejection } from './bliss
 import { define } from './define.js';
 import { toEnum, toInt, toObject } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
+import { captureConsole, cleanup, mount, resetPageState, type ConsoleCapture } from '../testing/index.js';
 
 // `input-rejected` (SPEC §6): a refused write is reported to the page, not only logged —
 // a wrapper (Svelte / React / LiveView) can surface it or revert its own bound value.
@@ -20,26 +21,21 @@ define('rejecting-element', RejectingElement as unknown as CustomElementConstruc
 
 type El = RejectingElement & { limit: number; size: string; labels: Record<string, string> | null | undefined; icons: Record<string, string> | undefined; theme: Record<string, string> | undefined; onInputRejected: ((d: InputRejection) => void) | null };
 
-function make(): El {
-  const el = document.createElement('rejecting-element') as unknown as El;
-  document.body.append(el as unknown as Node);
-  return el;
-}
-
 /** The plain data of an event detail (the non-enumerable controller / element are left out). */
 const data = (detail: unknown) => ({ ...(detail as object) });
 
 describe('input-rejected', () => {
+  let log: ConsoleCapture;
   beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    log = captureConsole(['warn']);
   });
   afterEach(() => {
-    vi.restoreAllMocks();
-    document.body.replaceChildren();
+    cleanup();
+    resetPageState();
   });
 
-  it('an invalid attribute fires it synchronously, with the reason and the kept value', () => {
-    const el = make();
+  it('an invalid attribute fires it synchronously, with the reason and the kept value', async () => {
+    const el = await mount<El>('rejecting-element');
     const seen: unknown[] = [];
     el.addEventListener(INPUT_REJECTED_EVENT, (e) => seen.push(data((e as CustomEvent).detail)));
     el.setAttribute('limit', 'abc');
@@ -52,7 +48,7 @@ describe('input-rejected', () => {
   // nullable toText / toInt / toEnum and toFunction) — `el.labels = null` clears the labels without a warning. With a
   // default map (converter `default` or row `default`) null stays refused: kept + reported; undefined resets.
   it('a toObject input with no default: null clears it (no warning, no input-rejected)', async () => {
-    const el = make();
+    const el = await mount<El>('rejecting-element');
     const seen: unknown[] = [];
     el.addEventListener(INPUT_REJECTED_EVENT, (e) => seen.push(data((e as CustomEvent).detail)));
     el.labels = { 'buttons.ok': 'Dobře' };
@@ -60,11 +56,11 @@ describe('input-rejected', () => {
     await el.whenSettled();
     expect(el.labels).toBeNull();
     expect(seen).toEqual([]);
-    expect(console.warn).not.toHaveBeenCalled();
+    expect(log.lines('warn')).toEqual([]);
   });
 
   it('a toObject input with a default map: null is refused (kept + reported); undefined resets to the default', async () => {
-    const el = make();
+    const el = await mount<El>('rejecting-element');
     const seen: unknown[] = [];
     el.addEventListener(INPUT_REJECTED_EVENT, (e) => seen.push(data((e as CustomEvent).detail)));
     for (const key of ['icons', 'theme'] as const) {
@@ -80,11 +76,11 @@ describe('input-rejected', () => {
       { configKey: 'icons', value: null, kept: { a: 'x' }, source: 'property' },
       { configKey: 'theme', value: null, kept: { a: 'x' }, source: 'property' },
     ]);
-    expect(console.warn).toHaveBeenCalled();
+    expect(log.lines('warn').length).toBeGreaterThan(0);
   });
 
-  it('an invalid property fires it before the assignment returns; the twin gets the same detail', () => {
-    const el = make();
+  it('an invalid property fires it before the assignment returns; the twin gets the same detail', async () => {
+    const el = await mount<El>('rejecting-element');
     const twin = vi.fn();
     el.onInputRejected = twin;
     let fromEvent: unknown;
@@ -96,8 +92,8 @@ describe('input-rejected', () => {
     expect(fromEvent).toBe(twin.mock.calls[0]![0]);
   });
 
-  it('bubbles, is not composed, and carries the element', () => {
-    const el = make();
+  it('bubbles, is not composed, and carries the element', async () => {
+    const el = await mount<El>('rejecting-element');
     let event: CustomEvent | undefined;
     document.body.addEventListener(INPUT_REJECTED_EVENT, (e) => (event = e as CustomEvent));
     el.size = 'xl';
@@ -106,8 +102,8 @@ describe('input-rejected', () => {
     expect(event?.detail.element).toBe(el);
   });
 
-  it('a valid write, a removal and an undefined reset fire nothing', () => {
-    const el = make();
+  it('a valid write, a removal and an undefined reset fire nothing', async () => {
+    const el = await mount<El>('rejecting-element');
     const listener = vi.fn();
     el.addEventListener(INPUT_REJECTED_EVENT, listener);
     el.setAttribute('limit', '7');
@@ -117,8 +113,8 @@ describe('input-rejected', () => {
     expect(listener).not.toHaveBeenCalled();
   });
 
-  it('core-declared properties report too (motion attribute and property, responsive)', () => {
-    const el = make();
+  it('core-declared properties report too (motion attribute and property, responsive)', async () => {
+    const el = await mount<El>('rejecting-element');
     const seen: InputRejection[] = [];
     el.addEventListener(INPUT_REJECTED_EVENT, (e) => seen.push((e as CustomEvent).detail));
     el.setAttribute('motion', 'fast');
@@ -151,22 +147,23 @@ describe('input-rejected', () => {
 });
 
 describe('setProperties() returns what it refused', () => {
+  let log: ConsoleCapture;
   beforeEach(() => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    log = captureConsole(['warn']);
   });
   afterEach(() => {
-    vi.restoreAllMocks();
-    document.body.replaceChildren();
+    cleanup();
+    resetPageState();
   });
 
-  it('[] when everything applies', () => {
-    const el = make();
+  it('[] when everything applies', async () => {
+    const el = await mount<El>('rejecting-element');
     expect(el.setProperties({ limit: 5, size: 'lg' })).toEqual([]);
     expect(el.limit).toBe(5);
   });
 
-  it('invalid values and unknown keys, in order; the valid ones still apply; each also fires the event', () => {
-    const el = make();
+  it('invalid values and unknown keys, in order; the valid ones still apply; each also fires the event', async () => {
+    const el = await mount<El>('rejecting-element');
     const listener = vi.fn();
     el.addEventListener(INPUT_REJECTED_EVENT, listener);
     const rejected = el.setProperties({ limit: 'abc', size: 'lg', colour: 'red', motion: 'turbo' });
@@ -179,8 +176,8 @@ describe('setProperties() returns what it refused', () => {
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
-  it('a nested setProperties() (from a listener) returns its own rejections only', () => {
-    const el = make();
+  it('a nested setProperties() (from a listener) returns its own rejections only', async () => {
+    const el = await mount<El>('rejecting-element');
     let inner: InputRejection[] | undefined;
     let isNested = false;
     el.addEventListener(INPUT_REJECTED_EVENT, () => {
