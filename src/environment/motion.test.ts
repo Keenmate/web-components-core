@@ -189,7 +189,11 @@ describe('adoptMotionStyles — page-level data-motion', () => {
     const inner = document.createElement('span');
     host.attachShadow({ mode: 'open' }).append(inner);
     adoptMotionStyles(inner);
-    const inDocument = [...document.querySelectorAll('style')].some((s) => s.textContent === MOTION_CSS);
+    // jsdom 31 adopts a constructable sheet; the `<style>` fallback is accepted too.
+    const sheetText = (sheet: CSSStyleSheet): string => [...sheet.cssRules].map((r) => r.cssText).join(' ');
+    const inDocument =
+      [...document.querySelectorAll('style')].some((s) => s.textContent === MOTION_CSS) ||
+      document.adoptedStyleSheets.some((sheet) => sheetText(sheet).includes('data-motion'));
     expect(inDocument).toBe(true);
   });
 });

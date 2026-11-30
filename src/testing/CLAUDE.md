@@ -15,7 +15,7 @@ the `PAGE_STATE` coverage table).
 per-tag setting, a module-level `__reset*` hook, a localStorage writer): add its reset to `PAGE_STATE`
 (or the key to `NOT_PAGE_STATE` with the reason) — `page-state.test.ts` scans the sources and fails otherwise.
 
-The suite runs under jsdom AND happy-dom (`vitest.workspace.ts`; happy-dom ^20 like web-grid). happy-dom
+The suite runs under jsdom AND happy-dom (`test.projects` in `vitest.config.ts`; happy-dom ^21, the devkit range). happy-dom
 quirk: `customElements.upgrade()` is a no-op (a detached element upgrades on connect).
 
 `BlissElement.whenSettled()` / `flush()` are documented in the root `CLAUDE.md`.

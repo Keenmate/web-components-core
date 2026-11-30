@@ -73,8 +73,10 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-const sheet = () => shadow.querySelector<HTMLElement>('.km-menu-sheet');
-const backdrop = () => shadow.querySelector<HTMLElement>('.km-menu-sheet-backdrop');
+// The open sheet / backdrop: a closed one stays in the DOM while its exit animation runs
+// (jsdom 31 applies the menu CSS, so animateOut() waits like a browser).
+const sheet = () => shadow.querySelector<HTMLElement>('.km-menu-sheet:not(.km-menu-sheet--closing)');
+const backdrop = () => shadow.querySelector<HTMLElement>('.km-menu-sheet-backdrop:not(.km-menu-sheet-backdrop--closing)');
 const levels = () => Array.from(shadow.querySelectorAll<HTMLElement>('.km-menu'));
 const visibleLevel = () => levels().find((l) => !l.hidden)!;
 const byId = (id: string) => shadow.querySelector<HTMLElement>(`.km-menu__item[data-id="${id}"]`)!;

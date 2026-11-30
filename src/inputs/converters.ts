@@ -313,8 +313,9 @@ function isCssLength(value: string, allowNegative: boolean): boolean {
   if (!allowNegative && v.startsWith('-')) return false;
   if (v === '0' || v === '+0' || v === '-0') return true;
   const supports = cssSupports();
-  // `width` takes every length / percentage / math function; keywords (`auto`) are handled by the caller.
-  if (supports) return supports('width', v) && !/^[a-z-]+$/i.test(v);
+  // `width` takes every length / percentage / math function but no negative; `margin-left` takes
+  // the same plus negatives. Keywords (`auto`) are handled by the caller.
+  if (supports) return supports(allowNegative ? 'margin-left' : 'width', v) && !/^[a-z-]+$/i.test(v);
   return CSS_LENGTH.test(v) || CSS_MATH.test(v);
 }
 

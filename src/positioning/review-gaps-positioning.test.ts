@@ -284,6 +284,7 @@ describe('createTooltip — D-29 gaps', () => {
     vi.useFakeTimers();
     const t = trigger();
     const tip = createTooltip({ trigger: t, content: 'hi', delay: { hide: 150 } });
+    tip.element.style.transitionDuration = '0s'; // no exit fade (jsdom 31 applies TOOLTIP_CSS) — tooltip-motion.test.ts covers it
     t.dispatchEvent(new MouseEvent('mouseenter'));
     expect(tip.isVisible).toBe(true);
     t.dispatchEvent(new MouseEvent('mouseleave'));

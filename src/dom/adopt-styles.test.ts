@@ -1,9 +1,20 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { adoptStyles, createStyleElement } from './adopt-styles.js';
 import { cleanup, resetPageState } from '../testing/index.js';
 
-// jsdom has no constructable-stylesheet support, so these exercise the <style>
-// fallback path (the observable behavior is identical either way).
+// jsdom 31 constructs + adopts sheets, so the `<style>` fallback (the observable behaviour
+// is identical either way) is forced: a `CSSStyleSheet` that can't `replaceSync` fails the
+// once-per-window probe, as in a browser without constructable stylesheets.
+function withoutConstructableSheets(): void {
+  vi.stubGlobal(
+    'CSSStyleSheet',
+    class {
+      replaceSync(): void {
+        throw new TypeError('constructable stylesheets unsupported');
+      }
+    },
+  );
+}
 
 function shadow(): ShadowRoot {
   const host = document.createElement('div');
@@ -17,6 +28,9 @@ afterEach(() => {
 });
 
 describe('adoptStyles', () => {
+  beforeEach(withoutConstructableSheets);
+  afterEach(() => vi.unstubAllGlobals());
+
   it('injects the CSS into the root', () => {
     const root = shadow();
     adoptStyles(root, '.a { color: red }');
@@ -60,6 +74,7 @@ describe('adoptStyles — re-adoption and the constructable path', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('fallback: a <style> removed by a re-render is added again', () => {
+    withoutConstructableSheets();
     const root = shadow();
     adoptStyles(root, '.a {}');
     root.replaceChildren(); // the component re-rendered its shadow root
@@ -67,7 +82,7 @@ describe('adoptStyles — re-adoption and the constructable path', () => {
     expect(root.querySelectorAll('style')).toHaveLength(1);
   });
 
-  /** A minimal constructable sheet + an adoptedStyleSheets slot on the root (jsdom has neither). */
+  /** A minimal, inspectable constructable sheet + a plain-array adoptedStyleSheets slot on the root. */
   function constructableRoot(): ShadowRoot & { adoptedStyleSheets: CSSStyleSheet[] } {
     class FakeSheet {
       css = '';

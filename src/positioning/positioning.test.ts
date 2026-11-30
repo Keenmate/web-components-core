@@ -416,6 +416,7 @@ describe('createTooltip', () => {
     const trigger = document.createElement('button');
     document.body.append(trigger);
     const tip = createTooltip({ trigger, content: 'hi', cssClass: 'tt' });
+    tip.element.style.transitionDuration = '0s'; // no exit fade (jsdom 31 applies TOOLTIP_CSS) — tooltip-motion.test.ts covers it
 
     trigger.dispatchEvent(new MouseEvent('mouseenter'));
     await Promise.resolve();

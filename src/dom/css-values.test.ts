@@ -45,10 +45,10 @@ describe('css values', () => {
     expect(readScrollBehavior(el('--base-scroll-behavior: auto'), '--xx-scroll-behavior')).toBe('auto');
   });
 
-  it('readCssLengthPx falls back without the property or without layout (jsdom)', () => {
+  it('readCssLengthPx falls back without the property; without layout it reads the computed width (jsdom)', () => {
     expect(readCssLengthPx(el(''), '--xx-h', 24)).toBe(24);
     const host = el('--xx-h: 2rem');
-    expect(readCssLengthPx(host, '--xx-h', 7)).toBe(7); // jsdom: no layout
+    expect(readCssLengthPx(host, '--xx-h', 7)).toBe(32); // jsdom: no layout → computed var() width, 2rem = 32px
     expect(host.childElementCount).toBe(0); // probe removed
   });
 });

@@ -61,12 +61,12 @@ describe('createLayer', () => {
     section.dir = 'rtl';
     const host = document.createElement('div');
     host.style.fontFamily = 'monospace';
-    host.style.lineHeight = '2';
+    host.style.lineHeight = '24px'; // a length: jsdom 31 resolves a bare number to px, as browsers do
     section.append(host);
     document.body.append(section);
     const layer = createLayer(host);
     expect(layer.layer.style.fontFamily).toBe('monospace');
-    expect(layer.layer.style.lineHeight).toBe('2');
+    expect(layer.layer.style.lineHeight).toBe('24px');
     expect(layer.layer.dir).toBe('rtl');
     section.dir = 'ltr';
     layer.reconcileTheme();

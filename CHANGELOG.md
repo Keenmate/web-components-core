@@ -13,7 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `onCleanup(fn)`; waits `nextTask()`, `wait(ms)`, `afterRemovalCheck()`, `nextTick(count)`; environment stubs
   `stubMatchMedia`, `stubViewport`, `stubResizeObserver` + `setElementSize`, `stubAnimationFrames`, `stubClipboard`,
   `stubElementInternals` (each restored by `cleanup()`); `runConverter(converter, raw)` → `{ value, isInvalid, reason }`.
-  Its own suite runs under jsdom AND happy-dom (`vitest.workspace.ts`, happy-dom ^20 devDependency).
+  Its own suite runs under jsdom AND happy-dom (`test.projects` in `vitest.config.ts`).
 - `resetPageState()` now covers ALL page-wide core state: also the page `renderLoadingCallback` / `renderIconCallback` /
   `icons` / `motion` / `shouldHoistImports`, every `window.components[tag]` setting (`responsive*`, `customStyles`,
   `getCustomStylesCallback`, `shouldHoistImports`, type logging levels), `km-state:*` / `km-log:*` storage, the phone
@@ -106,6 +106,8 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 - `observeTextInput`: Firefox's duplicate `input` after `compositionend` is dropped even when the callback rewrote
   the field (web-commandpalette turning a typed `:p ` prefix into a context chip searched twice). The duplicate is
   the same-task `input` whose value is the composed one, the value the callback left, or an `insertCompositionText`.
+- `toCssLength({ allowNegative: true })`: a negative length (`"-4px"`) is accepted where `CSS.supports` exists (it was
+  checked against `width`, which takes no negative; now `margin-left`).
 - `scrollIntoContainer` docs: `behavior: 'auto'` follows the container's CSS `scroll-behavior` (animates in a
   `smooth` one) — use `'instant'` to position a list that just opened.
 
@@ -118,6 +120,12 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 - Docs: README browser floor Chrome / Edge 123+, Firefox 128+, Safari 18+ (the standalone colour fallbacks use
   `oklch(from …)` and `light-dark()`, the floor of `@keenmate/base-css-variables` 2.x).
 - Docs: SPEC `runSafely` / `dispatchToListeners` (§12.1) and `deepClosest` / `isDeepInside` (§12.20) described.
+- Dev: test / build tools in the devkit's ranges (rulebook C-TE-15): vitest `^2` → `^5.1.0` (+ `@vitest/coverage-v8`),
+  jsdom `^24` → `^31.0.1`, happy-dom `^20.14.6` → `^21.0.4`, vite `^7.3.8`, `@playwright/test` `^1.65.0`;
+  `engines.node` `>=18` → `^22.22.2 || >=24.15`. `vitest.workspace.ts` → `test.projects` in `vitest.config.ts`
+  (jsdom for every suite, happy-dom also for `src/testing/**`). jsdom 31 constructs + adopts stylesheets, resolves
+  computed `var()` / `rem` and applies the adopted CSS, so the suites force the `<style>` fallback where they test it,
+  and expect the tooltip / sheet exit animations a browser runs.
 - Tests: the e2e suite runs on Chromium, Firefox and WebKit (devkit rc18 shape: shared base test, `loadFixture`,
   recorders, no fixed sleeps); the Firefox / WebKit expectations follow what those engines really do.
 
