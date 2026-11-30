@@ -114,6 +114,7 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
   `smooth` one) — use `'instant'` to position a list that just opened.
 
 ### Internal
+- Package: only this version's release notes ship (`files` lists `release-notes/1.0.0-rc28.md`, not the folder — rulebook D-RN-2 / C-RN-8 revised); the older notes stay in the repo, linked from the README.
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone
   from `contract-check.json`: core's 10px fallback now equals the contract default.

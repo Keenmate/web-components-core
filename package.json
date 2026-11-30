@@ -60,7 +60,7 @@
     "docs/theming.md",
     "docs/examples.md",
     "docs/accessibility.md",
-    "release-notes"
+    "release-notes/1.0.0-rc28.md"
   ],
   "scripts": {
     "dev": "vite",

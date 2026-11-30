@@ -35,7 +35,7 @@ Single-package **library** repo, everything at root. Core is not a component: it
 - **`./CHANGELOG.md`** — at the root. Keep-a-Changelog: the WIP entries sit under **`## [Unreleased]`** at the top; released versions sit below as `## [X.Y.Z] - YYYY-MM-DD` (see the per-repo paragraph under "CHANGELOG convention").
 - **`./README.md`** — at the root. Carries `## What's New in vX.Y.Z` sections near the top (one per release, the **two most recent** retained). npm ships it regardless of `files`.
 - **`./docs/`** — `usage.md` / `theming.md` / `examples.md` / `accessibility.md` and `reactivity-and-batching.md`, published with the package. `docs/SPEC.md`, `docs/review/` and the plan files are contributor working docs and are **not** in `files`.
-- **`./release-notes/<X.Y.Z[-rcN]>.md`** — one per release (no `v` in the file name), published. The upgrade guide and the highlights; the CHANGELOG stays the exhaustive list. Written in step 1 (repo-specific bullet).
+- **`./release-notes/<X.Y.Z[-rcN]>.md`** — one per release (no `v` in the file name); only the current version's file ships (`files` lists `release-notes/<version>.md`, C-RN-8), the older ones stay in the repo. The upgrade guide and the highlights; the CHANGELOG stays the exhaustive list. Written in step 1 (repo-specific bullet).
 - **`./dist/`** — gitignored. Produced by `npm run build` (`tsc -p tsconfig.build.json` → ESM + `.d.ts`). Never staged.
 - **`./component-variables.manifest.json`** — published (the `--km-menu-*` / `--base-*` surface core's modules read). Edit it if that surface changes.
 - **No Custom Elements Manifest of its own** — core defines no element. It ships the CEM *tooling* (`./cem`) the components run.
@@ -116,6 +116,8 @@ If `NEW_VERSION` ≠ `CURRENT_VERSION`, edit `./package.json` and change `"versi
 
 For `rc` arg this is normally a no-op — version was bumped earlier in the development cycle.
 
+In the same `files` array, the release-notes entry is `"release-notes/NEW_VERSION.md"` — only the notes of the version being published ship (C-RN-8). Replace the previous version's entry (or a whole-folder `"release-notes"`); drop the entry when this version has no notes file.
+
 ### 3. Finalize CHANGELOG [canonical]
 
 In `./CHANGELOG.md`:
@@ -193,9 +195,8 @@ Run `npm pack --dry-run` (or `make publish-dry`, which also cleans and builds fi
 
 - `dist/` (JS + `.d.ts` for every subpath above)
 - `component-variables.manifest.json`
-- `release-notes/` (the upgrade guide for every published version)
+- `release-notes/NEW_VERSION.md` — the upgrade guide for this version, and no other notes file (C-RN-8)
 - `docs/usage.md`, `docs/theming.md`, `docs/examples.md`, `docs/accessibility.md`, `docs/reactivity-and-batching.md`
-- `release-notes/NEW_VERSION.md`
 - `README.md`
 - `LICENSE`
 - `package.json`
