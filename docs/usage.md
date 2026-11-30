@@ -1568,7 +1568,7 @@ it('picks on tap, warns on a bad mode', async () => {
   element isn't awaited — release it). Pre-built elements and engine host `<div>`s mount the same way.
 - **`cleanup()`** — `onCleanup(fn)` registrations (newest first, e.g. `onCleanup(() => engine.destroy())`), then
   every BlissElement in `<body>` (any depth, open shadow roots) is `destroy()`-ed and everything the test added
-  is removed, then every stub, console capture and `listen()` spy is restored.
+  to `<body>` / `<head>` is removed, then every stub, console capture and `listen()` spy is restored.
 - **`resetPageState()`** — all page-wide core state (a guard test fails when a new one isn't registered).
 - **`captureConsole(levels?)`** — captures + silences direct `console.*` AND core's loggers at the engine (type
   loggers bound before the capture, instance loggers, core's own); `records` (`level`, `logger`, `instance`,
@@ -1578,11 +1578,14 @@ it('picks on tap, warns on a bad mode', async () => {
   `afterRemovalCheck()` (past core's `removedCallback` check).
 - **`listen(target, names, { withTwins })`** → `count` / `events` / `details` / `last` / `lastDetail` / `log`
   (DOM events and `on<Name>` twin calls in one ordered log) / `stop()`.
-- **Stubs** (install before mounting; restored by `cleanup()`): `stubMatchMedia(queries)` → `.set(query, matches)`
-  fires `change`; `stubViewport({ width, height })` → `.set()` fires `resize`; `stubResizeObserver()` +
-  `setElementSize(el, w, h)` (layout size + delivery); `stubAnimationFrames()` → `.flush()` (`{ isAvailable: false }`
-  removes rAF); `stubClipboard()` → `.writes` / `.text` / `.isRejecting`; `stubElementInternals(el, { form })` →
-  form association + validity + `setFormValue` (happy-dom / jsdom wire neither).
+- **Stubs** (install before mounting; restored by `cleanup()`): `stubMatchMedia(queries, { isLegacy })` → `.set(query, matches)`
+  fires `change`, `.fire(query)` notifies without a change, `.listenerCount(query?)`, `.calls` (per method; `isLegacy` =
+  `addListener`-only lists); `stubViewport({ width, height })` → `.set()` fires `resize`; `stubResizeObserver()` +
+  `setElementSize(el, w, h, { shouldDeliver })` (layout size + delivery; `.observers[i].deliver(el | { target, borderBoxSize })`
+  = one observer, hand-built entries); `stubAnimationFrames()` → `.flush()`, `.pending`, `.requests`, `.cancels`;
+  `stubClipboard()` → `.writes` / `.text` / `.isRejecting`; `stubElementInternals(el)` → records validity / `setFormValue` /
+  states / `attachCount` (no `form` — test `el.form` in e2e with a real `<form>`). `{ isAvailable: false }` on
+  `stubAnimationFrames` / `stubResizeObserver` / `stubClipboard` / `stubElementInternals` removes the API (fallback paths).
 - **`runConverter(converter, raw)`** → `{ value, isInvalid, reason }` (the attribute path with core's invalid flag).
 - `uniqueTag()` for test-local classes: `customElements.define(uniqueTag('x'), Class)`.
 

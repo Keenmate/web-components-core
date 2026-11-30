@@ -1338,8 +1338,8 @@ the optional `description` / `deprecated` fields on each row.
     a detached `parent` is connected first), awaits `whenSettled()` + the `ready` microtask on a
     BlissElement of any copy of core (duck-typed); a `defer`-held element isn't awaited.
   - `cleanup()` — `onCleanup(fn)` registrations (newest first), then `destroy()` of every BlissElement
-    in `<body>` (any depth, open shadow roots) and removal of everything added to `<body>` (children
-    present when `/testing` loaded — a browser runner's UI — stay), then the restore of every stub,
+    in `<body>` (any depth, open shadow roots) and removal of everything added to `<body>` and `<head>`
+    (children present when `/testing` loaded — a browser runner's UI and styles — stay), then the restore of every stub,
     console capture and `listen()` spy. Every step runs; errors are rethrown at the end.
   - `resetPageState()` — every page-wide core state, silently: overlays / menus / Back entry, scroll lock,
     environment + breakpoints, element-size observers, theme, responsive page rules, every logging level
@@ -1358,12 +1358,17 @@ the optional `description` / `deprecated` fields on each row.
     `afterRemovalCheck()` (past core's rAF / macrotask removal check; flushes stubbed frames).
   - `listen(target, names, { withTwins? })` → `EventSpy` (`count` / `events` / `details` / `last` /
     `lastDetail` / `log` — DOM events and `on<Name>` twin calls in one ordered log / `stop()`).
-  - Stubs, each restored by `cleanup()` (install before mounting): `stubMatchMedia(queries)` (`set()` fires
-    `change`; core's environment re-reads it), `stubViewport({ width, height })` (`set()` fires `resize`),
-    `stubResizeObserver()` + `setElementSize(el, w, h)` (layout size; delivery to the observers watching it;
+  - Stubs, each restored by `cleanup()` (install before mounting): `stubMatchMedia(queries, { isLegacy? })`
+    (`set()` fires `change` on a change, `fire(query)` without one; `listenerCount(query?)`, per-method
+    `calls`; `isLegacy` = `addListener`-only lists; core's environment re-reads it), `stubViewport({ width, height })`
+    (`set()` fires `resize`), `stubResizeObserver({ isAvailable? })` + `setElementSize(el, w, h, { shouldDeliver? })`
+    (layout size; delivery to the observers watching it; `observers[i].deliver(...entries)` hands ONE observer
+    exactly the given entries — an element or `{ target, borderBoxSize }`, `null` = no `borderBoxSize`;
     core's element-size observer is rebuilt on the stub), `stubAnimationFrames({ isAvailable? })`
-    (`flush()`), `stubClipboard({ text?, isRejecting? })`, `stubElementInternals(el, { form? })` (form
-    association + validity + `setFormValue` — jsdom / happy-dom wire neither).
+    (`flush()`, `pending`, `requests`, `cancels`), `stubClipboard({ text?, isRejecting?, isAvailable? })`,
+    `stubElementInternals(el, { isAvailable? })` (RECORDS validity / `setFormValue` / states / `attachCount`
+    — jsdom / happy-dom wire no constraint validation; no `form`: `el.form` is tested end-to-end with a real
+    `<form>`, rulebook C-TE-14). `isAvailable: false` removes the API (the fallback paths).
   - `runConverter(converter, raw, { attribute?, reader? })` → `{ value, isInvalid, reason }`.
   - `uniqueTag()` — a fresh tag per test-local class (`customElements.define(uniqueTag(), Class)`).
 

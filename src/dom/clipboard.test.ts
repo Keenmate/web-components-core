@@ -33,7 +33,7 @@ describe('copyText', () => {
   });
 
   it('the fallback gives focus back to the element focused inside a shadow root, not to its host', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+    stubClipboard({ isAvailable: false });
     const host = document.createElement('div');
     document.body.append(host);
     const cell = document.createElement('div');
@@ -43,16 +43,14 @@ describe('copyText', () => {
     (document as unknown as { execCommand: unknown }).execCommand = vi.fn(() => true);
     expect(await copyText('x')).toBe(true);
     expect(host.shadowRoot!.activeElement).toBe(cell);
-    vi.unstubAllGlobals();
   });
 
   it('nothing works → false, never throws', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: undefined });
+    stubClipboard({ isAvailable: false });
     (document as unknown as { execCommand: unknown }).execCommand = () => {
       throw new Error('nope');
     };
     expect(await copyText('x')).toBe(false);
-    vi.unstubAllGlobals();
   });
 });
 

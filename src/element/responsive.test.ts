@@ -13,15 +13,15 @@ import {
   nextTick,
   resetPageState,
   stubAnimationFrames,
+  stubMatchMedia,
   stubViewport,
   type AnimationFramesStub,
+  type MatchMediaStub,
   type ViewportStub,
 } from '../testing/index.js';
 
-// ── environment mock (jsdom has no matchMedia) ─────────────────────────────
+// ── environment (jsdom has no matchMedia) ─────────────────────────────────
 type MediaState = Record<string, boolean>;
-const listeners = new Map<string, Set<() => void>>();
-let media: MediaState = {};
 
 const DESKTOP: MediaState = {
   '(pointer: coarse)': false,
@@ -38,44 +38,22 @@ const TOUCH: MediaState = {
   '(orientation: portrait)': true,
 };
 
-function installMatchMedia(): void {
-  window.matchMedia = ((query: string) => ({ // testing: allow — counts the media-query listeners core attaches (stubMatchMedia has no listener count; step2-gaps.md)
-    media: query,
-    get matches() {
-      return !!media[query];
-    },
-    onchange: null,
-    addEventListener: (_t: string, cb: () => void) => {
-      let set = listeners.get(query);
-      if (!set) listeners.set(query, (set = new Set()));
-      set.add(cb);
-    },
-    removeEventListener: (_t: string, cb: () => void) => listeners.get(query)?.delete(cb),
-    addListener: () => {},
-    removeListener: () => {},
-    dispatchEvent: () => true,
-  })) as unknown as typeof window.matchMedia;
-}
-
+let media: MatchMediaStub;
 let viewport: ViewportStub;
 
-/** Switch the simulated device; fires the media listeners like a real flip. */
+/**
+ * Switch the simulated device: resize, set the media state, then notify every query's listeners — also the
+ * unchanged ones (mobile ↔ tablet differ only in size; the resize recompute waits for a frame, a media change is synchronous).
+ */
 function device(kind: 'desktop' | 'tablet' | 'mobile', orientation: 'portrait' | 'landscape' = 'portrait'): void {
-  if (kind === 'desktop') {
-    media = { ...DESKTOP };
-    viewport.set({ width: 1280, height: 800 });
-  } else {
-    media = { ...TOUCH, '(orientation: portrait)': orientation === 'portrait' };
+  const state = kind === 'desktop' ? DESKTOP : { ...TOUCH, '(orientation: portrait)': orientation === 'portrait' };
+  if (kind === 'desktop') viewport.set({ width: 1280, height: 800 });
+  else {
     const [short, long] = kind === 'mobile' ? [390, 844] : [768, 1024];
     viewport.set({ width: orientation === 'portrait' ? short : long, height: orientation === 'portrait' ? long : short });
   }
-  for (const set of listeners.values()) for (const cb of [...set]) cb();
-}
-
-function envListenerCount(): number {
-  let n = 0;
-  for (const set of listeners.values()) n += set.size;
-  return n;
+  media.setAll(state);
+  for (const query of Object.keys(state)) media.fire(query);
 }
 
 // ── test element ────────────────────────────────────────────────────────────
@@ -116,16 +94,13 @@ type Resp = RespElement & {
 const comps = () => window.components as Record<string, any>;
 
 beforeEach(() => {
-  installMatchMedia();
+  media = stubMatchMedia(DESKTOP);
   viewport = stubViewport({ width: 1280, height: 800 });
-  device('desktop');
 });
 
 afterEach(() => {
   cleanup();
   resetPageState();
-  listeners.clear();
-  delete (window as { matchMedia?: unknown }).matchMedia;
 });
 
 describe('responsive rules — first build + basics', () => {
@@ -133,7 +108,7 @@ describe('responsive rules — first build + basics', () => {
     const el = await mount<Resp>(TAG);
     expect(el.presentation).toBe('auto');
     expect(el.calls).toEqual(['reinit']);
-    expect(envListenerCount()).toBe(0);
+    expect(media.listenerCount()).toBe(0);
   });
 
   it('the first build already gets the rule (no flash of the desktop layout)', async () => {
@@ -361,15 +336,15 @@ describe('responsive rules — environment re-run + diffing', () => {
 
   it('subscribes to the environment only while a layer is set and the element is connected', async () => {
     const el = await mount<Resp>(TAG);
-    expect(envListenerCount()).toBe(0);
+    expect(media.listenerCount()).toBe(0);
     el.responsive = map;
-    expect(envListenerCount()).toBeGreaterThan(0);
+    expect(media.listenerCount()).toBeGreaterThan(0);
     el.remove();
-    expect(envListenerCount()).toBe(0);
+    expect(media.listenerCount()).toBe(0);
     document.body.appendChild(el);
-    expect(envListenerCount()).toBeGreaterThan(0);
+    expect(media.listenerCount()).toBeGreaterThan(0);
     el.responsive = null;
-    expect(envListenerCount()).toBe(0);
+    expect(media.listenerCount()).toBe(0);
   });
 
   it('a base change re-runs the callbacks', async () => {

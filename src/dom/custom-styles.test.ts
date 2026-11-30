@@ -403,7 +403,6 @@ describe('createCustomStyles', () => {
       expect(hoisted()).toEqual([]);
       handle.destroy();
       expect(own.isConnected).toBe(true);
-      own.remove();
     });
 
     it('nothing is linked for a light-DOM root or with shouldHoistImports: false', () => {

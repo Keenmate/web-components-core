@@ -1,52 +1,36 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { observeElementSize, type ElementSize } from './element-size.js';
-import { captureConsole, cleanup, nextFrame, resetPageState } from '../testing/index.js';
+import {
+  captureConsole,
+  cleanup,
+  nextFrame,
+  resetPageState,
+  setElementSize,
+  stubResizeObserver,
+  type ResizeObserverStub,
+} from '../testing/index.js';
 
-// Review 2026-11-03 V-19 #2 (element-size test gaps). jsdom has no ResizeObserver: a mock that
-// records every instance, so two copies of core (two observers) can be driven separately.
-class MockResizeObserver {
-  static instances: MockResizeObserver[] = [];
-  readonly cb: ResizeObserverCallback;
-  readonly observed = new Set<Element>();
-  constructor(cb: ResizeObserverCallback) {
-    this.cb = cb;
-    MockResizeObserver.instances.push(this);
-  }
-  observe(el: Element): void {
-    this.observed.add(el);
-  }
-  unobserve(el: Element): void {
-    this.observed.delete(el);
-  }
-  disconnect(): void {
-    this.observed.clear();
-  }
-  /** Deliver one entry with a logical borderBoxSize, like a real observer. */
-  emitBox(target: Element, inlineSize: number, blockSize: number): void {
-    this.cb([{ target, borderBoxSize: [{ inlineSize, blockSize }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
-  }
-}
+// Review 2026-11-03 V-19 #2 (element-size test gaps). jsdom has no ResizeObserver: /testing's stub records every
+// observer, so two copies of core (two observers) can be driven separately with each one's `deliver()`.
+let ro: ResizeObserverStub;
 
 function sized(width: number, height = 100): HTMLElement {
   const el = document.createElement('div');
-  Object.defineProperties(el, {
-    offsetWidth: { value: width, configurable: true },
-    offsetHeight: { value: height, configurable: true },
-  });
+  setElementSize(el, width, height, { shouldDeliver: false });
   return el;
 }
 
-const last = (): MockResizeObserver => MockResizeObserver.instances[MockResizeObserver.instances.length - 1]!; // testing: allow — see the stub below
+const last = () => ro.observers.at(-1)!;
+/** One entry with a logical borderBoxSize, like a real observer. */
+const box = (target: Element, inlineSize: number, blockSize: number) => ({ target, borderBoxSize: { inlineSize, blockSize } });
 
 beforeEach(() => {
-  MockResizeObserver.instances = [];
-  vi.stubGlobal('ResizeObserver', MockResizeObserver); // testing: allow — the subject is core's entry handling: raw entries (no borderBoxSize / a box ≠ the layout size), resize without delivery, one observer at a time (step2-gaps.md)
+  ro = stubResizeObserver();
 });
 
 afterEach(() => {
   cleanup();
   resetPageState();
-  vi.unstubAllGlobals();
 });
 
 describe('V-19 #2 — a throwing listener (V-06)', () => {
@@ -62,7 +46,7 @@ describe('V-19 #2 — a throwing listener (V-06)', () => {
       }, { throttleMs: 0 });
     }).not.toThrow();
     expect(log.records.flatMap((r) => r.args).join(' ')).toContain('element size listener threw');
-    last().emitBox(el, 200, 100);
+    last().deliver(box(el, 200, 100));
     expect(seen).toEqual([100, 200]);
     unsub!();
     expect(last().observed.has(el)).toBe(false);
@@ -78,16 +62,7 @@ describe('V-19 #2 — a throwing listener (V-06)', () => {
     }, { shouldFireImmediately: false, throttleMs: 0 });
     observeElementSize(a, (s) => seen.push(`a:${s.width}`), { shouldFireImmediately: false, throttleMs: 0 });
     observeElementSize(b, (s) => seen.push(`b:${s.width}`), { shouldFireImmediately: false, throttleMs: 0 });
-    const ro = last();
-    expect(() =>
-      ro.cb(
-        [
-          { target: a, borderBoxSize: [{ inlineSize: 300, blockSize: 100 }] },
-          { target: b, borderBoxSize: [{ inlineSize: 400, blockSize: 100 }] },
-        ] as unknown as ResizeObserverEntry[],
-        ro as unknown as ResizeObserver,
-      ),
-    ).not.toThrow();
+    expect(() => last().deliver(box(a, 300, 100), box(b, 400, 100))).not.toThrow(); // one multi-target delivery
     expect(seen).toEqual(['a:300', 'b:400']);
   });
 });
@@ -101,8 +76,8 @@ describe('V-19 #2 — unsubscribe from inside a listener during the fan-out', ()
       unsubSelf();
     }, { shouldFireImmediately: false, throttleMs: 0 });
     observeElementSize(el, (s) => seen.push(`other:${s.width}`), { shouldFireImmediately: false, throttleMs: 0 });
-    last().emitBox(el, 200, 100);
-    last().emitBox(el, 300, 100);
+    last().deliver(box(el, 200, 100));
+    last().deliver(box(el, 300, 100));
     expect(seen).toEqual(['self:200', 'other:200', 'other:300']);
   });
 
@@ -118,19 +93,19 @@ describe('V-19 #2 — unsubscribe from inside a listener during the fan-out', ()
       unsubLater();
     }, { shouldFireImmediately: false, throttleMs: 0 });
     unsubLater = observeElementSize(el, (s) => seen.push(`later:${s.width}`), { shouldFireImmediately: false, throttleMs: 0 });
-    last().emitBox(el, 200, 100);
+    last().deliver(box(el, 200, 100));
     expect(seen).toEqual(['first:200']);
   });
 
   it('the last subscriber unsubscribing inside the fan-out releases the shared observer', () => {
     const el = sized(100);
     const unsub: () => void = observeElementSize(el, () => unsub(), { shouldFireImmediately: false, throttleMs: 0 });
-    const ro = last();
-    ro.emitBox(el, 200, 100);
-    expect(ro.observed.size).toBe(0);
+    const first = last();
+    first.deliver(box(el, 200, 100));
+    expect(first.observed.size).toBe(0);
     // A new subscription builds a fresh observer.
     observeElementSize(sized(10), () => {}, { shouldFireImmediately: false });
-    expect(last()).not.toBe(ro);
+    expect(last()).not.toBe(first);
   });
 });
 
@@ -149,8 +124,8 @@ describe('V-19 #2 — two copies of core observing the same element', () => {
     expect(roB).not.toBe(roA);
     expect(roA.observed.has(el) && roB.observed.has(el)).toBe(true);
 
-    roA.emitBox(el, 200, 100);
-    roB.emitBox(el, 200, 100);
+    roA.deliver(box(el, 200, 100));
+    roB.deliver(box(el, 200, 100));
     expect(seenA).toEqual([{ width: 200, height: 100 }]);
     expect(seenB).toEqual([{ width: 200, height: 100 }]);
     // an element whose listener fired in the callback sits out the rest of that step (pauseFiredTargets)
@@ -159,7 +134,7 @@ describe('V-19 #2 — two copies of core observing the same element', () => {
     unsubA();
     expect(roA.observed.has(el)).toBe(false);
     expect(roB.observed.has(el)).toBe(true);
-    roB.emitBox(el, 300, 100);
+    roB.deliver(box(el, 300, 100));
     expect(seenB.at(-1)).toEqual({ width: 300, height: 100 });
     unsubB();
     other.__resetElementSizeObservers();

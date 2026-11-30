@@ -42,6 +42,8 @@ export interface MountOptions {
 
 /** Body children present when `/testing` loaded (a browser runner's own UI) — {@link cleanup} keeps them. */
 const BASELINE: ReadonlySet<Node> = new Set(typeof document !== 'undefined' && document.body ? [...document.body.childNodes] : []);
+/** `<head>` children present when `/testing` loaded (the runner's / page's own styles) — {@link cleanup} keeps them. */
+const HEAD_BASELINE: ReadonlySet<Node> = new Set(typeof document !== 'undefined' && document.head ? [...document.head.childNodes] : []);
 
 /** A BlissElement from ANY copy of core (duck-typed: `destroy()` + `isDestroyed`). */
 interface Destroyable extends Element {
@@ -125,7 +127,7 @@ function* allElements(root: ParentNode): Generator<Element> {
 /**
  * Undo the test. In order: the `onCleanup()` registrations (newest first); every BlissElement
  * in `<body>` (any depth, open shadow roots included) is `destroy()`-ed and everything the test
- * added to `<body>` is removed; then every stub and
+ * added to `<body>` and `<head>` is removed; then every stub and
  * console capture `/testing` installed is restored. Every step runs even if one throws; the
  * errors are rethrown at the end. Call in `afterEach`, next to {@link resetPageState}.
  */
@@ -143,6 +145,10 @@ export function cleanup(): void {
       }
     }
     for (const node of [...body.childNodes]) if (!BASELINE.has(node)) node.remove();
+    // What the test (or the code under test) added to <head>: <style> / <link> / <meta>. Core's own head
+    // nodes are re-added on demand (adopt-styles fallback) or dropped with their state by resetPageState().
+    const head = document.head;
+    if (head) for (const node of [...head.childNodes]) if (!HEAD_BASELINE.has(node)) node.remove();
   }
   runRestores(errors);
   if (errors.length === 1) throw errors[0];

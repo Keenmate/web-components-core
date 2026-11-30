@@ -14,7 +14,6 @@ const LOADER_STATE = { labels: { text: (k: string) => k, html: (k: string) => k 
 afterEach(() => {
   cleanup();
   resetPageState();
-  document.head.querySelectorAll('style.d29').forEach((s) => s.remove());
   vi.restoreAllMocks();
 });
 

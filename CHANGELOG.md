@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   a new page-wide state isn't registered in `src/testing/page-state.ts`.
 - Logging: an internal page-wide log sink (`setLogSink`) — `captureConsole()` sees type loggers (bound before the
   capture) and instance loggers.
+- `/testing` stubs cover what core's own suites still hand-wrote: `stubMatchMedia(queries, { isLegacy })` +
+  `.fire(query)` (no change), `.listenerCount(query?)`, `.calls`; `stubResizeObserver({ isAvailable })`,
+  `observers[i].deliver(...entries)` (one observer, hand-built entries — `borderBoxSize: null` = none) and
+  `setElementSize(el, w, h, { shouldDeliver: false })`; `stubAnimationFrames()` `.requests` / `.cancels`;
+  `stubClipboard({ isAvailable: false })`; `stubElementInternals(el, { isAvailable: false })`. `cleanup()` also
+  removes what the test added to `<head>`. `resetPageState()` drops the custom-styles live-handle registry (a handle
+  a test never destroyed no longer re-runs on the next test's page writes).
 
 - `createSheetHeader({ …, host })`: with the component host the sheet's ✕ is the icon `close`, drawn through
   `renderIcon` — the component's `icons` map, `window.components.icons` (`'<tag>.close'`, then `'close'`) and the icon
@@ -38,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   level or `{ level, logger, isInstance }`; a non-`%c` line is its first argument (an `Error` → its message), not all
   arguments joined; auto-restored by `cleanup()`.
 - `listen(target, names, opts)`: one or several names; `opts.withTwins`; the spy adds `details` + `log`.
+- `stubElementInternals(el, { form })`: the `form` option and the stub's `form` property are removed — the stub only
+  records (rulebook C-TE-14); test `el.form` end-to-end with a real `<form>`.
 - Removed `defineOnce()`, `mountBeforeUpgrade()` and `waitForEvent()` — no suite used them: define a test-local class
   with `customElements.define(uniqueTag(), Class)`, wait for an event with `listen()` + a wait.
 

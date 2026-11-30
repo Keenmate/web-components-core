@@ -109,7 +109,7 @@ describe('form validity API (SPEC §6.6)', () => {
 
   it('degrades when attachInternals is unavailable (SSR / older jsdom)', () => {
     const el = new FormatField();
-    Object.defineProperty(el, 'attachInternals', { value: undefined, configurable: true });
+    stubElementInternals(el, { isAvailable: false });
     expect(() => el.fail(new Error('x'))).not.toThrow();
     expect(el.validity).toBeUndefined();
     expect(el.checkValidity()).toBe(true);

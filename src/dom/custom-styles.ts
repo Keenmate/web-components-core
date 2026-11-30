@@ -590,7 +590,9 @@ export function createCustomStyles<Ctx = any>(
 
 /**
  * @internal Test hook (`resetPageState`): forget the page-wide `shouldHoistImports` and the once-per-tag
- * warnings, and remove the `@import` links core hoisted into this document's head. The per-tag values
+ * warnings, drop the live-handle registry (a handle a test never destroyed — on a plain host `cleanup()`
+ * can't destroy — would otherwise keep re-running on the next test's page writes), and remove the
+ * `@import` links core hoisted into this document's head. The per-tag values
  * (`window.components[tag].customStyles` …) live on the entries — `resetPageState` clears those through
  * their accessors.
  */
@@ -598,6 +600,8 @@ export function __resetCustomStyles(): void {
   const st = state();
   st.shouldHoistImports = undefined;
   st.warnedTags?.clear();
+  st.listeners.clear();
+  st.dependents = undefined;
   if (typeof document === 'undefined') return;
   const held = hoisted().get(document);
   if (!held) return;

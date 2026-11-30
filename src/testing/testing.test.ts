@@ -139,6 +139,16 @@ describe('cleanup', () => {
     expect(el.destroyed).toBe(1);
   });
 
+  it('removes what the test added to <head>, keeps what was there before', () => {
+    const before = [...document.head.childNodes];
+    const style = document.createElement('style');
+    const link = document.createElement('link');
+    document.head.append(style, link);
+    cleanup();
+    expect(style.isConnected || link.isConnected).toBe(false);
+    expect([...document.head.childNodes]).toEqual(before);
+  });
+
   it('runs onCleanup registrations first, newest first, and once', async () => {
     const order: string[] = [];
     const el = await mount<WidgetEl>(widgetTag());

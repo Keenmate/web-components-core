@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toInt, toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
 import { configureBreakpoints } from '../environment/environment.js';
-import { captureConsole, cleanup, mount, resetPageState, stubViewport, uniqueTag } from '../testing/index.js';
+import { captureConsole, cleanup, mount, resetPageState, stubMatchMedia, stubViewport, uniqueTag } from '../testing/index.js';
 
 /** Hooks throw while `shouldThrow*` is set — a component bug, not a core one. */
 class FlakyElement extends BlissElement {
@@ -187,25 +187,18 @@ describe('a hook that throws — activation and recovery', () => {
   });
 
   it('a throwing first environmentChanged() still announces ready, and remove() unsubscribes it', async () => {
-    // jsdom has no matchMedia: a stub that counts the shared listeners core attaches.
-    let attached = 0;
-    vi.stubGlobal('matchMedia', (media: string) => ({ // testing: allow — counts the media-query listeners core attaches (stubMatchMedia has no listener count; step2-gaps.md)
-      media,
-      matches: false,
-      addEventListener: () => attached++,
-      removeEventListener: () => attached--,
-    }));
+    const media = stubMatchMedia(); // counts the shared media-query listeners core attaches
     stubViewport({ width: 800, height: window.innerHeight });
     const el = makeTrouble((e) => (e.shouldThrow = 'env'));
     appendQuietly(el);
     await el.whenReady();
     configureBreakpoints({ mobile: 5000, desktop: Infinity }); // a breakpoint flip notifies subscribers
     expect(el.envCalls).toBe(2);
+    expect(media.listenerCount()).toBeGreaterThan(0);
     el.remove();
     configureBreakpoints({ mobile: 768, tablet: 1024, desktop: Infinity });
     expect(el.envCalls).toBe(2); // no leaked listener
-    expect(attached).toBe(0); // the shared media-query listeners were torn down
-    vi.unstubAllGlobals();
+    expect(media.listenerCount()).toBe(0); // the shared media-query listeners were torn down
   });
 
   it('a retried reinit() that calls flush() does not recurse', () => {

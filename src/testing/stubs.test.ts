@@ -39,6 +39,28 @@ describe('stubMatchMedia', () => {
     expect(getEnvironment().pointer).toBe('coarse');
   });
 
+  it('fire() notifies without a change; listenerCount() and calls show what was attached', () => {
+    const media = stubMatchMedia({ '(hover: hover)': true });
+    const mql = window.matchMedia('(hover: hover)');
+    const seen: boolean[] = [];
+    const listener = (e: Event): void => void seen.push((e as MediaQueryListEvent).matches);
+    mql.addEventListener('change', listener);
+    window.matchMedia('(pointer: fine)').addListener(() => {});
+    expect([media.listenerCount('(hover: hover)'), media.listenerCount()]).toEqual([1, 2]);
+    media.fire('(hover: hover)');
+    expect(seen).toEqual([true]);
+    mql.removeEventListener('change', listener);
+    expect(media.listenerCount()).toBe(1);
+    expect(media.calls).toEqual({ matchMedia: 2, addEventListener: 1, removeEventListener: 1, addListener: 1, removeListener: 0 });
+  });
+
+  it('isLegacy: lists have only addListener / removeListener', () => {
+    stubMatchMedia({}, { isLegacy: true });
+    const mql = window.matchMedia('(hover: hover)');
+    expect(mql.addEventListener).toBeUndefined();
+    expect(typeof mql.addListener).toBe('function');
+  });
+
   it('cleanup() restores the original matchMedia', () => {
     const original = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     stubMatchMedia();
@@ -93,6 +115,28 @@ describe('stubResizeObserver + setElementSize', () => {
     ro.trigger(el);
     expect(entries).toEqual([10, 10]);
   });
+
+  it('deliver() hands ONE observer exactly the given entries; shouldDeliver: false holds a resize', () => {
+    const ro = stubResizeObserver();
+    const el = document.createElement('div');
+    const seen: string[] = [];
+    const a = new ResizeObserver((list) => seen.push(...list.map((e) => `a:${e.borderBoxSize?.[0]?.inlineSize ?? 'none'}`)));
+    const b = new ResizeObserver((list) => seen.push(...list.map((e) => `b:${e.borderBoxSize?.[0]?.inlineSize ?? 'none'}`)));
+    a.observe(el);
+    b.observe(el);
+    setElementSize(el, 20, 10, { shouldDeliver: false });
+    expect(seen).toEqual([]);
+    ro.observers[1]!.deliver(el, { target: el, borderBoxSize: { inlineSize: 99, blockSize: 1 } }, { target: el, borderBoxSize: null });
+    expect(seen).toEqual(['b:20', 'b:99', 'b:none']);
+  });
+
+  it('isAvailable: false removes ResizeObserver; cleanup() restores', () => {
+    const had = typeof ResizeObserver;
+    stubResizeObserver({ isAvailable: false });
+    expect(typeof ResizeObserver).toBe('undefined');
+    cleanup();
+    expect(typeof ResizeObserver).toBe(had);
+  });
 });
 
 describe('stubAnimationFrames', () => {
@@ -106,6 +150,7 @@ describe('stubAnimationFrames', () => {
     const id = requestAnimationFrame(() => order.push('b'));
     cancelAnimationFrame(id);
     expect(frames.pending).toBe(1);
+    expect([frames.requests, frames.cancels]).toEqual([2, 1]);
     expect(frames.flush()).toBe(1);
     expect(order).toEqual(['a']);
     frames.flush();
@@ -131,6 +176,14 @@ describe('stubClipboard', () => {
     clip.isRejecting = true;
     await expect(navigator.clipboard.writeText('x')).rejects.toThrow();
   });
+
+  it('isAvailable: false — no navigator.clipboard; cleanup() restores', () => {
+    const before = navigator.clipboard;
+    stubClipboard({ isAvailable: false });
+    expect(navigator.clipboard).toBeUndefined();
+    cleanup();
+    expect(navigator.clipboard).toBe(before);
+  });
 });
 
 describe('stubElementInternals', () => {
@@ -147,12 +200,10 @@ describe('stubElementInternals', () => {
   const tag = uniqueTag('field');
   customElements.define(tag, Field as unknown as CustomElementConstructor);
 
-  it('form association + validity through the stub; attached once', async () => {
-    const form = document.createElement('form');
+  it('validity through the stub; attached once', async () => {
     const el = document.createElement(tag) as Field;
-    const internals = stubElementInternals(el, { form });
-    await mount(el, { parent: form });
-    expect(el.form).toBe(form);
+    const internals = stubElementInternals(el);
+    await mount(el);
     el.fail('Bad value.');
     expect(el.validity?.customError).toBe(true);
     expect(el.validationMessage).toBe('Bad value.');
@@ -175,5 +226,13 @@ describe('stubElementInternals', () => {
     expect(internals.states.has('required')).toBe(true);
     internals.setFormValue('v');
     expect(internals.formValue).toBe('v');
+  });
+
+  it('isAvailable: false removes attachInternals (core degrades: no internals)', () => {
+    const el = document.createElement(tag) as Field;
+    stubElementInternals(el, { isAvailable: false });
+    expect(el.attachInternals).toBeUndefined();
+    el.fail('x');
+    expect(el.validity).toBeUndefined();
   });
 });

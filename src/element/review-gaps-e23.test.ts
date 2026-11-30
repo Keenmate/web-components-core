@@ -372,13 +372,13 @@ describe('E-23 e2e #3 — removedCallback while the document is hidden', () => {
       }
     }
     const frames = stubAnimationFrames();
-    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden'); // testing: allow — the one hidden-tab test in core + components; no /testing helper for a single case
     onCleanup(() => visibility.mockRestore());
     const el = makeProbe(Watched) as unknown as Watched & P;
     document.body.append(el as unknown as Node);
     el.remove();
     await nextTask();
-    expect(frames.pending).toBe(0); // no frame requested
+    expect(frames.requests).toBe(0); // rAF never called
     expect(el.removed).toBe(1);
   });
 });

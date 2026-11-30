@@ -92,13 +92,13 @@ describe('removedCallback()', () => {
   });
 
   it('schedules nothing when the hook is not overridden', () => {
-    const spy = vi.spyOn(globalThis, 'setTimeout');
+    const spy = vi.spyOn(globalThis, 'setTimeout'); // testing: allow — "schedules nothing" = no timer at all; a call spy on setTimeout is the runner's job, /testing has no timer helper
     onCleanup(() => spy.mockRestore());
     const frames = stubAnimationFrames();
     const el = new PlainElement();
     document.body.appendChild(el);
     el.remove();
     expect(spy).not.toHaveBeenCalled();
-    expect(frames.pending).toBe(0);
+    expect(frames.requests).toBe(0);
   });
 });

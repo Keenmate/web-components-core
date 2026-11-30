@@ -1,66 +1,37 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElementSizeObserver, observeElementSize, type ElementSize } from './element-size.js';
-import { cleanup, nextFrame, resetPageState } from '../testing/index.js';
+import {
+  cleanup,
+  nextFrame,
+  resetPageState,
+  setElementSize,
+  stubResizeObserver,
+  type ResizeObserverStub,
+  type StubResizeObserver,
+} from '../testing/index.js';
 
-// jsdom has no ResizeObserver and no layout — drive both with controllable mocks.
-class MockResizeObserver {
-  static instances: MockResizeObserver[] = [];
-  readonly cb: ResizeObserverCallback;
-  readonly observed = new Set<Element>();
-  constructor(cb: ResizeObserverCallback) {
-    this.cb = cb;
-    MockResizeObserver.instances.push(this);
-  }
-  observe(el: Element): void {
-    this.observed.add(el);
-  }
-  unobserve(el: Element): void {
-    this.observed.delete(el);
-  }
-  disconnect(): void {
-    this.observed.clear();
-  }
-  /** Test hook: deliver a resize for the given elements (no borderBoxSize → the offset size is read). */
-  emit(...els: Element[]): void {
-    this.cb(
-      els.map((target) => ({ target }) as unknown as ResizeObserverEntry),
-      this as unknown as ResizeObserver,
-    );
-  }
-  /** Test hook: deliver one entry carrying a logical `borderBoxSize`, like a real observer. */
-  emitBox(target: Element, inlineSize: number, blockSize: number): void {
-    this.cb([{ target, borderBoxSize: [{ inlineSize, blockSize }] } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
-  }
-}
+// jsdom has no ResizeObserver and no layout — /testing's stub + setElementSize. Sizes are set WITHOUT delivery
+// (`shouldDeliver: false`) and delivered by hand: the subject is how core handles each entry.
+let ro: ResizeObserverStub;
 
 /** The single shared observer the module created (there is only ever one live). */
-function observer(): MockResizeObserver {
-  return MockResizeObserver.instances[MockResizeObserver.instances.length - 1]!;
-}
-
-/** The element's layout size (offsetWidth / offsetHeight — what core reads without an entry). */
-function setSize(el: Element, width: number, height = 100): void {
-  Object.defineProperties(el, {
-    offsetWidth: { value: width, configurable: true },
-    offsetHeight: { value: height, configurable: true },
-  });
+function observer(): StubResizeObserver {
+  return ro.observers[ro.observers.length - 1]!;
 }
 
 function sized(width: number, height = 100): HTMLElement {
   const el = document.createElement('div');
-  setSize(el, width, height);
+  setElementSize(el, width, height, { shouldDeliver: false });
   return el;
 }
 
 beforeEach(() => {
-  MockResizeObserver.instances = [];
-  vi.stubGlobal('ResizeObserver', MockResizeObserver); // testing: allow — the subject is core's entry handling: raw entries (no borderBoxSize / a box ≠ the layout size), resize without delivery, one observer at a time (step2-gaps.md)
+  ro = stubResizeObserver();
 });
 
 afterEach(() => {
   cleanup();
   resetPageState();
-  vi.unstubAllGlobals();
   vi.useRealTimers();
 });
 
@@ -86,8 +57,8 @@ describe('observeElementSize', () => {
     const el = sized(800);
     const seen: number[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size.width), { shouldFireImmediately: false });
-    setSize(el, 420);
-    observer().emit(el);
+    setElementSize(el, 420, 100, { shouldDeliver: false });
+    observer().deliver({ target: el, borderBoxSize: null }); // no borderBoxSize (old engine) → core reads the offset size
     expect(seen).toEqual([420]);
     unsub();
   });
@@ -97,12 +68,12 @@ describe('observeElementSize', () => {
     const el = sized(800);
     const seen: number[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size.width), { shouldFireImmediately: false });
-    setSize(el, 600);
-    observer().emit(el); // leading — fires now
-    setSize(el, 500);
-    observer().emit(el); // within 30ms — schedules trailing
-    setSize(el, 420);
-    observer().emit(el); // within 30ms — coalesced into that trailing
+    setElementSize(el, 600, 100, { shouldDeliver: false });
+    observer().deliver(el); // leading — fires now
+    setElementSize(el, 500, 100, { shouldDeliver: false });
+    observer().deliver(el); // within 30ms — schedules trailing
+    setElementSize(el, 420, 100, { shouldDeliver: false });
+    observer().deliver(el); // within 30ms — coalesced into that trailing
     expect(seen).toEqual([600]);
     vi.advanceTimersByTime(30);
     expect(seen).toEqual([600, 420]); // trailing carries the settled width
@@ -114,7 +85,7 @@ describe('observeElementSize', () => {
     const cb = vi.fn();
     const unsub = observeElementSize(el, cb); // immediate fire at 800
     cb.mockClear();
-    observer().emit(el); // same 800 — no change
+    observer().deliver(el); // same 800 — no change
     expect(cb).not.toHaveBeenCalled();
     unsub();
   });
@@ -123,10 +94,10 @@ describe('observeElementSize', () => {
     const el = sized(800);
     const seen: number[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size.width), { shouldFireImmediately: false, throttleMs: 0 });
-    setSize(el, 600);
-    observer().emit(el);
-    setSize(el, 500);
-    observer().emit(el);
+    setElementSize(el, 600, 100, { shouldDeliver: false });
+    observer().deliver(el);
+    setElementSize(el, 500, 100, { shouldDeliver: false });
+    observer().deliver(el);
     expect(seen).toEqual([600, 500]);
     unsub();
   });
@@ -139,9 +110,9 @@ describe('observeElementSize', () => {
     const ua = observeElementSize(a, (s) => seenA.push(s.width), { shouldFireImmediately: false });
     const ub = observeElementSize(b, (s) => seenB.push(s.width)); // immediate → baseline 300
     expect(seenB).toEqual([300]);
-    expect(MockResizeObserver.instances).toHaveLength(1); // one shared observer
-    setSize(a, 420);
-    observer().emit(a, b); // one delivery, two targets
+    expect(ro.observers).toHaveLength(1); // one shared observer
+    setElementSize(a, 420, 100, { shouldDeliver: false });
+    observer().deliver(a, b); // one delivery, two targets
     expect(seenA).toEqual([420]);
     expect(seenB).toEqual([300]); // b's size didn't change → deduped against its baseline
     ua();
@@ -166,9 +137,9 @@ describe('observeElementSize', () => {
     const cb = vi.fn();
     const unsub = observeElementSize(el, cb, { shouldFireImmediately: false });
     unsub();
-    setSize(el, 420);
+    setElementSize(el, 420, 100, { shouldDeliver: false });
     // The shared observer was disconnected; a stray emit reaches nobody.
-    observer().emit(el);
+    observer().deliver(el);
     expect(cb).not.toHaveBeenCalled();
   });
 
@@ -180,11 +151,11 @@ describe('observeElementSize', () => {
     const seen: number[] = [];
     const unsub = observeElementSize(el, (size) => {
       seen.push(size.width);
-      setSize(el, size.width, 200); // the reflow changes the height
+      setElementSize(el, size.width, 200, { shouldDeliver: false }); // the reflow changes the height
     }, { shouldFireImmediately: false });
     const unsubQuiet = observeElementSize(quiet, () => {}); // immediate fire at 300: the entry below is a dupe
-    setSize(el, 420);
-    observer().emit(el, quiet);
+    setElementSize(el, 420, 100, { shouldDeliver: false });
+    observer().deliver(el, quiet);
     expect(seen).toEqual([420]); // ran inside the callback, before the paint
     expect(observer().observed.has(el)).toBe(false); // sits out the rest of the step
     expect(observer().observed.has(quiet)).toBe(true); // nothing fired for it: left alone
@@ -198,8 +169,8 @@ describe('observeElementSize', () => {
     const el = sized(800);
     const unsub = observeElementSize(el, () => {}, { shouldFireImmediately: false });
     const keep = observeElementSize(sized(10), () => {}); // keeps the shared observer alive
-    setSize(el, 420);
-    observer().emit(el);
+    setElementSize(el, 420, 100, { shouldDeliver: false });
+    observer().deliver(el);
     unsub();
     await nextFrame();
     expect(observer().observed.has(el)).toBe(false);
@@ -209,7 +180,7 @@ describe('observeElementSize', () => {
 
 describe('SSR / no ResizeObserver', () => {
   it('fires once (0×0 when no layout) and returns a working no-op unsubscribe', () => {
-    vi.stubGlobal('ResizeObserver', undefined); // testing: allow — no ResizeObserver at all (SSR path)
+    stubResizeObserver({ isAvailable: false }); // no ResizeObserver at all (SSR path)
     const el = document.createElement('div'); // no getBoundingClientRect stub → 0×0
     const seen: ElementSize[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size));
@@ -225,7 +196,7 @@ describe('observeElementSize — layout size', () => {
     el.getBoundingClientRect = () => ({ width: 190, height: 38 }) as DOMRect; // transform: scale(.95)
     const seen: ElementSize[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size), { throttleMs: 0 });
-    observer().emitBox(el, 250, 50);
+    observer().deliver({ target: el, borderBoxSize: { inlineSize: 250, blockSize: 50 } });
     expect(seen).toEqual([{ width: 200, height: 40 }, { width: 250, height: 50 }]);
     unsub();
   });
@@ -236,7 +207,7 @@ describe('observeElementSize — layout size', () => {
     document.body.appendChild(el);
     const seen: ElementSize[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size), { throttleMs: 0, shouldFireImmediately: false });
-    observer().emitBox(el, 300, 60); // inline axis is vertical here
+    observer().deliver({ target: el, borderBoxSize: { inlineSize: 300, blockSize: 60 } }); // inline axis is vertical here
     expect(seen).toEqual([{ width: 60, height: 300 }]);
     unsub();
   });
@@ -263,13 +234,13 @@ describe('createElementSizeObserver', () => {
     set.observe(a); // already watched
     expect(seen).toEqual([[a, 100], [b, 200]]);
     expect(observer().observed.has(a) && observer().observed.has(b)).toBe(true);
-    setSize(b, 250);
-    observer().emit(b);
+    setElementSize(b, 250, 100, { shouldDeliver: false });
+    observer().deliver(b);
     expect(seen.at(-1)).toEqual([b, 250]);
     set.unobserve(a);
     expect(observer().observed.has(a)).toBe(false);
     set.disconnect();
-    expect(MockResizeObserver.instances.every((ro) => ro.observed.size === 0)).toBe(true);
+    expect(ro.observers.every((ro) => ro.observed.size === 0)).toBe(true);
   });
 
   it('drops an element that left the page at its next entry', () => {
@@ -279,8 +250,8 @@ describe('createElementSizeObserver', () => {
     const set = createElementSizeObserver(cb, { throttleMs: 0, shouldFireImmediately: false });
     set.observe(a);
     a.remove();
-    setSize(a, 120);
-    observer()?.emit(a);
+    setElementSize(a, 120, 100, { shouldDeliver: false });
+    observer()?.deliver(a);
     expect(cb).not.toHaveBeenCalled();
     set.disconnect();
   });

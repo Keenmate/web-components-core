@@ -7,7 +7,8 @@ its own copies (pure DOM, **zero deps, no `vi.*`**). One adoption: `afterEach(()
 internal restore list every stub/capture/spy registers into), `event-spy.ts` (`listen` with `withTwins`),
 `console.ts` (`captureConsole` — captures at the logging engine via `setLogSink` in
 `logging/log-core.ts`), `stubs.ts` (matchMedia / viewport / ResizeObserver + `setElementSize` / rAF /
-clipboard / ElementInternals), `converter.ts` (`runConverter`), `page-state.ts` (`resetPageState` +
+clipboard / ElementInternals — each with the counts / hand delivery / `isAvailable: false` a core suite needed, so
+no suite keeps its own stub; `stubElementInternals` only RECORDS, no `form` — C-TE-14), `converter.ts` (`runConverter`), `page-state.ts` (`resetPageState` +
 the `PAGE_STATE` coverage table).
 
 **Adding page-wide state anywhere in core** (a `sharedState` key, a `window.components` setting, a

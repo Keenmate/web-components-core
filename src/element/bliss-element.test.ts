@@ -709,6 +709,8 @@ class FormEl extends BlissElement {
 define('form-el', FormEl as unknown as CustomElementConstructor);
 
 describe('BlissElement form association', () => {
+  // el.form inside a real <form> (and form="id") is e2e: e2e/forms.spec.ts FO01, e2e/core-regressions.spec.ts —
+  // a stub can't associate a form without the test asserting its own fake back (rulebook C-TE-14).
   it('exposes internals lazily and memoizes the same object (attachInternals called once)', () => {
     const el = new FormEl();
     const stub = stubElementInternals(el);
@@ -717,14 +719,6 @@ describe('BlissElement form association', () => {
     expect(a).not.toBeNull();
     expect(b).toBe(a); // memoized
     expect(stub.attachCount).toBe(1); // attachInternals may run at most once
-  });
-
-  it('form getter reads through ElementInternals.form', () => {
-    const el = new FormEl();
-    const form = document.createElement('form');
-    // jsdom does not wire real form association, so model it via attachInternals.
-    stubElementInternals(el, { form });
-    expect(el.form).toBe(form);
   });
 
   it('form is null when not inside a form', async () => {
@@ -748,7 +742,7 @@ describe('BlissElement form association', () => {
 
   it('degrades to null when attachInternals is unavailable (SSR / older jsdom)', () => {
     const el = new FormEl();
-    Object.defineProperty(el, 'attachInternals', { value: undefined, configurable: true });
+    stubElementInternals(el, { isAvailable: false });
     expect((el as unknown as { internals: ElementInternals | null }).internals).toBeNull();
     expect(el.form).toBeNull();
   });
