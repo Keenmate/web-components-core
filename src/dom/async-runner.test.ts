@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAsyncRunner } from './async-runner.js';
-import { nextTick } from '../testing/index.js';
+import { captureConsole, cleanup, nextTick, resetPageState } from '../testing/index.js';
 
 const deferred = <T>(): { promise: Promise<T>; resolve(v: T): void; reject(e: unknown): void } => {
   let resolve!: (v: T) => void;
@@ -13,7 +13,7 @@ const deferred = <T>(): { promise: Promise<T>; resolve(v: T): void; reject(e: un
 };
 describe('createAsyncRunner', () => {
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => { vi.useRealTimers(); cleanup(); resetPageState(); });
 
   it('a synchronous result is delivered at once and never shows the loader', () => {
     const onLoadingChange = vi.fn();
@@ -149,11 +149,13 @@ describe('createAsyncRunner', () => {
   });
 
   it('a throwing onResult is logged, the runner keeps working', () => {
+    const log = captureConsole(['error']);
     const runner = createAsyncRunner();
     runner.run(() => 1, () => { throw new Error('consumer'); });
     const onResult = vi.fn();
     runner.run(() => 2, onResult);
     expect(onResult).toHaveBeenCalledWith(2);
+    expect(log.lines('error')).toEqual([expect.stringContaining('async runner onResult threw')]);
   });
   it("run() returns true in 'latest' mode, also when it replaces a running task", () => {
     const runner = createAsyncRunner();

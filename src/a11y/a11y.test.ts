@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createActiveDescendant, createRovingFocus, createTypeahead, isPrintableKey } from './index.js';
-import { cleanup, resetPageState } from '../testing/index.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}): KeyboardEvent => {
   const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
@@ -88,11 +88,13 @@ describe('createActiveDescendant', () => {
   });
 
   it('ignores composing / modified keys and a throwing onActiveChange', () => {
+    const log = captureConsole(['error']);
     const { input, ad } = setup({ onActiveChange: () => { throw new Error('paint'); } });
     expect(key(input, 'ArrowDown', { isComposing: true }).defaultPrevented).toBe(false);
     expect(key(input, 'ArrowDown', { altKey: true }).defaultPrevented).toBe(false);
     key(input, 'ArrowDown');
     expect(ad.activeIndex).toBe(0);
+    expect(log.lines('error')).toEqual([expect.stringContaining('onActiveChange threw')]);
   });
 });
 
@@ -213,8 +215,10 @@ describe('createRovingFocus', () => {
   });
 
   it('boundaryCallback: a throwing hook is logged, the key still consumed', () => {
+    const log = captureConsole(['error']);
     const { items } = setup('<button>a</button>', { boundaryCallback: () => { throw new Error('boom'); } });
     expect(key(items()[0]!, 'ArrowDown').defaultPrevented).toBe(true);
+    expect(log.lines('error')).toEqual([expect.stringContaining('boundaryCallback threw')]);
   });
 
   it('typeahead: prefix search, repeated letter cycles', () => {

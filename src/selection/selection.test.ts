@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createSelection } from './selection.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
+
+afterEach(() => { cleanup(); resetPageState(); });
 
 const KEYS = ['a', 'b', 'c', 'd', 'e', 'f'];
 
@@ -74,9 +77,11 @@ describe('createSelection — multiple', () => {
   });
 
   it('a throwing onSelectionChange is logged; the selection still changes', () => {
+    const log = captureConsole(['error']);
     const { sel } = setup({ onSelectionChange: () => { throw new Error('x'); } });
     sel.click('a');
     expect(sel.values()).toEqual(['a']);
+    expect(log.lines('error')).toEqual([expect.stringContaining('selection onSelectionChange threw')]);
   });
 });
 

@@ -72,9 +72,11 @@ describe('window.components.locale / .security', () => {
   });
 
   it('a non-object is refused (kept)', () => {
+    const log = captureConsole(['warn']);
     page().locale = { locale: 'de' };
     page().locale = 'de';
     expect(getPageLocale()?.locale).toBe('de');
+    expect(log.lines('warn')).toEqual([expect.stringContaining('window.components.locale must be an object')]);
   });
 
   it('the browser languagechange event notifies', () => {
@@ -90,12 +92,14 @@ describe('window.components.locale / .security', () => {
 
 describe('resolveLocale / resolveLocaleSettings', () => {
   it('instance → page → browser; auto / invalid fall through', () => {
+    const log = captureConsole(['warn']);
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('fr-FR');
     expect(resolveLocale()).toBe('fr-FR');
     page().locale = { locale: 'de-DE' };
     expect(resolveLocale('auto')).toBe('de-DE');
     expect(resolveLocale('en-us')).toBe('en-US');
     expect(resolveLocale('not a locale!!')).toBe('de-DE');
+    expect(log.lines('warn')).toEqual([expect.stringContaining('invalid locale "not a locale!!"')]);
   });
 
   it('per key: instance → page → derived from the resolved locale', () => {
@@ -202,6 +206,7 @@ describe('formatNumber / parseNumber', () => {
   });
 
   it('parseNumberCallback: the element’s own → page-wide → core; undefined = next rule', () => {
+    const log = captureConsole(['error']);
     const seen: unknown[] = [];
     page().locale = {
       parseNumberCallback: (ctx: { text: string; decimalSeparator: string; parseDefault(): number | null }) => {
@@ -219,11 +224,14 @@ describe('formatNumber / parseNumber', () => {
       throw new Error('boom');
     };
     expect(parseNumber('2,5', { locale: 'de-DE', parseNumberCallback: throwing })).toBe(2.5); // logged, next rule
+    expect(log.lines('error')).toEqual([expect.stringContaining('parseNumberCallback threw for "2,5"')]);
   });
 
   it('a non-function page-wide parseNumberCallback is dropped', () => {
+    const log = captureConsole(['warn']);
     page().locale = { parseNumberCallback: 'nope' } as never;
     expect((page().locale as { parseNumberCallback?: unknown }).parseNumberCallback).toBeUndefined();
+    expect(log.lines('warn')).toEqual([expect.stringContaining('parseNumberCallback must be a function')]);
   });
 });
 

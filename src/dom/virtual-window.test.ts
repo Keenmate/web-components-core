@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeVirtualRange, createVirtualWindow, type VirtualRenderContext } from './virtual-window.js';
-import { cleanup, resetPageState } from '../testing/index.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 /** jsdom has no layout: a scroller with a fake viewport height and scrollTop. */
 function fakeScroller(height: number): HTMLElement & { setScroll(top: number): void } {
@@ -140,6 +140,7 @@ describe('createVirtualWindow', () => {
   });
 
   it('a hidden scroller (no height) renders a small first window; a throwing render is logged; destroy removes everything', () => {
+    const log = captureConsole(['error']);
     const scroller = document.createElement('div');
     document.body.append(scroller);
     const render = vi.fn(() => {
@@ -147,6 +148,7 @@ describe('createVirtualWindow', () => {
     });
     const vw = createVirtualWindow(scroller, { getCount: () => 100, rowHeight: () => 20, overscan: 3, render });
     expect(render).toHaveBeenCalledTimes(1);
+    expect(log.lines('error')).toEqual([expect.stringContaining('virtual window render threw')]);
     expect(vw.range).toEqual({ start: 0, end: 7 });
     vw.destroy();
     expect(scroller.children.length).toBe(0);
