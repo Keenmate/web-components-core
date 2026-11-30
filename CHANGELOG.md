@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc28] - 2026-11-30
+
 ### Added
 
 - `/testing` rebuilt to replace every component suite's own copies (SPEC §12.7, docs/usage.md "Unit tests"):
@@ -115,7 +117,7 @@ relies on it; a `*Callback` option's return value is used, or it is a job the co
 
 - Dev: `@keenmate/base-css-variables` `^2.2.0` (the contract's `--base-rem` is now 10px). The `--base-rem` entry is gone
   from `contract-check.json`: core's 10px fallback now equals the contract default.
-- Dev: `@keenmate/web-components-devkit` `^1.0.0-rc16` (CSS-variable controls, value readouts, the resize frame on the
+- Dev: `@keenmate/web-components-devkit` `^1.0.0-rc18` (rc16: CSS-variable controls, value readouts, the resize frame on the
   example pages; `kmwc sync`).
 - Docs: README browser floor Chrome / Edge 123+, Firefox 128+, Safari 18+ (the standalone colour fallbacks use
   `oklch(from …)` and `light-dark()`, the floor of `@keenmate/base-css-variables` 2.x).
