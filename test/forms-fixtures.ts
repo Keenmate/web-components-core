@@ -8,6 +8,9 @@
  *                 returns to the `value` attribute. Its `disabledChanged` / `formResetCallback`
  *                 calls are recorded (createCallRecorder → window.fixture.calls; args: the
  *                 field's id, then the flag / the value reset to).
+ *                 Its validity anchor is the inner input (core names it after the host's label).
+ *   - <fx-pick>   form-associated, its validity anchor a <button> (a label click ACTIVATES it);
+ *                 button clicks are recorded (`pick`, args: the host id).
  *   - <fx-plain>  a BlissElement WITHOUT formAssociated (the "no constraint" answers).
  */
 import { BlissElement, define, toBool, toText } from '../src/index.js';
@@ -16,6 +19,7 @@ import { createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 
 const recordDisabledChanged = createCallRecorder('disabledChanged');
 const recordFormReset = createCallRecorder('formResetCallback');
+const recordPick = createCallRecorder('pick');
 
 export class FxField extends BlissElement {
   static formAssociated = true;
@@ -68,6 +72,10 @@ export class FxField extends BlissElement {
     this.#produceValue();
   }
 
+  protected override getValidityAnchor(): HTMLElement | undefined {
+    return this.inner;
+  }
+
   protected override update(partial: Record<string, unknown>): void {
     // isDisabled arrives here too — ignored: disabledChanged() applies it (SPEC §6.4).
     if ('value' in partial) {
@@ -105,6 +113,27 @@ export class FxField extends BlissElement {
   }
 }
 
+export class FxPick extends BlissElement {
+  static formAssociated = true;
+
+  protected static override inputs: readonly InputDef[] = [
+    { configKey: 'isDisabled', attribute: 'disabled', converter: toBool('presence'), default: false, shouldReflect: true },
+  ];
+
+  button?: HTMLButtonElement;
+
+  protected override reinit(): void {
+    const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+    root.innerHTML = '<button type="button" class="pick" aria-label="Choose files">Choose…</button>';
+    this.button = root.querySelector('.pick') as HTMLButtonElement;
+    this.button.addEventListener('click', () => recordPick(this.id));
+  }
+
+  protected override getValidityAnchor(): HTMLElement | undefined {
+    return this.button;
+  }
+}
+
 export class FxPlain extends BlissElement {
   protected static override inputs: readonly InputDef[] = [
     { configKey: 'label', attribute: 'label', converter: toText({ default: 'plain' }), on: 'reinit' },
@@ -112,4 +141,5 @@ export class FxPlain extends BlissElement {
 }
 
 define('fx-field', FxField as unknown as CustomElementConstructor);
+define('fx-pick', FxPick as unknown as CustomElementConstructor);
 define('fx-plain', FxPlain as unknown as CustomElementConstructor);

@@ -138,6 +138,11 @@ Two load-bearing concepts. Understanding both requires reading §4–§6 of the 
    change; core sets `valueMissing` (not while readonly / disabled), `aria-required` (host internals + the anchor input), `:state(required)` after every flush.
    Min / max counts → `rangeUnderflow` / `rangeOverflow`.
 
+   **Labels (SPEC §6.6):** for a form-associated class core forwards a `<label>` click on the host to
+   `getValidityAnchor()` (focus; a button anchor is clicked) and copies the host's name (aria-labelledby > aria-label >
+   labels) onto the anchor's `aria-label` (after every flush, on connect, on anchor focus); `getHostLabel()` for a
+   component that renders that attribute itself. Components keep no label code of their own.
+
    **Form validity (SPEC §6.6):** a form-associated class gets `validity`,
    `validationMessage`, `willValidate`, `checkValidity()`, `reportValidity()`
    (via `internals`; "no constraint" answers when not form-associated). The

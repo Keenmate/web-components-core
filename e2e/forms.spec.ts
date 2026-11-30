@@ -15,6 +15,10 @@ import type { Page } from './fixtures';
  *     message from Error / string / explicit / fallback; a foreign anchor is rejected (warn);
  *     null clears; a non-form-associated element answers "no constraint" and el.form === null
  *     even inside a <form>
+ *   - FO04 labels: a <label for> / wrapping-label click focuses the validity anchor (a button anchor is
+ *     clicked once); the anchor is named after the host (aria-labelledby > aria-label > labels) and
+ *     keeps its own name when unlabelled; a label added / removed later is re-read on focus;
+ *     a disabled host ignores the label click
  *
  * Fixture: test/forms.html
  */
@@ -204,4 +208,70 @@ test('FO03: not form-associated = no constraint; el.form is null even inside a <
       };
     }),
   ).toEqual({ validity: undefined, message: '', willValidate: false, check: true, report: true, form: null, closest: 'f3-plain-form' });
+});
+
+/** The focused element through open shadow roots, as `<tag>#<host id>.<class>`. */
+const deepFocus = (page: Page) =>
+  page.evaluate(() => {
+    let a: Element | null = document.activeElement;
+    let host = '';
+    while (a?.shadowRoot?.activeElement) {
+      host = a.id;
+      a = a.shadowRoot.activeElement;
+    }
+    return a ? `${a.localName}#${host || a.id}.${(a as HTMLElement).className}` : null;
+  });
+/** The validity anchor's `aria-label`. */
+const anchorName = (page: Page, id: string) =>
+  page.evaluate((hostId) => {
+    const host = document.getElementById(hostId)!;
+    return { ariaLabel: host.shadowRoot!.querySelector('.inner, .pick')!.getAttribute('aria-label') };
+  }, id);
+
+test('FO04: a label click focuses the inner field; the field is named after the host label', async ({ page }) => {
+  await page.click('#f4-for-label');
+  expect(await deepFocus(page)).toBe('input#f4-for.inner');
+  await page.getByText('Amount').click({ position: { x: 2, y: 2 } });
+  expect(await deepFocus(page)).toBe('input#f4-wrap.inner');
+
+  // The name a screen reader sees (role + accessible name) — native-like: aria-labelledby > aria-label > <label>s.
+  await expect(page.getByRole('textbox', { name: 'Quantity', exact: true })).toHaveClass('inner');
+  await expect(page.getByRole('textbox', { name: 'Amount', exact: true })).toHaveClass('inner');
+  await expect(page.getByRole('textbox', { name: 'Ordered pieces', exact: true })).toHaveClass('inner');
+  await expect(page.getByRole('textbox', { name: 'Spare parts', exact: true })).toHaveClass('inner');
+  expect((await anchorName(page, 'f4-for')).ariaLabel).toBe('Quantity');
+  expect((await anchorName(page, 'f4-lb')).ariaLabel).toBe('Ordered pieces');
+
+  // Unlabelled: the component's own name stays (none on fx-field's input, "Choose files" on fx-pick's button).
+  expect((await anchorName(page, 'f4-none')).ariaLabel).toBeNull();
+  expect((await anchorName(page, 'f4-pick-none')).ariaLabel).toBe('Choose files');
+});
+
+test('FO04: a button anchor is activated once by its label; a disabled host ignores the label', async ({ page }) => {
+  await page.click('#f4-pick-label');
+  expect(await deepFocus(page)).toBe('button#f4-pick.pick');
+  expect((await getRecordedCalls<[string]>(page)).filter((c) => c.name === 'pick').map((c) => c.args[0])).toEqual(['f4-pick']);
+  // Labelled → the label replaces the button's own name, as a native <label for> on a <button> does.
+  expect((await anchorName(page, 'f4-pick')).ariaLabel).toBe('Attachments');
+
+  await page.click('#f4-dis-label');
+  expect(await deepFocus(page)).not.toBe('input#f4-dis.inner');
+});
+
+test('FO04: a label added or removed after connect is picked up when the field takes focus', async ({ page }) => {
+  await page.evaluate(() => {
+    const label = document.createElement('label');
+    label.htmlFor = 'f4-none';
+    label.id = 'f4-late';
+    label.textContent = 'Late label';
+    document.getElementById('f4-none')!.before(label);
+  });
+  await page.click('#f4-late');
+  expect(await deepFocus(page)).toBe('input#f4-none.inner');
+  expect((await anchorName(page, 'f4-none')).ariaLabel).toBe('Late label');
+
+  // Unlabelled again → the own name comes back (the button's "Choose files").
+  await page.evaluate(() => document.getElementById('f4-pick-label')!.remove());
+  await page.locator('#f4-pick .pick').focus();
+  expect((await anchorName(page, 'f4-pick')).ariaLabel).toBe('Choose files');
 });

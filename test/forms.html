@@ -48,6 +48,22 @@
     </div>
 
     <div class="fixture">
+        <div class="fixture-label">FO04 — labels</div>
+        <form id="f4" action="#">
+            <label for="f4-for" id="f4-for-label">Quantity</label> <fx-field id="f4-for" name="q1"></fx-field>
+            <label id="f4-wrap-label">Amount <fx-field id="f4-wrap" name="q2"></fx-field></label>
+            <span id="f4-lb-a">Ordered</span> <span id="f4-lb-b">pieces</span>
+            <label for="f4-lb">ignored (aria-labelledby wins)</label>
+            <fx-field id="f4-lb" name="q3" aria-labelledby="f4-lb-a f4-lb-b"></fx-field>
+            <fx-field id="f4-aria" name="q4" aria-label="Spare parts"></fx-field>
+            <fx-field id="f4-none" name="q5"></fx-field>
+            <label for="f4-dis" id="f4-dis-label">Locked</label> <fx-field id="f4-dis" name="q6" disabled></fx-field>
+            <label for="f4-pick" id="f4-pick-label">Attachments</label> <fx-pick id="f4-pick"></fx-pick>
+            <fx-pick id="f4-pick-none"></fx-pick>
+        </form>
+    </div>
+
+    <div class="fixture">
         <div class="fixture-label">event / hook log (the devkit recorders)</div>
         <pre data-testid="forms-log" class="fixture-log"></pre>
     </div>

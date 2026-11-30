@@ -110,6 +110,7 @@ Bugs and friction found while writing the tests go in [`NOTES.md`](NOTES.md).
 | Non-reflecting isDisabled on a form-associated class warns once per class | ✓ | `forms.spec.ts` | `forms.html` |
 | setFormatError: :invalid/customError, blocks submit unless novalidate, message sources, foreign anchor rejected, null clears | ✓ | `forms.spec.ts` | `forms.html` |
 | Not form-associated: no-constraint validity answers, el.form === null inside a <form> | ✓ | `forms.spec.ts` | `forms.html` |
+| Labels: label click focuses the validity anchor (button anchor clicked once), anchor named after the host (aria-labelledby > aria-label > labels), own name restored, late label re-read on focus, disabled ignores | ✓ | `forms.spec.ts` | `forms.html` |
 
 ## 6. Page-wide controls (registry, logging, loader, style injection)
 

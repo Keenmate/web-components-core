@@ -675,6 +675,21 @@ value is never announced (only a native field or a role that allows it: combobox
 `rangeUnderflow`, above a maximum → `rangeOverflow` (web-multiselect `min/maxSelectedCount`, web-dropzone
 `min/maxFileCount`), so `validity` tells "empty" from "too few", as an app's custom message needs.
 
+**Labels (decided 2026-11-30).** A form-associated host is labelable: the browser re-targets a `<label for>` /
+wrapping-`<label>` click to it, and `internals.labels` lists its labels — but focus and the accessible name live on an
+inner control in the shadow root, which a label can't reach. Core bridges both over the validity anchor
+(`getValidityAnchor()`, the inner control every form-associated component already names):
+
+- A click whose target is the host itself (a label activation; never a click inside the shadow) focuses the anchor;
+  a button anchor (`<button>` / `role="button"`) is also clicked — native: a label activates a button, focuses a field.
+  Ignored while effectively disabled.
+- The anchor's `aria-label` = the host's name, computed like a native control's: its `aria-labelledby` elements, else
+  its `aria-label`, else its labels' text. Written after every flush, on every connect and when the anchor takes focus
+  (a label added / changed later — no document observer). Unlabelled, or the anchor changed → the component's own
+  `aria-label` comes back (a value the component re-rendered meanwhile is kept as its own). Not ARIA element reflection
+  (`ariaLabelledByElements`): Firefox crashes the page reading it back once the accessibility tree is built.
+- `getHostLabel()` (protected) returns that text for a component that renders the anchor's `aria-label` itself.
+
 **Form reset / restore.** Components implement the platform `formResetCallback()` themselves
 (core has nothing generic to reset — "the value" is a different input per component):
 multiselect resets to the markup's `selected` options, daterangepicker to its `value`

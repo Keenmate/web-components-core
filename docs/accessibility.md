@@ -63,6 +63,12 @@ reflected `isDisabled` input, and the constraint-validation API (`setFormatError
 `:invalid` and the browser's validation messages work. See
 [usage.md → `BlissElement`](usage.md#blisselement--the-base-class) and SPEC §6.4 / §6.6.
 
+Labels work like on a native field: a `<label for="id">` (or a wrapping `<label>`) click focuses
+the component's inner control (the `getValidityAnchor()` element; a button is activated), and
+that control is announced by the label — the host's `aria-labelledby` elements, else its
+`aria-label`, else its labels — instead of its placeholder. A label added later is picked up
+when the control takes focus.
+
 ## Motion
 
 The motion level (`motion`, `data-motion`, `window.components.motion`) never overrides the OS:

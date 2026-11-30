@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Labels reach a form-associated component (SPEC §6.6 "Labels"): a `<label for>` / wrapping `<label>` click on the
+  host now focuses the inner control (the `getValidityAnchor()` element; a button anchor is clicked, like a native
+  `<button>`), and that control is named after the host — its `aria-labelledby` elements, else its `aria-label`, else
+  its labels — as an `aria-label` copy, re-read after every flush, on connect and when it takes focus. Unlabelled, the
+  component's own name comes back. Before, a labelled web-multiselect / web-daterangepicker / web-dropzone was announced
+  by its placeholder ("Search…", "YYYY-MM-DD") and the label click did nothing (WCAG 1.3.1 / 4.1.2 / 2.5.3).
+
+### Added
+
+- `getHostLabel()` (protected): the host's label text (`null` = unlabelled), for a component that renders its anchor's
+  `aria-label` itself (web-editor's ProseMirror attributes).
+
 ## [1.0.0-rc28] - 2026-11-30
 
 ### Added

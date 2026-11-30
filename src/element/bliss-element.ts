@@ -126,6 +126,12 @@ function supportsAriaRequired(el: HTMLElement): boolean {
   return el.localName === 'input' || el.localName === 'select' || el.localName === 'textarea';
 }
 
+/** A labelled `<button>` (or `role="button"`) is ACTIVATED by its label, a text field only focused — native semantics. */
+function isButtonLike(el: HTMLElement): boolean {
+  const role = el.getAttribute('role');
+  return role ? role === 'button' : el.localName === 'button';
+}
+
 function copyPlainDetail(detail: object): object {
   const proto = Object.getPrototypeOf(detail);
   if (proto !== Object.prototype && proto !== null) return detail;
@@ -684,7 +690,9 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
       // First connect is always a full build — there is nothing to patch yet.
       this.#pendingReinit = true;
     }
+    this.#wireLabelActivation();
     this.#flushNow(); // reinit()/update() for any pending config, THEN activate
+    this.#reconcileLabel(); // a DOM move (no flush) may have put the host under another label
     this.#activate();
   }
 
@@ -1752,6 +1760,92 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
     this.#ariaRequiredAnchor = target;
   }
 
+  // ── Labels (SPEC §6.6 "Labels") ─────────────────────────────────────────────
+
+  /**
+   * The host's accessible name, as a native control would get it: the host's `aria-labelledby` elements, else its
+   * `aria-label`, else its `<label for>` / wrapping `<label>`s (`internals.labels`). `null` = unlabelled — the
+   * component keeps its own name for the inner control. Core already writes it onto the {@link getValidityAnchor}
+   * (form-associated classes); a component that renders the anchor's `aria-label` itself (e.g. through an editor
+   * framework that re-applies its attributes) reads it here so the two never disagree.
+   */
+  protected getHostLabel(): string | null {
+    return this.#hostLabel().text;
+  }
+
+  #hostLabel(): { text: string | null } {
+    const root = this.getRootNode() as Document | ShadowRoot;
+    const ids = (this.getAttribute('aria-labelledby') ?? '').split(/\s+/).filter(Boolean);
+    let elements: Element[] = ids.map((id) => root.getElementById?.(id) ?? null).filter((e): e is HTMLElement => !!e);
+    if (!elements.length) {
+      const own = this.getAttribute('aria-label')?.trim();
+      if (own) return { text: own };
+      try {
+        elements = [...(this.internals?.labels ?? [])] as Element[];
+      } catch {
+        elements = []; // `labels` unavailable (an older engine / jsdom)
+      }
+    }
+    const text = elements.map((e) => (e.textContent ?? '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' ');
+    return { text: text || null };
+  }
+
+  #isLabelWired = false;
+  /** The anchor core named, the `aria-label` it wrote there and the one the component had before (restored on unlabel). */
+  #labelled?: { anchor: HTMLElement; written: string; own: string | null };
+
+  /**
+   * A form-associated host is labelable: the browser re-targets a `<label for>` / wrapping-label click to it. Core
+   * forwards that click (target = the host itself, never a click inside the shadow) to the validity anchor — focus a
+   * field, activate a button, like the native control — and re-reads the name when the anchor takes focus (the moment
+   * a screen reader speaks it), so a label added / changed after connect is picked up without a document observer.
+   */
+  #wireLabelActivation(): void {
+    if (this.#isLabelWired || (this.constructor as { formAssociated?: boolean }).formAssociated !== true) return;
+    this.#isLabelWired = true;
+    this.addEventListener('click', (event) => {
+      if (event.composedPath()[0] !== this || this.isEffectivelyDisabled) return;
+      const anchor = this.getValidityAnchor();
+      if (!anchor || anchor === (this as unknown as HTMLElement)) return;
+      anchor.focus();
+      if (isButtonLike(anchor)) anchor.click();
+    });
+    this.addEventListener('focusin', (event) => {
+      const anchor = this.getValidityAnchor();
+      if (anchor && event.composedPath()[0] === anchor) this.#reconcileLabel();
+    });
+  }
+
+  /**
+   * Name the validity anchor after the host's label (after every flush, every connect, and when the anchor takes
+   * focus): the label text as its `aria-label` — a `<label>` outside the shadow root can't reach an inner element by
+   * id. Not `ariaLabelledByElements` (ARIA element reflection): Firefox crashes the page when it's read back once the
+   * accessibility tree is built. Unlabelled (or the anchor changed) → the component's own `aria-label` comes back.
+   */
+  #reconcileLabel(): void {
+    if ((this.constructor as { formAssociated?: boolean }).formAssociated !== true || !this.#hasBuilt) return;
+    const candidate = this.getValidityAnchor();
+    const anchor = candidate && candidate !== (this as unknown as HTMLElement) ? candidate : undefined;
+    const text = anchor ? this.#hostLabel().text : null;
+    const prev = this.#labelled;
+    if (prev && (prev.anchor !== anchor || !text)) {
+      // Give the old anchor its own name back — unless the component replaced it since (then that one stays).
+      if (prev.anchor.getAttribute('aria-label') === prev.written) {
+        if (prev.own === null) prev.anchor.removeAttribute('aria-label');
+        else prev.anchor.setAttribute('aria-label', prev.own);
+      }
+      this.#labelled = undefined;
+    }
+    if (!anchor || !text) return;
+    const current = anchor.getAttribute('aria-label');
+    const state = this.#labelled ?? { anchor, written: '', own: current };
+    // The component re-rendered its own label over ours → that is its new own name.
+    if (this.#labelled && current !== state.written) state.own = current;
+    if (current !== text) anchor.setAttribute('aria-label', text);
+    state.written = text;
+    this.#labelled = state;
+  }
+
   /** After a successful flush: report a flip of the effective disabled state. */
   #reconcileDisabled(isRebuilt: boolean): void {
     const next = this.isEffectivelyDisabled;
@@ -2528,6 +2622,7 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
     try {
       this.#reconcileDisabled(reinit);
       this.refreshRequired();
+      this.#reconcileLabel();
       // The instance `icons` map (SPEC §12.33) changed in a patch batch: repaint through the same opt-in hook as the
       // page-wide icon settings (a rebuild already rendered with the new map).
       if (!reinit && partial && 'icons' in partial && this.#hasBuilt && this.iconsChanged !== BlissElement.prototype.iconsChanged) {
