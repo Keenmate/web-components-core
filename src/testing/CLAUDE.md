@@ -1,13 +1,21 @@
 ## Testing utilities (`src/testing/`, SPEC §12.7 — implemented)
 
-`@keenmate/web-components-core/testing` is a separate subpath of runner-agnostic
-DOM fixtures (pure DOM, **zero deps**): `mount`/`cleanup`, `mountBeforeUpgrade`
-(pre-upgrade capture), `uniqueTag`/`defineOnce`, `nextTick`/`nextFrame`, and
-`listen()` → `EventSpy`, `waitForEvent()`, `captureConsole()` (readable lines, `%c` stripped),
-`resetPageState()` (core's page-wide state: overlays, scroll lock, environment, theme,
-responsive rules, global log level, style caches, page locale / security). `uniqueTag`'s counter is page-wide;
-`defineOnce` / `mountBeforeUpgrade` throw on a tag already defined by another class. Playwright/a11y-contrast fixtures are **deferred** (out
-of the input-model core).
+`@keenmate/web-components-core/testing` = the unit-test helpers every component suite uses instead of
+its own copies (pure DOM, **zero deps, no `vi.*`**). One adoption: `afterEach(() => { cleanup(); resetPageState(); })`
+(canonical snippet: docs/usage.md "Unit tests"). Files: `fixtures.ts` (`mount` async with attrs/props/parent,
+`cleanup`, `mountBeforeUpgrade`, `uniqueTag`/`defineOnce`, waits), `registry.ts` (`onCleanup` + the
+internal restore list every stub/capture/spy registers into), `event-spy.ts` (`listen` with `withTwins`,
+`waitForEvent`), `console.ts` (`captureConsole` — captures at the logging engine via `setLogSink` in
+`logging/log-core.ts`), `stubs.ts` (matchMedia / viewport / ResizeObserver + `setElementSize` / rAF /
+clipboard / ElementInternals), `converter.ts` (`runConverter`), `page-state.ts` (`resetPageState` +
+the `PAGE_STATE` coverage table).
+
+**Adding page-wide state anywhere in core** (a `sharedState` key, a `window.components` setting, a
+per-tag setting, a module-level `__reset*` hook, a localStorage writer): add its reset to `PAGE_STATE`
+(or the key to `NOT_PAGE_STATE` with the reason) — `page-state.test.ts` scans the sources and fails otherwise.
+
+The suite runs under jsdom AND happy-dom (`vitest.workspace.ts`; happy-dom ^20 like web-grid). happy-dom
+quirk: `customElements.upgrade()` is a no-op (a detached element upgrades on connect).
 
 `BlissElement.whenSettled()` / `flush()` are documented in the root `CLAUDE.md`.
 

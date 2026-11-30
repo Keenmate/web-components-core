@@ -1,107 +1,161 @@
 /**
- * Helpers every component test suite ended up re-implementing (review 2026-11-03, L-13):
- * reset core's PAGE-WIDE state between tests, capture console output as readable lines,
- * and await one event. Runner-agnostic like the rest of `/testing` (no vitest import).
+ * `resetPageState()` — put back EVERY page-wide state core keeps (shared by every copy of core
+ * on the page), so one test's settings, open overlays or stored levels never leak into the next.
+ *
+ * The coverage is a table ({@link PAGE_STATE}): each slot names the shared-state keys
+ * (`Symbol.for` on `globalThis`), `window.components` settings, per-tag settings and storage
+ * prefixes it resets. `page-state.test.ts` scans core's sources and the live
+ * `window.components` and FAILS when a new page-wide state isn't in the table (or in
+ * {@link NOT_PAGE_STATE} with the reason it needs no reset) — so one can't be forgotten.
  */
+import { __resetActions } from '../actions/resolve.js';
 import { __resetAdoptedStyles } from '../dom/adopt-styles.js';
+import { __resetCustomStyles } from '../dom/custom-styles.js';
+import { __resetPageDrag } from '../dom/page-drag.js';
+import { __resetIconHook } from '../dom/render-icon.js';
+import { __resetLoaderHook } from '../dom/render-loader.js';
+import { __resetStateStore } from '../dom/state-store.js';
 import { __resetResponsive } from '../element/responsive.js';
 import { __resetElementSizeObservers } from '../environment/element-size.js';
 import { __resetEnvironment } from '../environment/environment.js';
+import { __resetMotion } from '../environment/motion.js';
 import { __resetTheme } from '../environment/theme.js';
-import { __resetPageLogging } from '../logging/global-logging.js';
 import { __resetLocale } from '../locale/page-locale.js';
-import { __resetOverlays } from '../overlay/active-overlay.js';
+import { __resetLoggingLevels } from '../logging/global-logging.js';
+import { __resetLogPersistence } from '../logging/log-core.js';
+import { __resetOpenMenus } from '../menu/open-menu.js';
+import { __resetBackEntry } from '../overlay/back-entry.js';
+import { __resetOverlays, dismissAllOverlays } from '../overlay/active-overlay.js';
 import { __resetScrollLock } from '../overlay/scroll-lock.js';
 
+/** One page-wide state and its reset. */
+export interface PageStateSlot {
+  name: string;
+  /** Full `Symbol.for` keys of the `globalThis` state it resets. */
+  sharedKeys?: readonly string[];
+  /** Non-enumerable `window.components.<key>` settings it resets. */
+  pageSettings?: readonly string[];
+  /** The `__reset*` test hooks it calls (module-level state). */
+  hooks?: readonly string[];
+  reset(): void;
+}
+
+const core = (name: string): string => `@keenmate/web-components-core:${name}`;
+
 /**
- * Reset the page-wide state core keeps across components (shared by every copy of core):
- * open overlays and their routing, the body scroll lock, the environment snapshot and
- * breakpoints, theme watchers, responsive page rules, the global log level, adopted-style
- * caches, element-size observers and the page-wide locale / security. Call in `afterEach` when tests open overlays, lock
- * scrolling or set page rules — otherwise state leaks into the next test.
+ * Per-tag settings on a `window.components[tag]` entry, cleared through their accessors (their
+ * values live in closures on the entry). `logging` = the type's own levels (`resetLogging()`).
+ */
+export const TAG_SETTINGS: readonly string[] = ['responsive', 'responsiveCallback', 'customStyles', 'getCustomStylesCallback', 'shouldHoistImports', 'logging'];
+
+/** The registry members of a `window.components[tag]` entry — identity, not state. */
+export const TAG_REGISTRY_MEMBERS: readonly string[] = ['version', 'config', 'register', 'getInstances'];
+
+/** localStorage prefixes core writes. */
+export const STORAGE_PREFIXES: readonly string[] = ['km-state:', 'km-log:'];
+
+/** Reset the per-tag settings of every registered entry; drop entries the page created but nobody registered. */
+function resetTagSettings(): void {
+  if (typeof window === 'undefined' || !window.components) return;
+  const components = window.components as Record<string, unknown>;
+  for (const tag of Object.keys(components)) {
+    const entry = components[tag] as Record<string, unknown> | undefined;
+    if (!entry || typeof entry !== 'object' || typeof entry.register !== 'function') {
+      delete components[tag]; // a pre-registration entry a test created
+      continue;
+    }
+    for (const key of TAG_SETTINGS) {
+      if (key === 'logging') (entry.logging as { resetLogging?: () => void } | undefined)?.resetLogging?.();
+      else if (entry[key] != null) entry[key] = null;
+    }
+  }
+}
+
+/** Every page-wide state core keeps, and how to reset it. Order matters: overlays close before their state is dropped. */
+export const PAGE_STATE: readonly PageStateSlot[] = [
+  {
+    name: 'overlays (open overlays, click routing, open menus)',
+    sharedKeys: [core('open-overlays'), core('overlay-pending-click'), core('overlay-routing-v3'), core('open-menus')],
+    hooks: ['__resetOverlays', '__resetOpenMenus'],
+    reset: () => {
+      try {
+        dismissAllOverlays(); // close what a test left open (menus, dialogs, popovers) through their own close paths
+      } finally {
+        __resetOverlays();
+        __resetOpenMenus();
+      }
+    },
+  },
+  { name: 'phone Back entry', sharedKeys: [core('back-entry')], hooks: ['__resetBackEntry'], reset: __resetBackEntry },
+  { name: 'body scroll lock', sharedKeys: ['km-scroll-lock'], hooks: ['__resetScrollLock'], reset: __resetScrollLock },
+  { name: 'environment + breakpoints', sharedKeys: [core('breakpoints')], hooks: ['__resetEnvironment'], reset: __resetEnvironment },
+  { name: 'element-size observers', hooks: ['__resetElementSizeObservers'], reset: __resetElementSizeObservers },
+  { name: 'theme watchers', sharedKeys: ['@keenmate/web-components-core/theme@1'], hooks: ['__resetTheme'], reset: __resetTheme },
+  {
+    name: 'responsive page rules',
+    sharedKeys: [core('responsive'), core('responsive-page-warnings')],
+    pageSettings: ['responsive', 'responsiveCallback'],
+    hooks: ['__resetResponsive'],
+    reset: __resetResponsive,
+  },
+  {
+    name: 'logging (page level, type levels, persisted levels, capture sink)',
+    sharedKeys: [core('logging'), core('core-logging'), core('log-persist-prefix'), core('log-sink')],
+    pageSettings: ['logging'],
+    hooks: ['__resetLoggingLevels', '__resetLogPersistence', '__resetPageLogging'],
+    reset: () => {
+      __resetLoggingLevels(); // includes __resetPageLogging's page level
+      __resetLogPersistence();
+    },
+  },
+  { name: 'adopted-style caches', sharedKeys: [core('adopted-styles@1')], hooks: ['__resetAdoptedStyles'], reset: __resetAdoptedStyles },
+  {
+    name: 'custom styles (page switch, warnings, hoisted @imports)',
+    sharedKeys: [core('custom-styles'), core('custom-styles-imports')],
+    pageSettings: ['shouldHoistImports'],
+    hooks: ['__resetCustomStyles'],
+    reset: __resetCustomStyles,
+  },
+  { name: 'page loader hook', sharedKeys: [core('loader')], pageSettings: ['renderLoadingCallback'], hooks: ['__resetLoaderHook'], reset: __resetLoaderHook },
+  { name: 'page icon hook + map', sharedKeys: [core('icon')], pageSettings: ['renderIconCallback', 'icons'], hooks: ['__resetIconHook'], reset: __resetIconHook },
+  { name: 'page motion', sharedKeys: [core('motion')], pageSettings: ['motion'], hooks: ['__resetMotion'], reset: __resetMotion },
+  { name: 'page locale + security', sharedKeys: [core('locale')], pageSettings: ['locale', 'security'], hooks: ['__resetLocale'], reset: __resetLocale },
+  { name: 'persisted UI state (km-state:*)', hooks: ['__resetStateStore'], reset: __resetStateStore },
+  { name: 'page drag watch', hooks: ['__resetPageDrag'], reset: __resetPageDrag },
+  { name: 'running actions', hooks: ['__resetActions'], reset: __resetActions },
+  { name: 'per-tag settings (window.components[tag])', reset: resetTagSettings },
+];
+
+/** Shared-state keys that are NOT test state, with the reason (the guard test accepts these). */
+export const NOT_PAGE_STATE: Readonly<Record<string, string>> = {
+  [core('instances')]: 'derived: the live connected elements (removed / destroyed by cleanup())',
+  [core('connection-watchers')]: 'derived: per-element WeakMap, gone with the element',
+  [core('removal-watchers')]: 'derived: per-element WeakMap, gone with the element',
+  [core('logger-bundles')]: 'definitions: the bundles components registered (like customElements) — their levels are reset',
+  [core('test-tag-seq')]: 'uniqueTag() must never hand out a tag twice',
+};
+
+/**
+ * Reset the page-wide state core keeps across components (shared by every copy of core): open
+ * overlays / menus / the phone Back entry, the body scroll lock, the environment snapshot and
+ * breakpoints, element-size observers, theme watchers, the responsive page rules, every logging
+ * level (page, component type, persisted `km-log:*`), adopted-style caches, the custom-styles page
+ * switch + hoisted `@import`s, the page `renderLoadingCallback` / `renderIconCallback` / `icons` /
+ * `motion` / `locale` / `security`, persisted UI state (`km-state:*`), the page drag watch, running
+ * actions, and every `window.components[tag]` setting (`responsive*`, `customStyles`,
+ * `getCustomStylesCallback`, `shouldHoistImports`, the type's logging levels). Silent — nobody
+ * is notified (call it after `cleanup()`, when the elements are gone). Every slot runs even if one
+ * throws; the errors are rethrown at the end.
  */
 export function resetPageState(): void {
-  __resetOverlays();
-  __resetScrollLock();
-  __resetEnvironment();
-  __resetTheme();
-  __resetResponsive();
-  __resetPageLogging();
-  __resetAdoptedStyles();
-  __resetElementSizeObservers();
-  __resetLocale();
-}
-
-type ConsoleMethod = 'log' | 'info' | 'warn' | 'error' | 'debug';
-
-/** A console capture started by {@link captureConsole}. */
-export interface ConsoleCapture {
-  /** Every captured call, in order: the method and its raw arguments. */
-  readonly calls: ReadonlyArray<{ method: ConsoleMethod; args: readonly unknown[] }>;
-  /**
-   * The captured calls as readable lines — core's `%c` colour directives and their CSS
-   * arguments dropped: `'[NS:INIT] #id message'`. Optionally only one method's.
-   */
-  lines(method?: ConsoleMethod): string[];
-  /** Put the real console methods back. */
-  restore(): void;
-}
-
-/** `['%c[NS:INIT]%c #x', css, css, 'msg', detail]` → `'[NS:INIT] #x msg'`. */
-function lineOf(args: readonly unknown[]): string {
-  const [first, ...rest] = args;
-  if (typeof first !== 'string' || !first.includes('%c')) return args.map(String).join(' ');
-  const cssCount = first.split('%c').length - 1;
-  const message = rest[cssCount];
-  const label = first.replace(/%c/g, '');
-  return message === undefined ? label : `${label} ${String(message)}`;
-}
-
-/**
- * Capture (and silence) `console.log / info / warn / error / debug` until `restore()`.
- * Core's element loggers look the console method up per call, so they are captured; a
- * component's TYPE loggers bind the method when created — start the capture before the
- * component module is imported to see those.
- */
-export function captureConsole(methods: readonly ConsoleMethod[] = ['log', 'info', 'warn', 'error', 'debug']): ConsoleCapture {
-  const calls: { method: ConsoleMethod; args: readonly unknown[] }[] = [];
-  const target = console as unknown as Record<ConsoleMethod, (...args: unknown[]) => void>;
-  const originals = new Map<ConsoleMethod, (...args: unknown[]) => void>();
-  for (const method of methods) {
-    originals.set(method, target[method]);
-    target[method] = (...args: unknown[]) => void calls.push({ method, args });
-  }
-  return {
-    calls,
-    lines: (method) => calls.filter((c) => !method || c.method === method).map((c) => lineOf(c.args)),
-    restore() {
-      for (const [method, original] of originals) target[method] = original;
-      originals.clear();
-    },
-  };
-}
-
-/**
- * Resolve with the next `name` event on `target` (e.g. `await waitForEvent(el, 'change')`).
- * Rejects after `timeout` ms (default 2000) so a missing event fails the test instead of
- * hanging it.
- */
-export function waitForEvent<E extends Event = CustomEvent>(
-  target: EventTarget,
-  name: string,
-  opts: { timeout?: number } = {},
-): Promise<E> {
-  const timeout = opts.timeout ?? 2000;
-  return new Promise<E>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      target.removeEventListener(name, onEvent);
-      reject(new Error(`waitForEvent: no "${name}" event within ${timeout}ms`));
-    }, timeout);
-    function onEvent(event: Event): void {
-      clearTimeout(timer);
-      target.removeEventListener(name, onEvent);
-      resolve(event as E);
+  const errors: unknown[] = [];
+  for (const slot of PAGE_STATE) {
+    try {
+      slot.reset();
+    } catch (error) {
+      errors.push(error);
     }
-    target.addEventListener(name, onEvent);
-  });
+  }
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, `resetPageState(): ${errors.length} resets threw`);
 }

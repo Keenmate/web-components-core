@@ -18,7 +18,7 @@ Contents: [The two load-bearing ideas](#the-two-load-bearing-ideas) ·
 [Style injection](#style-injection) · [Container scroll](#container-scroll) ·
 [Positioning](#positioning-keenmateweb-components-corepositioning) ·
 [Menu](#menu-keenmateweb-components-coremenu) · [Search](#search-keenmateweb-components-coresearch) ·
-[Testing](#testing-keenmateweb-components-coretesting) ·
+[Unit tests](#unit-tests-keenmateweb-components-coretesting) ·
 [Editor metadata](#editor-metadata-keenmateweb-components-corecem) · [API index](#api-index) ·
 [Commands](#commands)
 
@@ -1534,29 +1534,58 @@ normalization). Always render the `text` `findHighlightRanges` returns — it is
 ranges index into. Also exports the `searchCallback` context convention types
 (`SearchCallbackContext`, `SearchEntry`). See SPEC §12.11.
 
-## Testing (`@keenmate/web-components-core/testing`)
+## Unit tests (`@keenmate/web-components-core/testing`)
 
-Runner-agnostic DOM fixtures (pure DOM, zero deps — vitest+jsdom or a real
-browser). Pair them with `await el.whenSettled()` to await the reactive pipeline.
+Runner-agnostic helpers (pure DOM, zero deps; proven under **jsdom and happy-dom**). This is the ONE
+adoption pattern — no hand-written mount / body wipe / console spy / page-state reset / environment
+stub in a `*.test.ts`:
 
 ```ts
-import { mount, cleanup, listen, uniqueTag, defineOnce } from '@keenmate/web-components-core/testing';
+import { afterEach, expect, it } from 'vitest';
+import { captureConsole, cleanup, listen, mount, resetPageState, stubMatchMedia } from '@keenmate/web-components-core/testing';
+import '../src/index'; // registers <web-picker>
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();         // onCleanup() fns, destroy + remove everything added to <body>, restore stubs + captures
+  resetPageState();  // every page-wide core state: window.components.*, per-tag settings, km-state:* / km-log:*, overlays, …
+});
 
-it('emits select when picked', async () => {
-  const tag = defineOnce(uniqueTag(), MyElement);
-  const el = mount<MyElement>(`<${tag} selection-mode="multiple"></${tag}>`);
-  const spy = listen(el, 'select');
+it('picks on tap, warns on a bad mode', async () => {
+  stubMatchMedia({ '(pointer: coarse)': true, '(hover: hover)': false }); // before mounting
+  const log = captureConsole(['warn']);
+  const el = await mount('web-picker', { attrs: { mode: 'multi', labels: { 'button.ok': 'OK' } }, props: { onSelect: () => {} } });
+  const spy = listen(el, 'select', { withTwins: true });
   el.pick('a');
-  await el.whenSettled();
-  expect(spy.lastDetail).toEqual({ option: 'a' });
+  expect(spy.log.map((e) => e.kind)).toEqual(['twin', 'event']);
+  el.setAttribute('mode', 'nope');
+  expect(log.lines({ logger: 'PICKER' })).toHaveLength(1); // e.g. '[PICKER:INIT] #p1 rejected mode …'
 });
 ```
 
-`mount` / `cleanup`, `mountBeforeUpgrade` (pre-upgrade property capture),
-`uniqueTag` / `defineOnce`, `nextTick` / `nextFrame`, and `listen` → an
-`EventSpy` (`count` / `events` / `last` / `lastDetail` / `stop()`).
+- **`await mount(tagOrElementOrMarkup, { attrs, props, parent })`** — attrs (objects → JSON, `true` → present,
+  `false` / `null` → absent) and props set BEFORE connect, appended (default `document.body`; a detached
+  `parent` is connected first), first build awaited (`whenSettled()` + the `ready` microtask; a `defer`-held
+  element isn't awaited — release it). Pre-built elements and engine host `<div>`s mount the same way.
+- **`cleanup()`** — `onCleanup(fn)` registrations (newest first, e.g. `onCleanup(() => engine.destroy())`), then
+  every BlissElement in `<body>` (any depth, open shadow roots) is `destroy()`-ed and everything the test added
+  is removed, then every stub, console capture and `listen()` spy is restored.
+- **`resetPageState()`** — all page-wide core state (a guard test fails when a new one isn't registered).
+- **`captureConsole(levels?)`** — captures + silences direct `console.*` AND core's loggers at the engine (type
+  loggers bound before the capture, instance loggers, core's own); `records` (`level`, `logger`, `instance`,
+  `args`, `text`), `lines(filter?)` (`%c` stripped: label + message; filter by level / logger or namespace /
+  `isInstance`).
+- **Waits** — `nextTick(n = 1)` (microtasks), `nextTask()` (`setTimeout 0`), `wait(ms)`, `nextFrame()`,
+  `afterRemovalCheck()` (past core's `removedCallback` check).
+- **`listen(target, names, { withTwins })`** → `count` / `events` / `details` / `last` / `lastDetail` / `log`
+  (DOM events and `on<Name>` twin calls in one ordered log) / `stop()`; `waitForEvent(target, name)`.
+- **Stubs** (install before mounting; restored by `cleanup()`): `stubMatchMedia(queries)` → `.set(query, matches)`
+  fires `change`; `stubViewport({ width, height })` → `.set()` fires `resize`; `stubResizeObserver()` +
+  `setElementSize(el, w, h)` (layout size + delivery); `stubAnimationFrames()` → `.flush()` (`{ isAvailable: false }`
+  removes rAF); `stubClipboard()` → `.writes` / `.text` / `.isRejecting`; `stubElementInternals(el, { form })` →
+  form association + validity + `setFormValue` (happy-dom / jsdom wire neither).
+- **`runConverter(converter, raw)`** → `{ value, isInvalid, reason }` (the attribute path with core's invalid flag).
+- `uniqueTag()` / `defineOnce()` for test-local classes; `mountBeforeUpgrade(tag, ctor, configure, { shouldConnect })`
+  for the pre-upgrade capture path (happy-dom's `customElements.upgrade()` is a no-op: detached, it upgrades on connect).
 
 ## Editor metadata (`@keenmate/web-components-core/cem`)
 
@@ -1620,7 +1649,7 @@ The main index is in 13 sections (the comments in `src/index.ts`), one row each:
 | `/locale` | `createLabels(host, defaults, getOwn, { getLocale })` → `{ template, text, html, all }` (`text` / `html(key, params?, { fallback? })`), `createLabelsView(labels)` → `{ text, html }` (a callback's `ctx.labels`), `resolveLabel`, `formatLabel`, `resolveLocale`, `resolveLocaleSettings`, `getDateFormat` / `getTimeFormat` / `getWeekStartDay` / `getNumberSeparators`, `getMonthNames` / `getWeekdayNames`, `formatNumber` / `parseNumber`, `getCollator`, `getPageLocale` / `getPageSecurity` / `observePageLocale` |
 | `/dialog` | `openDialog(opts)` → `{ result, close, panel, body }`, `confirmDialog(opts)` → `Promise<boolean>`, `promptDialog(opts)` → `Promise<string \| null>`, `DIALOG_CSS` |
 | `/search` | `normalizeSearchText`, `prepareSearchTerm` / `matchesSearchTerm` / `NO_SEARCH_TERM`, `findTextMatches` / `matchesText`, `findRegexMatches` / `createRegexCompiler` / `createStatelessRegex`, `findHighlightRanges` / `wrapRanges` / `highlightHtml` (`escapeHtml` → main index) |
-| `/testing` | `mount`, `mountBeforeUpgrade`, `cleanup`, `defineOnce`, `uniqueTag`, `nextTick`, `nextFrame`, `listen` (event spy), `waitForEvent`, `captureConsole`, `resetPageState` |
+| `/testing` | `mount`, `cleanup`, `onCleanup`, `resetPageState`, `captureConsole`, `listen` (events + twins), `waitForEvent`, `nextTick`, `nextTask`, `wait`, `nextFrame`, `afterRemovalCheck`, `stubMatchMedia`, `stubViewport`, `stubResizeObserver` / `setElementSize`, `stubAnimationFrames`, `stubClipboard`, `stubElementInternals`, `runConverter`, `uniqueTag`, `defineOnce`, `mountBeforeUpgrade` |
 | `/cem` | `blissAnalyzerConfig`, `blissInputsPlugin`, `publicApiPlugin` / `keepPublicApi`, `cssVariablesFromManifestPlugin`, `withCoreDeclared` / `CORE_DECLARED_API` / `CORE_DECLARED_INPUTS` / `CORE_DECLARED_EVENTS`, `extractBlissClass` / `extractBlissClasses` / `extractRegistrations` / `parseRegisterComponentCall` |
 
 ## Commands

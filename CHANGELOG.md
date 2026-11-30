@@ -9,10 +9,36 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- `/testing` rebuilt to replace every component suite's own copies (SPEC §12.7, docs/usage.md "Unit tests"):
+  `onCleanup(fn)`; waits `nextTask()`, `wait(ms)`, `afterRemovalCheck()`, `nextTick(count)`; environment stubs
+  `stubMatchMedia`, `stubViewport`, `stubResizeObserver` + `setElementSize`, `stubAnimationFrames`, `stubClipboard`,
+  `stubElementInternals` (each restored by `cleanup()`); `runConverter(converter, raw)` → `{ value, isInvalid, reason }`.
+  Its own suite runs under jsdom AND happy-dom (`vitest.workspace.ts`, happy-dom ^20 devDependency).
+- `resetPageState()` now covers ALL page-wide core state: also the page `renderLoadingCallback` / `renderIconCallback` /
+  `icons` / `motion` / `shouldHoistImports`, every `window.components[tag]` setting (`responsive*`, `customStyles`,
+  `getCustomStylesCallback`, `shouldHoistImports`, type logging levels), `km-state:*` / `km-log:*` storage, the phone
+  Back entry, open menus (open overlays are dismissed first), page drag watch, running actions. A guard test fails when
+  a new page-wide state isn't registered in `src/testing/page-state.ts`.
+- Logging: an internal page-wide log sink (`setLogSink`) — `captureConsole()` sees type loggers (bound before the
+  capture) and instance loggers.
+
 - `createSheetHeader({ …, host })`: with the component host the sheet's ✕ is the icon `close`, drawn through
   `renderIcon` — the component's `icons` map, `window.components.icons` (`'<tag>.close'`, then `'close'`) and the icon
   hooks replace it; nothing set → the built-in ✕ (same look; `--km-sheet-close-icon` still applies). Without `host` it
   stays the CSS mask (`openDialog`). The `/menu` sheet passes its component.
+
+### Changed — BREAKING (`/testing`, no aliases)
+
+- `mount(source, opts)` is async (`await`) and awaits the first build; options are `{ attrs, props, parent }`
+  (`container` → `parent`); a string is a tag name (or HTML markup when it starts with `<`); the element is appended
+  directly (no wrapper `<div>`).
+- `cleanup()` removes EVERYTHING the test added to `<body>` (not only mounted nodes), `destroy()`s BlissElements,
+  runs `onCleanup()` registrations and restores stubs / console captures / `listen()` spies.
+- `captureConsole(levels)`: `calls` → `records` (`{ level, args, logger, instance, text }`); `lines(filter)` takes a
+  level or `{ level, logger, isInstance }`; a non-`%c` line is its first argument (an `Error` → its message), not all
+  arguments joined; auto-restored by `cleanup()`.
+- `listen(target, names, opts)`: one or several names; `opts.withTwins`; the spy adds `details` + `log`.
+- `mountBeforeUpgrade(…, opts)`: `{ container }` → `{ parent, shouldConnect }` (`shouldConnect: false` = detached upgrade).
 
 ### Changed — BREAKING (renames, no aliases)
 

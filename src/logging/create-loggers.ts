@@ -10,7 +10,7 @@
  * for why. Consumers depend only on the {@link Logger} / {@link LogLevelDesc}
  * surface below, never on the engine internals.
  */
-import { DEFAULT_ENABLED_LOG_LEVEL, LOG_LEVELS, getLogger, isLogLevel, parseLogLevel, type LogLevelDesc, type SetLevelOptions, type CoreLogger } from './log-core.js';
+import { DEFAULT_ENABLED_LOG_LEVEL, LOG_LEVELS, getLogger, getLogSink, isLogLevel, parseLogLevel, type LogLevelDesc, type SetLevelOptions, type CoreLogger } from './log-core.js';
 import { registerPageLoggingTarget } from './global-logging.js';
 
 /**
@@ -136,12 +136,17 @@ function makeInstanceLogger(meta: CategoryMeta, instanceId: InstanceLabel, getOv
       // The closest level that is set: the element's own, else the category's effective level.
       const effective = parseLogLevel(override) ?? meta.logger.getLevel();
       if (methodLevel < effective) return;
+      const id = labelOf();
+      const line = id ? [`%c[${meta.label}]%c ${id}`, css, idCss, ...args] : [`%c[${meta.label}]`, css, ...args];
+      // A test capture (`/testing` captureConsole) takes the line at the engine.
+      const sink = getLogSink();
+      if (sink?.levels.has(name)) {
+        sink.emit(name, line, { logger: meta.logger.name, instance: id });
+        return;
+      }
       // Looked up per call (not bound once), so a console replaced later — a test
       // spy, a log collector — still receives the line.
-      const emit = (console[consoleMethod] ?? console.log).bind(console);
-      const id = labelOf();
-      if (id) emit(`%c[${meta.label}]%c ${id}`, css, idCss, ...args);
-      else emit(`%c[${meta.label}]`, css, ...args);
+      (console[consoleMethod] ?? console.log).apply(console, line);
     };
   }
   return out as InstanceLogger;

@@ -198,3 +198,8 @@ export function renderLoader(
     restoreAttribute(containerElement, 'aria-label', prevLabel);
   };
 }
+
+/** @internal Test hook (`resetPageState`): forget the page-wide `renderLoadingCallback`. */
+export function __resetLoaderHook(): void {
+  state().callback = undefined;
+}

@@ -161,3 +161,12 @@ export function setDropActiveState(host: HTMLElement, internals: ElementInternal
     // no CustomStateSet / only `--dashed` idents — the attribute is the hook
   }
 }
+
+/** @internal Test hook (`resetPageState`): drop every watcher and listener, end any drag. */
+export function __resetPageDrag(): void {
+  if (watchers.size > 0 && typeof window !== 'undefined') listen(false);
+  watchers.clear();
+  endDrag();
+  lastPulseAt = 0;
+  lastDismissedPulseAt = 0;
+}

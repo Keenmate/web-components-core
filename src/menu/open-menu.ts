@@ -966,3 +966,8 @@ export function openMenu<Ctx, A extends string = string>(
   if (opts.shouldFocusFirst) handle.focusFirst();
   return handle;
 }
+
+/** @internal Test hook (`resetPageState`): forget the open-menu stack (the menus themselves close as overlays). */
+export function __resetOpenMenus(): void {
+  openMenuStack().length = 0;
+}

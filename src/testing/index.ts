@@ -1,17 +1,45 @@
 /**
- * `@keenmate/web-components-core/testing` — runner-agnostic test fixtures for
- * BlissElement components (SPEC §12.4). Pure DOM, zero dependencies; pair with
- * `element.whenSettled()` to await the reactive pipeline deterministically.
+ * `@keenmate/web-components-core/testing` — runner-agnostic unit-test helpers for
+ * BlissElement components (SPEC §12.7). Pure DOM, zero dependencies, works under jsdom and
+ * happy-dom. One adoption pattern (docs/usage.md "Unit tests"):
+ *
+ * ```ts
+ * afterEach(() => { cleanup(); resetPageState(); });
+ * ```
  */
 export {
+  afterRemovalCheck,
   cleanup,
   defineOnce,
   mount,
   mountBeforeUpgrade,
   nextFrame,
+  nextTask,
   nextTick,
   uniqueTag,
+  wait,
+  type MountAttributeValue,
   type MountOptions,
 } from './fixtures.js';
-export { listen, type EventSpy } from './event-spy.js';
-export { captureConsole, resetPageState, waitForEvent, type ConsoleCapture } from './page-state.js';
+export { onCleanup } from './registry.js';
+export { listen, waitForEvent, type EventLogEntry, type EventSpy, type ListenOptions } from './event-spy.js';
+export { captureConsole, type ConsoleCapture, type ConsoleFilter, type ConsoleLevel, type ConsoleRecord } from './console.js';
+export { resetPageState } from './page-state.js';
+export {
+  setElementSize,
+  stubAnimationFrames,
+  stubClipboard,
+  stubElementInternals,
+  stubMatchMedia,
+  stubResizeObserver,
+  stubViewport,
+  type AnimationFramesStub,
+  type ClipboardStub,
+  type ElementInternalsStub,
+  type MatchMediaStub,
+  type ResizeObserverStub,
+  type StubResizeObserver,
+  type ViewportSize,
+  type ViewportStub,
+} from './stubs.js';
+export { runConverter, type ConverterRun } from './converter.js';

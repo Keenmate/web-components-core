@@ -1,16 +1,13 @@
 /**
  * Runner-agnostic DOM test fixtures for BlissElement-based components
- * (SPEC §12.4 "Testing utilities"). Pure DOM — no import of vitest/Playwright —
- * so the same helpers work under vitest+jsdom, a real browser, or any runner.
- * The deterministic "await the pipeline" signal is `element.whenSettled()` on
- * BlissElement itself; these helpers cover mount/teardown, upgrade timing, and
- * event assertions that every component test otherwise re-implements.
+ * (SPEC §12.7 "Testing utilities"). Pure DOM — no import of vitest/Playwright —
+ * so the same helpers work under vitest + jsdom / happy-dom, a real browser, or any runner.
+ * One `afterEach(() => { cleanup(); resetPageState(); })` per suite undoes everything:
+ * the mounted elements, the stubs, the console captures and the page-wide state.
  */
 
 import { sharedState, sharedStateKey } from '../global/shared-state.js';
-
-/** Every container `mount`/`mountBeforeUpgrade` created (or element it put into a given container), for {@link cleanup}. */
-const MOUNTED = new Set<HTMLElement>();
+import { runRestores, runUserTasks } from './registry.js';
 
 /**
  * Monotonic counter for {@link uniqueTag} — deterministic, no `Math.random`. Page-wide,
@@ -43,44 +40,93 @@ export function defineOnce(tag: string, ctor: CustomElementConstructor): string 
   return tag;
 }
 
+// ── mount / cleanup ──────────────────────────────────────────────────────────
+
+/** An attribute value for {@link mount}: `true` → present (`''`), `false` / `null` / `undefined` → absent, an object → JSON. */
+export type MountAttributeValue = string | number | boolean | null | undefined | object;
+
 /** Options for {@link mount}. */
 export interface MountOptions {
-  /** Container to append into (default: a fresh `<div>` appended to `document.body`). */
-  container?: HTMLElement;
+  /** Attributes set BEFORE the element connects (`true` → `''`, `false` / `null` → left out, objects → JSON — no hand escaping). */
+  attrs?: Readonly<Record<string, MountAttributeValue>>;
+  /** Properties assigned BEFORE the element connects (input values, `on*` twins, callbacks). */
+  props?: Readonly<Record<string, unknown>>;
+  /** Where to append (default `document.body`). A detached parent is appended to `document.body` first. */
+  parent?: Element;
+}
+
+/** Body children present when `/testing` loaded (a browser runner's own UI) — {@link cleanup} keeps them. */
+const BASELINE: ReadonlySet<Node> = new Set(typeof document !== 'undefined' && document.body ? [...document.body.childNodes] : []);
+
+/** A BlissElement from ANY copy of core (duck-typed: `destroy()` + `isDestroyed`). */
+interface Destroyable extends Element {
+  destroy(): void;
+  readonly isDestroyed: boolean;
+}
+
+/** The settle / ready surface of a BlissElement (duck-typed). */
+interface Settleable extends Element {
+  whenSettled(): Promise<void>;
+  readonly isReady?: boolean;
+}
+
+const isDestroyable = (el: Element): el is Destroyable =>
+  typeof (el as Partial<Destroyable>).destroy === 'function' && typeof (el as Partial<Destroyable>).isDestroyed === 'boolean';
+
+const isSettleable = (el: Element): el is Settleable => typeof (el as Partial<Settleable>).whenSettled === 'function';
+
+function attributeText(value: MountAttributeValue): string | null {
+  if (value === false || value === null || value === undefined) return null;
+  if (value === true) return '';
+  if (typeof value === 'object') return JSON.stringify(value);
+  return String(value);
 }
 
 /**
- * Mount an element (or an HTML string) into the document and track it for
- * {@link cleanup}. Given a string, its first element child is returned. The
- * element is connected, so a BlissElement runs its first `reinit()` + `connect()`
- * synchronously; `await el.whenSettled()` afterwards to await any further batch.
+ * Create (from a tag name or HTML markup) or take an element, set `attrs` and `props` on it
+ * BEFORE it connects, append it (to `parent`, default `document.body`) and wait for its first
+ * build: `await el.whenSettled()` plus the `ready` microtask, for a BlissElement (any copy of
+ * core). A `defer`-held element isn't awaited — release it in the test. Everything appended
+ * is removed (and BlissElements destroyed) by {@link cleanup}.
+ *
+ * ```ts
+ * const el = await mount('km-editor', { attrs: { labels: { 'toolbar.bold': 'B' } }, props: { onChange } });
+ * const field = await mount(document.createElement('div'));      // an engine host
+ * const pre = document.createElement('web-multiselect');          // configure first, then mount
+ * stubElementInternals(pre, { form });
+ * await mount(pre);
+ * ```
  */
-export function mount<T extends Element = Element>(source: string | Element, opts?: MountOptions): T {
-  const host = opts?.container ?? document.createElement('div');
-  if (!opts?.container) {
-    document.body.append(host);
-    MOUNTED.add(host);
-  } else if (!opts.container.isConnected) {
-    // A detached container would leave the element unconnected (no build) — contrary to the
-    // contract; connect it, and remove it again in cleanup().
-    document.body.append(opts.container);
-    MOUNTED.add(opts.container);
-  }
+export async function mount<K extends keyof HTMLElementTagNameMap>(tag: K, opts?: MountOptions): Promise<HTMLElementTagNameMap[K]>;
+export async function mount<T extends Element = HTMLElement>(tagOrElement: string | T, opts?: MountOptions): Promise<T>;
+export async function mount(source: string | Element, opts: MountOptions = {}): Promise<Element> {
   let el: Element | null;
-  if (typeof source === 'string') {
+  if (typeof source !== 'string') el = source;
+  else if (source.trimStart().startsWith('<')) {
     const tpl = document.createElement('template');
     tpl.innerHTML = source;
-    // Take it from the fragment, not the host — a passed `container` may already have children.
     el = tpl.content.firstElementChild;
-    host.append(tpl.content);
-  } else {
-    host.append(source);
-    el = source;
+  } else el = document.createElement(source);
+  if (!el) throw new Error('mount(): the markup produced no element');
+  for (const [name, value] of Object.entries(opts.attrs ?? {})) {
+    const text = attributeText(value);
+    if (text === null) el.removeAttribute(name);
+    else el.setAttribute(name, text);
   }
-  if (!el) throw new Error('mount(): source produced no element');
-  // Into a caller's container: cleanup() removes the mounted element (not the container).
-  if (opts?.container) MOUNTED.add(el as HTMLElement);
-  return el as unknown as T;
+  if (opts.props) Object.assign(el, opts.props);
+  const parent = opts.parent ?? document.body;
+  if (!parent.isConnected) document.body.append(parent);
+  parent.append(el);
+  if (isSettleable(el)) {
+    const isHeld = el.hasAttribute('defer') && el.isReady !== true;
+    if (!isHeld) {
+      await el.whenSettled();
+      // `ready` fires on the microtask after the first build — a few ticks at most, never a hang
+      // (a first build that threw never becomes ready).
+      for (let i = 0; i < 10 && el.isReady === false; i++) await Promise.resolve();
+    }
+  }
+  return el;
 }
 
 /**
@@ -88,42 +134,82 @@ export function mount<T extends Element = Element>(source: string | Element, opt
  * properties on it while it is a plain `HTMLElement` (before its class is
  * defined), then define the class so the upgrade runs. A correct BlissElement
  * captures those pre-set properties and routes them through its setters on
- * upgrade. `tag` should be unique (see {@link uniqueTag}).
+ * upgrade. `tag` should be unique (see {@link uniqueTag}). `shouldConnect: false`
+ * upgrades the element detached (`customElements.upgrade`) — the "upgrade before connect" order.
  */
 export function mountBeforeUpgrade<T extends Element = Element>(
   tag: string,
   ctor: CustomElementConstructor,
   configure: (el: Record<string, unknown>) => void,
-  opts?: MountOptions,
+  opts: { parent?: Element; shouldConnect?: boolean } = {},
 ): T {
   if (typeof customElements !== 'undefined' && customElements.get(tag)) {
     // Already defined: createElement would construct it right away and the pre-upgrade path
     // this helper exists to test would silently not run.
     throw new Error(`mountBeforeUpgrade: <${tag}> is already defined — use a fresh uniqueTag()`);
   }
-  const host = opts?.container ?? document.createElement('div');
-  if (!opts?.container) {
-    document.body.append(host);
-    MOUNTED.add(host);
-  }
   const el = document.createElement(tag); // plain HTMLElement — not yet upgraded
-  if (opts?.container) MOUNTED.add(el);
   configure(el as unknown as Record<string, unknown>);
-  host.append(el);
+  if (opts.shouldConnect !== false) {
+    const parent = opts.parent ?? document.body;
+    if (!parent.isConnected) document.body.append(parent);
+    parent.append(el);
+  }
   defineOnce(tag, ctor); // in-DOM + define → upgrade runs the constructor now
-  customElements.upgrade(el); // no-op if already upgraded; explicit for clarity
+  customElements.upgrade(el); // the detached case upgrades here; a no-op when already upgraded
   return el as unknown as T;
 }
 
-/** Remove everything {@link mount}/{@link mountBeforeUpgrade} created. Call in `afterEach`. */
-export function cleanup(): void {
-  for (const host of MOUNTED) host.remove();
-  MOUNTED.clear();
+/** Every element under `root`, through open shadow roots, in document order. */
+function* allElements(root: ParentNode): Generator<Element> {
+  for (const el of Array.from(root.querySelectorAll('*'))) {
+    yield el;
+    if (el.shadowRoot) yield* allElements(el.shadowRoot);
+  }
 }
 
-/** Resolve after the next microtask — awaits BlissElement's coalesced flush. */
-export function nextTick(): Promise<void> {
-  return Promise.resolve();
+/**
+ * Undo the test. In order: the `onCleanup()` registrations (newest first); every BlissElement
+ * in `<body>` (any depth, open shadow roots included) is `destroy()`-ed and everything the test
+ * added to `<body>` is removed; then every stub and
+ * console capture `/testing` installed is restored. Every step runs even if one throws; the
+ * errors are rethrown at the end. Call in `afterEach`, next to {@link resetPageState}.
+ */
+export function cleanup(): void {
+  const errors: unknown[] = [];
+  runUserTasks(errors);
+  if (typeof document !== 'undefined' && document.body) {
+    const body = document.body;
+    for (const el of [...allElements(body)]) {
+      if (!isDestroyable(el) || el.isDestroyed) continue;
+      try {
+        el.destroy();
+      } catch (error) {
+        errors.push(error);
+      }
+    }
+    for (const node of [...body.childNodes]) if (!BASELINE.has(node)) node.remove();
+  }
+  runRestores(errors);
+  if (errors.length === 1) throw errors[0];
+  if (errors.length > 1) throw new AggregateError(errors, `cleanup(): ${errors.length} steps threw`);
+}
+
+// ── waits ────────────────────────────────────────────────────────────────────
+
+/** Resolve after `count` microtasks (default 1) — e.g. BlissElement's coalesced flush, a `runAction` chain. */
+export async function nextTick(count = 1): Promise<void> {
+  for (let i = 0; i < count; i++) await Promise.resolve();
+}
+
+/** Resolve after one macrotask (`setTimeout(0)`) — async loads, aborts, promise chains across timers. */
+export function nextTask(): Promise<void> {
+  return new Promise<void>((resolve) => setTimeout(resolve, 0));
+}
+
+/** Resolve after `ms` milliseconds (a loader threshold, a debounce with real timers). */
+export function wait(ms: number): Promise<void> {
+  return new Promise<void>((resolve) => setTimeout(resolve, ms));
 }
 
 /** Resolve after the next animation frame (real browsers; falls back to a macrotask). */
@@ -132,4 +218,30 @@ export function nextFrame(): Promise<void> {
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
     else setTimeout(resolve, 16);
   });
+}
+
+/** Set by `stubAnimationFrames()` while it is installed: flushes the queued frames. */
+let flushStubbedFrames: (() => void) | null = null;
+
+/** @internal `stubAnimationFrames()` registers its flush (or `null` on restore). */
+export function setFrameStub(flush: (() => void) | null): void {
+  flushStubbedFrames = flush;
+}
+
+/**
+ * Resolve once core's post-disconnect removal check has run — `removedCallback()` and the
+ * removal watchers of an element detached before the call. Core checks on the next animation
+ * frame (a macrotask without rAF or in a hidden tab); this waits past both. Under
+ * `stubAnimationFrames()` it flushes the queued frames itself.
+ */
+export async function afterRemovalCheck(): Promise<void> {
+  if (flushStubbedFrames) {
+    flushStubbedFrames();
+    await nextTask();
+    return;
+  }
+  const isHidden = typeof document !== 'undefined' && document.visibilityState === 'hidden';
+  if (typeof requestAnimationFrame === 'function' && !isHidden) await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+  else await nextTask();
+  await nextTask();
 }

@@ -104,3 +104,15 @@ export function claimBackEntry(onBack: () => void): () => void {
     }, 0);
   };
 }
+
+/** @internal Test hook (`resetPageState`): drop the held entry without `history.back()`; the page's scroll restoration comes back. */
+export function __resetBackEntry(): void {
+  const s = state();
+  if (s.pendingBack !== null) clearTimeout(s.pendingBack);
+  s.pendingBack = null;
+  if (typeof window !== 'undefined') detach(s);
+  s.isPushed = false;
+  s.onBack = null;
+  if (s.savedRestoration !== null && typeof history !== 'undefined') history.scrollRestoration = s.savedRestoration;
+  s.savedRestoration = null;
+}

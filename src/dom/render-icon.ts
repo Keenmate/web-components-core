@@ -349,3 +349,10 @@ export const ICON_CSS = `
 }
 }
 `;
+
+/** @internal Test hook (`resetPageState`): forget the page-wide `renderIconCallback` + `icons`, without notifying. */
+export function __resetIconHook(): void {
+  const s = state();
+  s.callback = undefined;
+  s.icons = undefined;
+}

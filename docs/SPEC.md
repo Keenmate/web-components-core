@@ -1329,13 +1329,46 @@ the optional `description` / `deprecated` fields on each row.
   app code needs it only to read back rendered state (shadow DOM, layout, live
   getters) right after a write — the coalesced flush runs before paint, and
   imperative methods `flush()` themselves.
-- **`@keenmate/web-components-core/testing`** — runner-agnostic DOM fixtures
-  (pure DOM, zero deps, so they work under vitest+jsdom or a real browser):
-  `mount(html|element)` (+ tracked `cleanup()`), `mountBeforeUpgrade()` (exercise
-  the pre-upgrade property-capture path), `uniqueTag()` / `defineOnce()`,
-  `nextTick()` / `nextFrame()`, and `listen(target, type)` → an `EventSpy`
-  (`count` / `events` / `last` / `lastDetail` / `stop()`) for asserting §12.5
-  emits without a mocking library.
+- **`@keenmate/web-components-core/testing`** — runner-agnostic unit-test helpers
+  (pure DOM, zero deps, no runner import; its own suite runs under **jsdom AND happy-dom**).
+  Rule: they REPLACE every hand-written copy in a component suite with no component-side glue;
+  the one adoption is `afterEach(() => { cleanup(); resetPageState(); })` (docs/usage.md "Unit tests").
+  - `mount(tagOrElement | markup, { attrs?, props?, parent? }): Promise<El>` — attrs (objects → JSON,
+    `true` → present, `false`/`null` → absent) and props set before connect, appended (default `body`;
+    a detached `parent` is connected first), awaits `whenSettled()` + the `ready` microtask on a
+    BlissElement of any copy of core (duck-typed); a `defer`-held element isn't awaited.
+  - `cleanup()` — `onCleanup(fn)` registrations (newest first), then `destroy()` of every BlissElement
+    in `<body>` (any depth, open shadow roots) and removal of everything added to `<body>` (children
+    present when `/testing` loaded — a browser runner's UI — stay), then the restore of every stub,
+    console capture and `listen()` spy. Every step runs; errors are rethrown at the end.
+  - `resetPageState()` — every page-wide core state, silently: overlays / menus / Back entry, scroll lock,
+    environment + breakpoints, element-size observers, theme, responsive page rules, every logging level
+    (page, type, persisted `km-log:*`, the capture sink), adopted-style caches, custom-styles page switch +
+    hoisted `@import`s, `renderLoadingCallback` / `renderIconCallback` / `icons` / `motion` / `locale` /
+    `security`, `km-state:*` storage, page drag watch, running actions, and every `window.components[tag]`
+    setting (unregistered pre-entries are dropped). Coverage is a table (`src/testing/page-state.ts`) and a
+    guard test scans core's sources (every `sharedState` key, every `__reset*` hook, the localStorage
+    writers) and the live `window.components` — a new page-wide state fails it until registered.
+  - `captureConsole(levels?)` — captures + silences direct `console.*` AND core's loggers at the logging
+    engine: a page-wide sink (`setLogSink`, `@internal`, shared by every copy of core) that type loggers
+    re-bind to (their console methods are bound at creation) and instance loggers check per call. Records
+    carry `level`, `logger` (`NS:CAT`), `instance` (label; `undefined` for a type logger), `args`, `text`;
+    `lines(filter?)` = `%c` label + message (filter by level, logger or namespace, `isInstance`).
+  - Waits: `nextTick(n = 1)` (microtasks), `nextTask()` (`setTimeout 0`), `wait(ms)`, `nextFrame()`,
+    `afterRemovalCheck()` (past core's rAF / macrotask removal check; flushes stubbed frames).
+  - `listen(target, names, { withTwins? })` → `EventSpy` (`count` / `events` / `details` / `last` /
+    `lastDetail` / `log` — DOM events and `on<Name>` twin calls in one ordered log / `stop()`);
+    `waitForEvent(target, name, { timeout })`.
+  - Stubs, each restored by `cleanup()` (install before mounting): `stubMatchMedia(queries)` (`set()` fires
+    `change`; core's environment re-reads it), `stubViewport({ width, height })` (`set()` fires `resize`),
+    `stubResizeObserver()` + `setElementSize(el, w, h)` (layout size; delivery to the observers watching it;
+    core's element-size observer is rebuilt on the stub), `stubAnimationFrames({ isAvailable? })`
+    (`flush()`), `stubClipboard({ text?, isRejecting? })`, `stubElementInternals(el, { form? })` (form
+    association + validity + `setFormValue` — jsdom / happy-dom wire neither).
+  - `runConverter(converter, raw, { attribute?, reader? })` → `{ value, isInvalid, reason }`.
+  - `uniqueTag()` / `defineOnce()`; `mountBeforeUpgrade(tag, ctor, configure, { parent?, shouldConnect? })`
+    (pre-upgrade property capture; `shouldConnect: false` = detached upgrade — a no-op in happy-dom, whose
+    `customElements.upgrade()` does nothing, so there it upgrades on connect).
 
 The Playwright + a11y/contrast fixtures the original §12.4 note mentioned are
 **deferred** — they need a real-browser toolchain and belong closer to a

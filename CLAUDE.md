@@ -290,6 +290,9 @@ Container scroll goes through `scrollIntoContainer(el, opts)` / `findScrollConta
 (`src/dom/scroll-container.ts`, main index, SPEC §12.15) — scrolls the one container around an
 element, never the page; components call it instead of `scrollIntoView()`.
 
+Unit tests use core `/testing` (`src/testing/`, SPEC §12.7): `afterEach(() => { cleanup(); resetPageState(); })`, `await mount(tag, { attrs, props })`,
+`captureConsole()`, the `stub*` helpers — never a hand-written copy (devkit `/playwright` = e2e). New page-wide state → register its reset in `src/testing/page-state.ts`.
+
 Per-module design notes live next to the code and load when working there:
 `src/logging/`, `src/cem/`, `src/testing/`, `src/positioning/`, `src/dom/`,
 `src/search/`, `src/menu/`, `src/dialog/`, `src/locale/`, `src/a11y/`, `src/selection/` (each has a `CLAUDE.md`).

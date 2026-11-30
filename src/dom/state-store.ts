@@ -163,3 +163,14 @@ export function createStateStore<S extends object>(host: HTMLElement, opts: Stat
     },
   };
 }
+
+/** @internal Test hook (`resetPageState`): remove every `km-state:*` entry from localStorage. */
+export function __resetStateStore(): void {
+  try {
+    const storage = globalThis.localStorage;
+    if (!storage) return;
+    for (const key of Object.keys(storage)) if (key.startsWith('km-state:')) storage.removeItem(key);
+  } catch {
+    // no localStorage (SSR, private mode)
+  }
+}
