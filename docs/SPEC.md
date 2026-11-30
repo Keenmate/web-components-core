@@ -688,7 +688,11 @@ inner control in the shadow root, which a label can't reach. Core bridges both o
   (a label added / changed later — no document observer). Unlabelled, or the anchor changed → the component's own
   `aria-label` comes back (a value the component re-rendered meanwhile is kept as its own). Not ARIA element reflection
   (`ariaLabelledByElements`): Firefox crashes the page reading it back once the accessibility tree is built.
-- `getHostLabel()` (protected) returns that text for a component that renders the anchor's `aria-label` itself.
+- A component that renders the anchor's name itself (web-editor: ProseMirror re-applies its own attributes, which
+  would overwrite core's write) overrides the opt-in **`labelChanged(label | null)`** hook (like `localeChanged()` /
+  `iconsChanged()`): core then never writes the anchor's `aria-label` and calls the hook whenever the host's label
+  text changes (after the first build, flushes, connects, anchor focus; `null` = unlabelled → the component's own
+  default). `getHostLabel()` (protected) reads the current text at render time.
 
 **Form reset / restore.** Components implement the platform `formResetCallback()` themselves
 (core has nothing generic to reset — "the value" is a different input per component):

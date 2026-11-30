@@ -18,7 +18,8 @@ import type { Page } from './fixtures';
  *   - FO04 labels: a <label for> / wrapping-label click focuses the validity anchor (a button anchor is
  *     clicked once); the anchor is named after the host (aria-labelledby > aria-label > labels) and
  *     keeps its own name when unlabelled; a label added / removed later is re-read on focus;
- *     a disabled host ignores the label click
+ *     a disabled host ignores the label click; a component rendering the name itself (labelChanged) gets
+ *     every change and its own default back when the label goes
  *
  * Fixture: test/forms.html
  */
@@ -274,4 +275,22 @@ test('FO04: a label added or removed after connect is picked up when the field t
   await page.evaluate(() => document.getElementById('f4-pick-label')!.remove());
   await page.locator('#f4-pick .pick').focus();
   expect((await anchorName(page, 'f4-pick')).ariaLabel).toBe('Choose files');
+});
+
+test('FO04: labelChanged() — the component renders the name; core reports changes and never writes it', async ({ page }) => {
+  expect((await anchorName(page, 'f4-own')).ariaLabel).toBe('Rendered by the component');
+  await page.click('#f4-own-label');
+  expect(await deepFocus(page)).toBe('input#f4-own.inner'); // the click forwarding stays core's
+
+  // Label gone → null → the component's own default (core would have restored what it saw before — the label text).
+  await page.evaluate(() => document.getElementById('f4-own-label')!.remove());
+  await page.locator('#f4-none .inner').focus();
+  await page.locator('#f4-own .inner').focus();
+  expect((await anchorName(page, 'f4-own')).ariaLabel).toBe('Own default');
+
+  // A host aria-label later → reported on the next focus.
+  await page.evaluate(() => document.getElementById('f4-own')!.setAttribute('aria-label', 'Named later'));
+  await page.locator('#f4-none .inner').focus();
+  await page.locator('#f4-own .inner').focus();
+  expect((await anchorName(page, 'f4-own')).ariaLabel).toBe('Named later');
 });

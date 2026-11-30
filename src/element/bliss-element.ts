@@ -1765,13 +1765,25 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
   /**
    * The host's accessible name, as a native control would get it: the host's `aria-labelledby` elements, else its
    * `aria-label`, else its `<label for>` / wrapping `<label>`s (`internals.labels`). `null` = unlabelled — the
-   * component keeps its own name for the inner control. Core already writes it onto the {@link getValidityAnchor}
-   * (form-associated classes); a component that renders the anchor's `aria-label` itself (e.g. through an editor
-   * framework that re-applies its attributes) reads it here so the two never disagree.
+   * component keeps its own name for the inner control. Core writes it onto the {@link getValidityAnchor} itself
+   * (form-associated classes) unless the component overrides {@link labelChanged} and renders it.
    */
   protected getHostLabel(): string | null {
     return this.#hostLabel().text;
   }
+
+  /**
+   * Opt-in (override = subscribe; SPEC §6.6 "Labels"): the component renders its inner control's name itself — e.g.
+   * through an editor framework that re-applies its own attributes, where core's `aria-label` write would be
+   * overwritten. Core then never touches the anchor's `aria-label` and calls this with the host's label text
+   * (`null` = unlabelled → the component's own default name) whenever it changes: after the first build, after a
+   * flush, on connect and when the anchor takes focus (a label added / removed later). The label-click forwarding
+   * stays core's. No-op by default.
+   */
+  protected labelChanged(_label: string | null): void {}
+
+  /** The text the last {@link labelChanged} call reported (`undefined` = not called yet). */
+  #reportedLabel?: string | null;
 
   #hostLabel(): { text: string | null } {
     const root = this.getRootNode() as Document | ShadowRoot;
@@ -1824,6 +1836,18 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
    */
   #reconcileLabel(): void {
     if ((this.constructor as { formAssociated?: boolean }).formAssociated !== true || !this.#hasBuilt) return;
+    if (this.labelChanged !== BlissElement.prototype.labelChanged) {
+      // The component renders the name: report changes, never write the attribute.
+      const label = this.#hostLabel().text;
+      if (label === this.#reportedLabel) return;
+      this.#reportedLabel = label;
+      try {
+        this.labelChanged(label);
+      } catch (error) {
+        coreLog(this, 'UI', 'ELEMENT').error('labelChanged() threw', error);
+      }
+      return;
+    }
     const candidate = this.getValidityAnchor();
     const anchor = candidate && candidate !== (this as unknown as HTMLElement) ? candidate : undefined;
     const text = anchor ? this.#hostLabel().text : null;

@@ -18,8 +18,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `getHostLabel()` (protected): the host's label text (`null` = unlabelled), for a component that renders its anchor's
-  `aria-label` itself (web-editor's ProseMirror attributes).
+- `getHostLabel()` (protected): the host's label text (`null` = unlabelled), and the opt-in `labelChanged(label)` hook —
+  for a component that renders its anchor's name itself (web-editor's ProseMirror attributes): core then doesn't write
+  the `aria-label` and reports every label change (a label removed later → `null` → the component's default name).
 
 ## [1.0.0-rc28] - 2026-11-30
 

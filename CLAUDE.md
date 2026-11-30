@@ -140,8 +140,9 @@ Two load-bearing concepts. Understanding both requires reading §4–§6 of the 
 
    **Labels (SPEC §6.6):** for a form-associated class core forwards a `<label>` click on the host to
    `getValidityAnchor()` (focus; a button anchor is clicked) and copies the host's name (aria-labelledby > aria-label >
-   labels) onto the anchor's `aria-label` (after every flush, on connect, on anchor focus); `getHostLabel()` for a
-   component that renders that attribute itself. Components keep no label code of their own.
+   labels) onto the anchor's `aria-label` (after every flush, on connect, on anchor focus); a component that renders
+   that name itself overrides the opt-in `labelChanged(label)` hook (core then doesn't write it) and reads
+   `getHostLabel()`. Components keep no label code of their own.
 
    **Form validity (SPEC §6.6):** a form-associated class gets `validity`,
    `validationMessage`, `willValidate`, `checkValidity()`, `reportValidity()`

@@ -134,6 +134,18 @@ export class FxPick extends BlissElement {
   }
 }
 
+/** <fx-own-name>: renders the inner input's name itself (default "Own default") through the labelChanged() hook. */
+export class FxOwnName extends FxField {
+  protected override reinit(): void {
+    super.reinit();
+    this.inner!.setAttribute('aria-label', this.getHostLabel() ?? 'Own default');
+  }
+
+  protected override labelChanged(label: string | null): void {
+    this.inner?.setAttribute('aria-label', label ?? 'Own default');
+  }
+}
+
 export class FxPlain extends BlissElement {
   protected static override inputs: readonly InputDef[] = [
     { configKey: 'label', attribute: 'label', converter: toText({ default: 'plain' }), on: 'reinit' },
@@ -142,4 +154,5 @@ export class FxPlain extends BlissElement {
 
 define('fx-field', FxField as unknown as CustomElementConstructor);
 define('fx-pick', FxPick as unknown as CustomElementConstructor);
+define('fx-own-name', FxOwnName as unknown as CustomElementConstructor);
 define('fx-plain', FxPlain as unknown as CustomElementConstructor);
