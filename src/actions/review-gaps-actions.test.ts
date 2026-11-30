@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createMenuDivider, loadMenuChildren, isActionBusy, resolveMenuEntries, runAction } from './resolve.js';
 import type { ActionEventDetail, ActionItem, MenuEntry, MenuItem } from './types.js';
+import { captureConsole, cleanup, nextTask, nextTick, resetPageState } from '../testing/index.js';
 
 // Review 2026-11-03 A-27 (test gaps): the /actions scenarios resolve.test.ts did not cover yet.
 
@@ -18,7 +19,10 @@ function detail(item: ActionItem<RowCtx>, element?: object, trigger?: HTMLElemen
 const shape = (entries: readonly (MenuEntry<RowCtx> | string)[]) =>
   resolveMenuEntries(entries, ctx).map((e) => (e.kind === 'divider' ? `--${e.text ?? ''}` : e.resolved.id));
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('A-27 resolveMenuEntries — divider merge', () => {
   // A-27 (A-06): resolve.test.ts covers unlabelled-then-labelled; this is the other order.
@@ -50,10 +54,10 @@ describe('A-27 loadMenuChildren', () => {
   });
 
   it('a rejecting getChildrenCallback is logged and falls back to the static children', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const item: MenuItem<RowCtx> = { children: [{ id: 's' }], getChildrenCallback: async () => Promise.reject(new Error('no')) };
     expect(await loadMenuChildren(item, ctx)).toEqual([{ id: 's' }]);
-    expect(error).toHaveBeenCalled();
+    expect(error.lines('error').length).toBeGreaterThan(0);
   });
 });
 
@@ -71,8 +75,7 @@ describe('A-27 runAction', () => {
     const emitB = vi.fn();
     const a = runAction({ detail: detail(shared, hostA, btnA), dispatchAction: emitA });
     const b = runAction({ detail: detail(shared, hostB, btnB), dispatchAction: emitB });
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick(2);
     expect(onClick).toHaveBeenCalledTimes(2);
     expect(btnA.getAttribute('aria-busy')).toBe('true');
     expect(btnB.getAttribute('aria-busy')).toBe('true');
@@ -95,7 +98,7 @@ describe('A-27 runAction', () => {
 
   // A-27 (A-17) + (A-15): pre-existing aria-busy="true" survives, also when the action fails.
   it('a pre-existing aria-busy="true" is restored after a throwing event handler', async () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     const btn = document.createElement('button');
     btn.setAttribute('aria-busy', 'true');
     const ok = await runAction({
@@ -118,7 +121,7 @@ describe('A-27 runAction', () => {
       beforeActionCallback: async () => void (busyInBefore = isActionBusy(item, host)),
       dispatchAction: () => {},
     });
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(busyInBefore).toBe(true);
     expect(release).toBeTypeOf('function'); // onClick has started
     expect(isActionBusy(item, host)).toBe(true);

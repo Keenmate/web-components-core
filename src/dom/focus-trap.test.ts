@@ -1,9 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFocusTrap, getTabbables } from './focus-trap.js';
 import { deepActiveElement } from './active-element.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 function tab(from: Element, shiftKey = false): KeyboardEvent {

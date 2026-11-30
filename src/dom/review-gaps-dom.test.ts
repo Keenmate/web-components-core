@@ -4,17 +4,16 @@ import { createMicrotaskScheduler } from './microtask-scheduler.js';
 import { publishLoaderHook, renderLoader } from './render-loader.js';
 import { scrollIntoContainer } from './scroll-container.js';
 import { createThrottle } from './throttle.js';
+import { captureConsole, cleanup, nextTick, resetPageState } from '../testing/index.js';
 
 const LOADER_STATE = { labels: { text: (k: string) => k, html: (k: string) => k }, isReadonly: false, isDisabled: false };
 
 // Review 2026-11-03 D-29: the uncovered dom-helper scenarios (adopt-styles, render-loader,
 // microtask-scheduler, throttle, scroll-container). Positioning: src/positioning/review-gaps-positioning.test.ts.
 
-const tick = (): Promise<void> => new Promise((r) => queueMicrotask(() => r()));
-
 afterEach(() => {
-  if (window.components) window.components.renderLoadingCallback = undefined;
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
   document.head.querySelectorAll('style.d29').forEach((s) => s.remove());
   vi.restoreAllMocks();
 });
@@ -45,20 +44,20 @@ describe('renderLoader — D-29 gaps', () => {
   });
 
   it('a throwing PAGE hook is logged and the default loader is drawn', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     publishLoaderHook();
     window.components!.renderLoadingCallback = ({ containerElement }) => {
       containerElement.append('partial');
       throw new Error('page boom');
     };
     renderLoader(host, box, 'overlay', { ...LOADER_STATE, prefix: 'x', label: 'L' });
-    expect(error).toHaveBeenCalled();
+    expect(error.lines('error').length).toBeGreaterThan(0);
     expect(box.textContent).toBe('');
     expect(box.querySelector('.x__loader')).not.toBeNull();
   });
 
   it('a throwing cleanup is logged; the nodes are still removed and role restored', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const remove = renderLoader(host, box, 'overlay', { ...LOADER_STATE,
       prefix: 'x',
       label: 'L',
@@ -70,7 +69,7 @@ describe('renderLoader — D-29 gaps', () => {
       },
     });
     expect(() => remove()).not.toThrow();
-    expect(error.mock.calls.some((args) => args.some((a) => a instanceof Error && a.message === 'cleanup boom'))).toBe(true);
+    expect(error.records.some((r) => r.args.some((a) => a instanceof Error && a.message === 'cleanup boom'))).toBe(true);
     expect(box.childNodes.length).toBe(0);
     expect(box.hasAttribute('role')).toBe(false);
   });
@@ -86,8 +85,8 @@ describe('renderLoader — D-29 gaps', () => {
       }) as unknown as () => void,
     });
     expect(box.querySelector('.x__loader')).toBeNull();
-    await tick();
-    await tick();
+    await nextTick();
+    await nextTick();
     expect(box.querySelector('i')).not.toBeNull();
     remove();
     // Documented: nodes appended after the hook returned are not renderLoader's to remove.
@@ -130,7 +129,7 @@ describe('createMicrotaskScheduler — D-29 gaps', () => {
     scheduler.schedule(() => ran.push('second'));
     scheduler.flush(); // the drain works on a snapshot of the batch
     expect(ran).toEqual(['first', 'second']);
-    await tick();
+    await nextTick();
     expect(ran).toEqual(['first', 'second', 'late']);
   });
 
@@ -141,8 +140,8 @@ describe('createMicrotaskScheduler — D-29 gaps', () => {
     scheduler.schedule(dropped);
     scheduler.cancel();
     scheduler.schedule(kept);
-    await tick();
-    await tick();
+    await nextTick();
+    await nextTick();
     expect(dropped).not.toHaveBeenCalled();
     expect(kept).toHaveBeenCalledTimes(1);
   });

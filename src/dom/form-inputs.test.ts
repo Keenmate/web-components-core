@@ -1,12 +1,16 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { createFormInputs, formatFormValue } from './form-inputs.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 describe('createFormInputs', () => {
   let host: HTMLElement;
   const names = (): (string | null)[] => [...host.querySelectorAll('input')].map((i) => i.getAttribute('name'));
   const values = (): string[] => [...host.querySelectorAll('input')].map((i) => i.value);
 
-  afterEach(() => host?.remove());
+  afterEach(() => {
+    cleanup();
+    resetPageState();
+  });
 
   it('a string is one hidden input named `name`, no id', () => {
     host = document.createElement('div');
@@ -65,7 +69,6 @@ describe('createFormInputs', () => {
     expect(new FormData(formEl).has('a')).toBe(false);
     form.write('a', 'x', { isDisabled: false });
     expect(new FormData(formEl).get('a')).toBe('x');
-    formEl.remove();
   });
 
   it('re-appends an input a framework removed from the host', () => {

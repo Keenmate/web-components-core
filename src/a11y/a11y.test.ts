@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createActiveDescendant, createRovingFocus, createTypeahead, isPrintableKey } from './index.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}): KeyboardEvent => {
   const event = new KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true, ...init });
@@ -8,7 +9,8 @@ const key = (target: EventTarget, k: string, init: KeyboardEventInit = {}): Keyb
 };
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('createActiveDescendant', () => {

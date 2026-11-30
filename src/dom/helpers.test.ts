@@ -2,10 +2,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFrameScheduler } from './frame-scheduler.js';
 import { once } from './once.js';
 import { createThrottle } from './throttle.js';
+import { cleanup, resetPageState, stubAnimationFrames } from '../testing/index.js';
 
 afterEach(() => {
   vi.useRealTimers();
-  vi.unstubAllGlobals();
+  cleanup();
+  resetPageState();
 });
 
 describe('createThrottle', () => {
@@ -49,29 +51,25 @@ describe('createThrottle', () => {
 
 describe('createFrameScheduler', () => {
   it('coalesces to one run per frame, and cancel() drops it', () => {
-    const frames = new Map<number, FrameRequestCallback>();
-    let id = 0;
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => (frames.set(++id, cb), id));
-    vi.stubGlobal('cancelAnimationFrame', (n: number) => frames.delete(n));
+    const frames = stubAnimationFrames();
     const fn = vi.fn();
     const f = createFrameScheduler(fn);
 
     f.schedule();
     f.schedule();
-    expect(frames.size).toBe(1);
-    frames.forEach((cb) => cb(0));
+    expect(frames.pending).toBe(1);
+    frames.flush();
     expect(fn).toHaveBeenCalledTimes(1);
 
-    frames.clear();
     f.schedule();
     f.cancel();
-    expect(frames.size).toBe(0);
+    expect(frames.pending).toBe(0);
     f.schedule(); // schedulable again after cancel
-    expect(frames.size).toBe(1);
+    expect(frames.pending).toBe(1);
   });
 
   it('runs synchronously without requestAnimationFrame', () => {
-    vi.stubGlobal('requestAnimationFrame', undefined);
+    stubAnimationFrames({ isAvailable: false });
     const fn = vi.fn();
     createFrameScheduler(fn).schedule();
     expect(fn).toHaveBeenCalledOnce();

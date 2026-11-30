@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   loadMenuChildren,
   isActionBusy,
@@ -11,6 +11,12 @@ import {
   runAction,
 } from './resolve.js';
 import type { ActionEventDetail, ActionItem, MenuEntry } from './types.js';
+import { captureConsole, cleanup, nextTick, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 interface RowCtx {
   row: { status: string };
@@ -74,14 +80,13 @@ describe('resolveActionItem', () => {
   });
 
   it('a throwing callback is logged and the static value used', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const r = resolveActionItem(
       { text: 'Static', getTextCallback: () => { throw new Error('x'); } },
       ctx,
     );
     expect(r.text).toBe('Static');
-    expect(error).toHaveBeenCalledOnce();
-    error.mockRestore();
+    expect(error.lines('error')).toHaveLength(1);
   });
 });
 
@@ -129,7 +134,7 @@ describe('resolveMenuEntries', () => {
 
 describe('loadMenuChildren', () => {
   it('callback (async) wins over static children; a throw falls back', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     expect(await loadMenuChildren({ children: [{ id: 's' }] }, ctx)).toEqual([{ id: 's' }]);
     expect(await loadMenuChildren({ children: [{ id: 's' }], getChildrenCallback: async () => [{ id: 'd' }] }, ctx)).toEqual([
       { id: 'd' },
@@ -138,7 +143,6 @@ describe('loadMenuChildren', () => {
       await loadMenuChildren({ children: [{ id: 's' }], getChildrenCallback: () => { throw new Error('x'); } }, ctx),
     ).toEqual([{ id: 's' }]);
     expect(await loadMenuChildren({}, ctx)).toEqual([]);
-    error.mockRestore();
   });
 });
 
@@ -197,7 +201,7 @@ describe('runAction', () => {
     const btn = document.createElement('button');
     const dispatchAction = vi.fn();
     const first = runAction({ detail: detail(item, btn), dispatchAction });
-    await Promise.resolve();
+    await nextTick();
     expect(isActionBusy(item)).toBe(true);
     expect(btn.getAttribute('aria-busy')).toBe('true');
     await expect(runAction({ detail: detail(item, btn), dispatchAction })).resolves.toBe(false);
@@ -210,7 +214,7 @@ describe('runAction', () => {
 
   // Review A-15 / A-17.
   it('a throwing action-event handler is logged; runAction still resolves true', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const ok = await runAction({
       detail: detail({ action: 'save' }),
       dispatchAction: () => {
@@ -218,8 +222,7 @@ describe('runAction', () => {
       },
     });
     expect(ok).toBe(true);
-    expect(error).toHaveBeenCalledOnce();
-    error.mockRestore();
+    expect(error.lines('error')).toHaveLength(1);
   });
 
   it('puts back an aria-busy the trigger already had', async () => {
@@ -230,7 +233,7 @@ describe('runAction', () => {
   });
 
   it('a throwing onClick is logged; the built-in and the event still run', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const dispatchAction = vi.fn();
     const runBuiltIn = vi.fn();
     await runAction({
@@ -240,8 +243,7 @@ describe('runAction', () => {
     });
     expect(dispatchAction).toHaveBeenCalledOnce();
     expect(runBuiltIn).toHaveBeenCalledOnce();
-    expect(error).toHaveBeenCalledOnce();
-    error.mockRestore();
+    expect(error.lines('error')).toHaveLength(1);
   });
 
   it('the event sees the state the built-in left (an async built-in is awaited)', async () => {
@@ -259,7 +261,7 @@ describe('runAction', () => {
   });
 
   it('a throwing built-in is logged; the event still fires', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const dispatchAction = vi.fn();
     const ok = await runAction({
       detail: detail({ action: 'delete' }),
@@ -270,8 +272,7 @@ describe('runAction', () => {
     });
     expect(ok).toBe(true);
     expect(dispatchAction).toHaveBeenCalledOnce();
-    expect(error).toHaveBeenCalledOnce();
-    error.mockRestore();
+    expect(error.lines('error')).toHaveLength(1);
   });
 });
 
@@ -303,7 +304,7 @@ describe('actions — review fixes', () => {
     const hostA = {};
     const hostB = {};
     const first = runAction({ detail: detail(shared, hostA), dispatchAction: () => {} });
-    await Promise.resolve();
+    await nextTick();
     expect(isActionBusy(shared, hostA)).toBe(true);
     expect(isActionBusy(shared, hostB)).toBe(false);
     expect(isActionBusy(shared)).toBe(true); // no host: busy anywhere
@@ -318,7 +319,7 @@ describe('actions — review fixes', () => {
     const gate = new Promise<void>((r) => (release = r));
     const host = {};
     const first = runAction({ detail: detail({ id: 'save', onClick: () => gate }, host), dispatchAction: () => {} });
-    await Promise.resolve();
+    await nextTick();
     await expect(runAction({ detail: detail({ id: 'save' }, host), dispatchAction: () => {} })).resolves.toBe(false);
     release();
     await first;
@@ -334,11 +335,10 @@ describe('actions — review fixes', () => {
   });
 
   it('a value returned by beforeActionCallback (other than false) warns and the action continues', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const dispatchAction = vi.fn();
     await runAction({ detail: detail({ id: 'x' }), beforeActionCallback: () => ({ replaced: true }), dispatchAction });
     expect(dispatchAction).toHaveBeenCalledOnce();
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(warn.lines('warn').length).toBeGreaterThan(0);
   });
 });

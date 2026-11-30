@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { isMotionOff, parseCssTimeMs, readCssDurationMs, readCssLengthPx, readScrollBehavior } from './css-values.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 function el(style: string): HTMLElement {
   const div = document.createElement('div');

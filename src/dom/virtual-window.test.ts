@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { computeVirtualRange, createVirtualWindow, type VirtualRenderContext } from './virtual-window.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 /** jsdom has no layout: a scroller with a fake viewport height and scrollTop. */
 function fakeScroller(height: number): HTMLElement & { setScroll(top: number): void } {
@@ -18,7 +19,8 @@ function fakeScroller(height: number): HTMLElement & { setScroll(top: number): v
 }
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('createVirtualWindow', () => {

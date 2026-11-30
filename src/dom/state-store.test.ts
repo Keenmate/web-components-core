@@ -1,5 +1,6 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createStateStore, getStateStorageKey } from './state-store.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 type S = { width?: number; height?: number };
 
@@ -10,8 +11,8 @@ function host(): HTMLElement {
 }
 
 afterEach(() => {
-  localStorage.clear();
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 describe('createStateStore', () => {
@@ -58,7 +59,7 @@ describe('createStateStore', () => {
   });
 
   it('never throws: a failing callback or a corrupt entry is logged / ignored', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     localStorage.setItem(getStateStorageKey('web-thing', 'bad'), '{not json');
     expect(await createStateStore<S>(host(), { getConfig: () => ({ storageKey: 'bad' }) }).load()).toBeNull();
     const store = createStateStore<S>(host(), {
@@ -71,11 +72,10 @@ describe('createStateStore', () => {
     expect(await store.load()).toBeNull();
     await expect(store.save({ width: 1 })).resolves.toBeUndefined();
     expect(await store.load()).toEqual({ width: 1 }); // kept in memory
-    warn.mockRestore();
   });
 
   it('one callback alone still means the host keeps the state: no localStorage, a warning once', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const saved: unknown[] = [];
     localStorage.setItem(getStateStorageKey('web-thing', 'k'), JSON.stringify({ width: 99 }));
     const store = createStateStore<S>(host(), { getConfig: () => ({ storageKey: 'k', saveStateCallback: (ctx) => void saved.push(ctx.state) }) });
@@ -84,8 +84,7 @@ describe('createStateStore', () => {
     await store.save({ height: 2 });
     expect(saved).toEqual([{ width: 1 }, { width: 1, height: 2 }]);
     expect(JSON.parse(localStorage.getItem(getStateStorageKey('web-thing', 'k'))!)).toEqual({ width: 99 }); // untouched
-    expect(warn.mock.calls.filter((c) => String(c.join(' ')).includes('saveStateCallback is set without loadStateCallback'))).toHaveLength(2); // once per store
-    warn.mockRestore();
+    expect(warn.records.filter((r) => String(r.args.join(' ')).includes('saveStateCallback is set without loadStateCallback'))).toHaveLength(2); // once per store
   });
 
   it('the cache is per key AND source: a load callback set after the first load is asked', async () => {

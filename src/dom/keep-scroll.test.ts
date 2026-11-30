@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from '../element/bliss-element.js';
 import { define } from '../element/define.js';
 import { keepScrollAcrossMove } from './keep-scroll.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 /** jsdom has no layout: a scroller with a settable offset; `reset()` is what a browser does to a detached one. */
 function fakeScroller(): HTMLElement & { reset(): void } {
@@ -30,7 +31,8 @@ class ScrollHost extends BlissElement {
 define('keep-scroll-host', ScrollHost);
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('keepScrollAcrossMove', () => {

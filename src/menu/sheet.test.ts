@@ -34,8 +34,8 @@ vi.mock('../environment/environment.js', async (importOriginal) => {
 });
 
 import type { MenuEntry } from '../actions/types.js';
-import { __resetOverlays } from '../overlay/active-overlay.js';
 import { openMenu, type MenuCloseReason, type MenuHandle, type OpenMenuOptions } from './index.js';
+import { cleanup, nextTask, resetPageState } from '../testing/index.js';
 
 interface Ctx {
   name: string;
@@ -49,7 +49,6 @@ let handle: MenuHandle | null = null;
 let backSpy: ReturnType<typeof vi.spyOn>;
 let pushSpy: ReturnType<typeof vi.spyOn>;
 
-const flush = () => new Promise((r) => setTimeout(r, 0));
 
 beforeEach(() => {
   anchors.length = 0;
@@ -68,9 +67,9 @@ beforeEach(() => {
 afterEach(async () => {
   handle?.close();
   handle = null;
-  await flush(); // the deferred history.back() of the released entry
-  document.body.replaceChildren();
-  __resetOverlays();
+  await nextTask(); // the deferred history.back() of the released entry
+  cleanup();
+  resetPageState();
   vi.restoreAllMocks();
 });
 
@@ -263,7 +262,7 @@ describe('drill-in submenus', () => {
     expect(visibleLevel().getAttribute('aria-busy')).toBe('true');
     expect(backRow()).not.toBeNull();
     expect(visibleLevel().querySelector('.km-menu__loading')).not.toBeNull();
-    await flush();
+    await nextTask();
     expect(backRow()).toBe(visibleLevel().firstElementChild);
     expect(byId('docs')).not.toBeNull();
   });
@@ -326,7 +325,7 @@ describe('closing', () => {
     expect(onClose).toHaveBeenCalledWith('back');
     expect(sheet()).toBeNull();
     expect(active()).toBe(opener);
-    await flush();
+    await nextTask();
     expect(backSpy).not.toHaveBeenCalled(); // Back already consumed the entry
   });
 
@@ -334,7 +333,7 @@ describe('closing', () => {
     open();
     handle!.close();
     expect(backSpy).not.toHaveBeenCalled();
-    await flush();
+    await nextTask();
     expect(backSpy).toHaveBeenCalledTimes(1);
   });
 
@@ -342,7 +341,7 @@ describe('closing', () => {
     open();
     handle!.close();
     open();
-    await flush();
+    await nextTask();
     expect(backSpy).not.toHaveBeenCalled();
     expect(pushSpy).toHaveBeenCalledTimes(1);
   });

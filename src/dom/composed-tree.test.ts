@@ -1,5 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { deepClosest, deepParent } from './composed-tree.js';
+import { cleanup, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 // Review 2026-11-03 (WP12): walking out of shadow roots, tested directly.
 describe('composed tree', () => {
@@ -11,7 +17,6 @@ describe('composed tree', () => {
     expect(deepParent(inner)).toBe(host);
     expect(deepParent(host)).toBe(document.body);
     expect(deepParent(document.documentElement)).toBeNull();
-    host.remove();
   });
 
   it('deepClosest finds a match past shadow boundaries', () => {
@@ -24,6 +29,5 @@ describe('composed tree', () => {
     document.body.append(outer);
     expect(deepClosest(inner, '[data-theme]')).toBe(outer);
     expect(deepClosest(inner, '.nope')).toBeNull();
-    outer.remove();
   });
 });

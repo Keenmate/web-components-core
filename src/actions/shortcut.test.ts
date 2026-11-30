@@ -1,10 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindShortcuts, formatShortcut, isTypingTarget, matchesShortcut, parseShortcut, getShortcutKeycaps } from './shortcut.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 const key = (k: string, mods: Partial<KeyboardEventInit> = {}, code?: string) =>
   new KeyboardEvent('keydown', { key: k, code, bubbles: true, cancelable: true, composed: true, ...mods });
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('parseShortcut', () => {
   it('reads chords, Mod per platform, aliases, ProseMirror style and sequences', () => {

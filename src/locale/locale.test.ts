@@ -21,13 +21,13 @@ import {
 import { BlissElement } from '../element/bliss-element.js';
 import { define } from '../element/define.js';
 import { getLocaleRevision, publishLocaleHooks } from './page-locale.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 const page = (): Record<string, unknown> => window.components as unknown as Record<string, unknown>;
 
 afterEach(() => {
-  publishLocaleHooks();
-  page().locale = null;
-  page().security = null;
+  cleanup();
+  resetPageState();
   vi.restoreAllMocks();
 });
 
@@ -57,18 +57,18 @@ describe('window.components.locale / .security', () => {
   });
 
   it('labels is one flat dictionary: non-strings dropped, nested per-tag objects warn + ignored', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     page().locale = { labels: { 'web-x.buttons.ok': 'OK', 'web-x.buttons.no': 3, 'web-x': { ok: 'x' }, 'app.title': 'App' } };
     expect(getPageLocale()?.labels).toEqual({ 'web-x.buttons.ok': 'OK', 'app.title': 'App' });
-    expect(warn.mock.calls.some((c) => String(c.join(' ')).includes('ONE flat dictionary'))).toBe(true);
+    expect(warn.records.some((r) => String(r.args.join(' ')).includes('ONE flat dictionary'))).toBe(true);
   });
 
   it('formatLabelCallback (renamed translateCallback) warns + is dropped; a bad translateCallback dropped', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     page().locale = { formatLabelCallback: () => 'x', translateCallback: 'nope' };
     expect(getPageLocale()).not.toHaveProperty('formatLabelCallback');
     expect(getPageLocale()?.translateCallback).toBeUndefined();
-    expect(warn.mock.calls.some((c) => String(c.join(' ')).includes('now translateCallback'))).toBe(true);
+    expect(warn.records.some((r) => String(r.args.join(' ')).includes('now translateCallback'))).toBe(true);
   });
 
   it('a non-object is refused (kept)', () => {
@@ -157,12 +157,12 @@ describe('getCollator', () => {
   });
 
   it('never throws: an invalid locale falls through, invalid options are dropped (both warn)', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     page().locale = { locale: 'cs-CZ' };
     expect(getCollator('not a locale!!').resolvedOptions().locale).toMatch(/^cs/);
     const bad = getCollator('en-US', { sensitivity: 'nope' as Intl.CollatorOptions['sensitivity'] });
     expect(bad.resolvedOptions().sensitivity).toBe('variant');
-    expect(warn).toHaveBeenCalledTimes(2);
+    expect(warn.lines('warn')).toHaveLength(2);
   });
 });
 
@@ -259,8 +259,7 @@ describe('labels', () => {
   });
 
   it('translateCallback gets the full key; null / a throw falls back to {name}; never asked for an instance key', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    captureConsole(['error', 'warn']);
     const own = { 'messages.empty': 'Mine {n}' };
     const labels = createLabels(host, DEFAULTS, () => own, { getLocale: () => 'cs' });
     const callback = vi.fn((ctx: { component: string; key: string; template: string; params: Record<string, unknown>; locale: string }) =>

@@ -1,22 +1,22 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { copyText, readPasteText } from './clipboard.js';
+import { cleanup, resetPageState, stubClipboard } from '../testing/index.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('copyText', () => {
   it('the async Clipboard API when there is one', async () => {
-    const writeText = vi.fn(async () => {});
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText } });
+    const clipboard = stubClipboard();
     expect(await copyText('hello')).toBe(true);
-    expect(writeText).toHaveBeenCalledWith('hello');
-    vi.unstubAllGlobals();
+    expect(clipboard.writes).toEqual(['hello']);
   });
 
   it('falls back to a textarea + execCommand when the API rejects; focus comes back; the textarea is gone', async () => {
-    vi.stubGlobal('navigator', { ...navigator, clipboard: { writeText: async () => { throw new Error('denied'); } } });
+    stubClipboard({ isRejecting: true });
     const button = document.createElement('button');
     document.body.append(button);
     button.focus();
@@ -30,7 +30,6 @@ describe('copyText', () => {
     expect(copied).toBe('a\tb');
     expect(document.querySelector('textarea')).toBeNull();
     expect(document.activeElement).toBe(button);
-    vi.unstubAllGlobals();
   });
 
   it('the fallback gives focus back to the element focused inside a shadow root, not to its host', async () => {

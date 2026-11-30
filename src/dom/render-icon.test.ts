@@ -14,15 +14,19 @@ import {
   renderIcon,
   type RenderIconCallback,
 } from './render-icon.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 const setHook = (cb: RenderIconCallback | undefined): void => {
   publishIconHook();
   (window.components as { renderIconCallback?: RenderIconCallback }).renderIconCallback = cb;
 };
 
-describe('renderIcon', () => {
-  afterEach(() => setHook(undefined));
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
+describe('renderIcon', () => {
   it('markup raw, a built-in name masked from its token, class names an icon font, anything else escaped text', () => {
     expect(renderIcon('<svg viewBox="0 0 1 1"></svg>')).toBe('<svg viewBox="0 0 1 1"></svg>');
     expect(renderIcon('settings', { prefix: 'cp' })).toBe(
@@ -99,19 +103,16 @@ describe('renderIcon', () => {
   });
 
   it('a throwing hook is logged and the default rendering follows', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     setHook(() => {
       throw new Error('boom');
     });
     expect(renderIcon('bi-gear')).toBe('<i class="bi-gear" aria-hidden="true"></i>');
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
+    expect(error.lines('error').length).toBeGreaterThan(0);
   });
 });
 
 describe('observeIconHook / getIconHookRevision', () => {
-  afterEach(() => setHook(undefined));
-
   it('notifies on a change (set, replace, clear), not on the same value or a non-function that stays "none"', () => {
     const listener = vi.fn();
     const off = observeIconHook(listener);
@@ -134,7 +135,7 @@ describe('observeIconHook / getIconHookRevision', () => {
   });
 
   it('a throwing listener is logged, the others still hear the change', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const second = vi.fn();
     const offA = observeIconHook(() => {
       throw new Error('boom');
@@ -142,10 +143,9 @@ describe('observeIconHook / getIconHookRevision', () => {
     const offB = observeIconHook(second);
     setHook(() => 'x');
     expect(second).toHaveBeenCalledTimes(1);
-    expect(error).toHaveBeenCalled();
+    expect(error.lines('error').length).toBeGreaterThan(0);
     offA();
     offB();
-    error.mockRestore();
   });
 
   it('cross-copy: the state lives on globalThis; an older copy accessor (no notify) is taken over, keeping its callback', () => {
@@ -194,8 +194,6 @@ describe('BlissElement.iconsChanged()', () => {
     }
   }
   define('icons-hook-el', IconEl);
-  afterEach(() => setHook(undefined));
-
   it('fires on a change while connected (not on the first connect, not for the same value); replays a change missed while detached', async () => {
     const el = document.createElement('icons-hook-el') as IconEl;
     document.body.append(el);
@@ -232,7 +230,6 @@ describe('BlissElement.iconsChanged()', () => {
     setHook(() => 'x');
     expect(listener).toHaveBeenCalledTimes(1);
     off();
-    el.remove();
   });
 });
 
@@ -241,11 +238,6 @@ describe('icon maps: el.icons, window.components.icons, defaults (Q12)', () => {
     publishIconHook();
     (window.components as { icons?: unknown }).icons = icons;
   };
-  afterEach(() => {
-    setHook(undefined);
-    setPageIcons(undefined);
-  });
-
   it('the full order: markup → el.icons → page map → built-in → own hook → page hook → defaults → class list → text', () => {
     const host = Object.assign(document.createElement('web-gx'), {
       icons: { a: '<i>instance-a</i>' } as Record<string, string>,
@@ -311,7 +303,7 @@ describe('icon maps: el.icons, window.components.icons, defaults (Q12)', () => {
   });
 
   it('window.components.icons: non-enumerable, a frozen flat copy; nested / non-string values and a non-object warn', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const source: Record<string, unknown> = { star: '<i>s</i>', nested: { a: 'b' } };
     setPageIcons(source);
     const icons = window.components?.icons;
@@ -320,11 +312,10 @@ describe('icon maps: el.icons, window.components.icons, defaults (Q12)', () => {
     expect(Object.keys(window.components ?? {})).not.toContain('icons');
     source.star = '<i>changed</i>'; // assigning replaces; a later mutation of the source is not seen
     expect(renderIcon('star')).toBe('<i>s</i>');
-    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn.lines('warn')).toHaveLength(1);
     setPageIcons(['x']);
     expect(window.components?.icons).toBeUndefined();
-    expect(warn).toHaveBeenCalledTimes(2);
-    warn.mockRestore();
+    expect(warn.lines('warn')).toHaveLength(2);
   });
 
   it('an explicit icons option wins over host.icons; null = none; non-string values and inherited keys are ignored', () => {
@@ -373,11 +364,6 @@ describe('BlissElement.iconsChanged() for the icons maps', () => {
     }
   }
   define('icons-map-el', MapEl);
-  afterEach(() => {
-    publishIconHook();
-    (window.components as { icons?: unknown }).icons = undefined;
-  });
-
   it('el.icons (property or JSON attribute) fires iconsChanged() after update(); not on the first build nor in a rebuild batch', async () => {
     const el = document.createElement('icons-map-el') as MapEl & { icons?: unknown };
     el.icons = { a: 'b' };
@@ -393,7 +379,6 @@ describe('BlissElement.iconsChanged() for the icons maps', () => {
     expect(el.calls).toBe(2);
     el.setProperties({ icons: { a: 'e' }, size: 'x' }); // reinit absorbs it
     expect(el.calls).toBe(2);
-    el.remove();
   });
 
   it('window.components.icons assigned while connected fires it; one missed while detached replays on reconnect', async () => {
@@ -408,6 +393,5 @@ describe('BlissElement.iconsChanged() for the icons maps', () => {
     expect(el.calls).toBe(1);
     document.body.append(el);
     expect(el.calls).toBe(2);
-    el.remove();
   });
 });

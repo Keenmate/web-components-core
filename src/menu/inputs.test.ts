@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { BlissElement } from '../element/bliss-element.js';
 import { createMenuPresentationInputs, getMenuPresentationOptions } from './inputs.js';
+import { cleanup, mount, resetPageState } from '../testing/index.js';
 
 class MenuHost extends BlissElement {
   protected static override inputs = [...createMenuPresentationInputs()];
@@ -11,11 +12,14 @@ class MenuHost extends BlissElement {
 }
 customElements.define('zz-menu-host', MenuHost);
 
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
+
 describe('createMenuPresentationInputs (the standard menu-host inputs)', () => {
   it('menu-presentation / menu-side parse into the config; defaults auto / start; invalid keeps the previous value', async () => {
-    const el = document.createElement('zz-menu-host') as MenuHost & Record<string, unknown>;
-    document.body.append(el);
-    await el.whenSettled();
+    const el = await mount<MenuHost & Record<string, unknown>>('zz-menu-host');
     expect(el.menuOptions()).toEqual({ presentation: 'auto', side: 'start' });
     el.setAttribute('menu-presentation', 'drawer');
     el.setAttribute('menu-side', 'end');
@@ -27,6 +31,5 @@ describe('createMenuPresentationInputs (the standard menu-host inputs)', () => {
     el.menuPresentation = 'floating';
     await el.whenSettled();
     expect(el.menuOptions().presentation).toBe('floating');
-    el.remove();
   });
 });

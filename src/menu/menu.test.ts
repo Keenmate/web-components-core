@@ -12,8 +12,9 @@ vi.mock('../positioning/anchor.js', () => ({
 
 import { createMenuDivider } from '../actions/resolve.js';
 import type { MenuEntry } from '../actions/types.js';
-import { __resetOverlays, registerOverlay } from '../overlay/active-overlay.js';
+import { registerOverlay } from '../overlay/active-overlay.js';
 import { openMenu, type MenuCloseReason, type OpenMenuOptions } from './index.js';
+import { captureConsole, cleanup, nextTask, resetPageState } from '../testing/index.js';
 
 interface Ctx {
   name: string;
@@ -33,8 +34,8 @@ beforeEach(() => {
   document.body.append(host);
 });
 afterEach(() => {
-  document.body.replaceChildren();
-  __resetOverlays();
+  cleanup();
+  resetPageState();
   vi.useRealTimers();
 });
 
@@ -48,7 +49,6 @@ const key = (k: string, init: KeyboardEventInit = {}) => {
   target.dispatchEvent(e);
   return e;
 };
-const flush = () => new Promise((r) => setTimeout(r, 0));
 
 function open(entries: readonly (MenuEntry<Ctx> | string)[], extra: Partial<OpenMenuOptions<Ctx>> = {}) {
   const runAction = vi.fn();
@@ -248,7 +248,7 @@ describe('activation', () => {
     expect(handle.isOpen).toBe(true);
     expect(byId('bump').textContent).toBe('Bump 0');
     release();
-    await flush();
+    await nextTask();
     expect(byId('bump').textContent).toBe('Bump 1');
   });
 });
@@ -301,7 +301,7 @@ describe('submenus', () => {
     expect(sub.querySelector('.km-menu__loading')!.textContent).toBe('Loading…');
     expect(getChildrenCallback).toHaveBeenCalledWith(ctx);
     resolve([{ id: 'l1', text: 'L1' }]);
-    await flush();
+    await nextTask();
     expect(sub.querySelector('.km-menu__loading')).toBeNull();
     expect(byId('l1').textContent).toBe('L1');
   });
@@ -310,7 +310,7 @@ describe('submenus', () => {
     open([{ id: 'lazy', text: 'Lazy', getChildrenCallback: async () => [] }]);
     byId('lazy').click();
     expect(levels()).toHaveLength(2);
-    await flush();
+    await nextTask();
     expect(levels()).toHaveLength(1);
   });
 });
@@ -364,7 +364,7 @@ describe('keyboard', () => {
   it('→ on a lazy submenu focuses its first item once loaded', async () => {
     open([{ id: 'p', text: 'P', getChildrenCallback: async () => [{ id: 'p1', text: 'P1' }] }], { shouldFocusFirst: true });
     key('ArrowRight');
-    await flush();
+    await nextTask();
     expect(active()).toBe(byId('p1'));
   });
 
@@ -554,7 +554,7 @@ describe('dismiss + cleanup', () => {
 
   // Review A-16.
   it('a throwing onClose is logged and does not escape close()', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const { handle } = open(basic, {
       onClose: () => {
         throw new Error('close boom');
@@ -562,18 +562,16 @@ describe('dismiss + cleanup', () => {
     });
     expect(() => handle.close()).not.toThrow();
     expect(levels()).toHaveLength(0);
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
+    expect(error.lines('error').length).toBeGreaterThan(0);
   });
 
   // Review A-15.
   it('a rejected runAction on a closing item is logged, not left unhandled', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     open(basic, { runAction: () => Promise.reject(new Error('action failed')) });
     byId('a').click();
-    await flush();
-    expect(error.mock.calls.some((args) => args.some((x) => x instanceof Error && x.message === 'action failed'))).toBe(true);
-    error.mockRestore();
+    await nextTask();
+    expect(error.records.some((r) => r.args.some((x) => x instanceof Error && x.message === 'action failed'))).toBe(true);
   });
 
   it('close() removes every level, destroys positioning and all document / window listeners', () => {
@@ -719,7 +717,7 @@ describe('menu — review fixes', () => {
     const entries: MenuEntry<Ctx>[] = [{ id: 'once', shouldCloseOnClick: false, getIsVisibleCallback: () => isVisible }];
     const { handle, onClose } = open(entries, { runAction: () => void (isVisible = false) });
     byId('once').click();
-    await flush();
+    await nextTask();
     expect(handle.isOpen).toBe(false);
     expect(onClose).toHaveBeenCalledWith('empty');
   });

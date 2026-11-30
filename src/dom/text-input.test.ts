@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isImeEnter, observeTextInput } from './text-input.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
   vi.useRealTimers();
+  cleanup();
+  resetPageState();
 });
 
 const type = (el: HTMLInputElement, value: string, isComposing = false): void => {
@@ -78,7 +81,6 @@ describe('observeTextInput', () => {
     fresh.dispatchEvent(new CompositionEvent('compositionend', { data: '漢', bubbles: true, composed: true }));
     expect(cb.mock.calls.map((c) => [c[0], (c[2] as HTMLElement).dataset.col])).toEqual([['x', 'a'], ['漢', 'b']]);
     stop();
-    host.remove();
   });
 
   it('unsubscribe stops it', () => {

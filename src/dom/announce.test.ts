@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ANNOUNCE_DELAY_MS, ANNOUNCER_ATTRIBUTE, announce } from './announce.js';
 import { createFocusTrap } from './focus-trap.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 const region = (p: string): HTMLElement | null => document.body.querySelector(`[${ANNOUNCER_ATTRIBUTE}="${p}"]`);
 
@@ -8,7 +9,8 @@ describe('announce', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => {
     vi.useRealTimers();
-    for (const el of document.body.querySelectorAll(`[${ANNOUNCER_ATTRIBUTE}]`)) el.remove();
+    cleanup();
+    resetPageState();
   });
 
   it('one polite status region per document, written after a short pause', () => {
@@ -59,6 +61,5 @@ describe('announce', () => {
     const trap = createFocusTrap(panel);
     expect(region('polite')!.hasAttribute('inert')).toBe(false);
     trap.release();
-    panel.remove();
   });
 });

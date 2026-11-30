@@ -14,8 +14,8 @@ vi.mock('../positioning/anchor.js', () => ({
 
 import { createMenuDivider } from '../actions/resolve.js';
 import type { MenuEntry } from '../actions/types.js';
-import { __resetOverlays } from '../overlay/active-overlay.js';
 import { openMenu, type MenuCloseReason, type OpenMenuOptions } from './index.js';
+import { captureConsole, cleanup, nextTask, resetPageState } from '../testing/index.js';
 
 interface Ctx {
   name: string;
@@ -35,8 +35,8 @@ beforeEach(() => {
   document.body.append(host);
 });
 afterEach(() => {
-  document.body.replaceChildren();
-  __resetOverlays();
+  cleanup();
+  resetPageState();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
@@ -50,7 +50,6 @@ const key = (k: string, init: KeyboardEventInit = {}) => {
   target.dispatchEvent(e);
   return e;
 };
-const flush = () => new Promise((r) => setTimeout(r, 0));
 const enter = (el: HTMLElement | null) => el!.dispatchEvent(new MouseEvent('mouseenter'));
 
 function open(entries: readonly (MenuEntry<Ctx> | string)[], extra: Partial<OpenMenuOptions<Ctx>> = {}) {
@@ -78,7 +77,7 @@ describe('A-27 menu — submenus', () => {
     open([{ id: 'lazy', text: 'Lazy', getChildrenCallback: async () => [{ id: 'h', text: 'H', isVisible: false }] }]);
     byId('lazy')!.click();
     expect(byId('lazy')!.getAttribute('aria-expanded')).toBe('true');
-    await flush();
+    await nextTask();
     expect(levels()).toHaveLength(1);
     expect(byId('lazy')!.getAttribute('aria-expanded')).toBe('false');
     expect(anchors).toHaveLength(2);
@@ -97,11 +96,11 @@ describe('A-27 menu — submenus', () => {
     const runAction = vi.fn(() => void n++);
     const { handle } = open([{ id: 'p', text: 'P', getChildrenCallback }], { runAction });
     byId('p')!.click();
-    await flush();
+    await nextTask();
     expect(byId('k')!.textContent).toBe('K 0');
     byId('k')!.click();
     expect(runAction).toHaveBeenCalledOnce();
-    await flush();
+    await nextTask();
     // The level is re-read from the source: the callback runs again, the loading row shows.
     expect(getChildrenCallback).toHaveBeenCalledTimes(2);
     const sub = levels()[1]!;
@@ -109,7 +108,7 @@ describe('A-27 menu — submenus', () => {
     expect(sub.getAttribute('aria-busy')).toBe('true');
     expect(handle.isOpen).toBe(true);
     releaseRefetch();
-    await flush();
+    await nextTask();
     expect(sub.querySelector('.km-menu__loading')).toBeNull();
     expect(sub.hasAttribute('aria-busy')).toBe(false);
     expect(byId('k')!.textContent).toBe('K 1');
@@ -254,7 +253,7 @@ describe('A-27 menu — keyboard', () => {
 describe('A-27 menu — failures and the overlay group', () => {
   // A-27 #8 (A-15): a SYNCHRONOUSLY throwing runAction (the rejection is in menu.test.ts).
   it('a throwing runAction is logged; the menu still closes with reason "action"', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const { handle, onClose } = open(basic, {
       runAction: () => {
         throw new Error('sync boom');
@@ -263,11 +262,11 @@ describe('A-27 menu — failures and the overlay group', () => {
     byId('a')!.click();
     expect(handle.isOpen).toBe(false);
     expect(onClose).toHaveBeenCalledWith('action');
-    expect(error.mock.calls.some((args) => args.some((x) => x instanceof Error && x.message === 'sync boom'))).toBe(true);
+    expect(error.records.some((r) => r.args.some((x) => x instanceof Error && x.message === 'sync boom'))).toBe(true);
   });
 
   it('a throwing / rejecting runAction on a keep-open item is logged; the level still refreshes', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     let n = 0;
     const entries: MenuEntry<Ctx>[] = [{ id: 'k', shouldCloseOnClick: false, getTextCallback: () => `K ${n}` }];
     const sync = open(entries, {
@@ -277,15 +276,15 @@ describe('A-27 menu — failures and the overlay group', () => {
       },
     });
     byId('k')!.click();
-    await flush();
+    await nextTask();
     expect(sync.handle.isOpen).toBe(true);
     expect(byId('k')!.textContent).toBe('K 1');
-    expect(error).toHaveBeenCalled();
+    expect(error.lines('error').length).toBeGreaterThan(0);
     sync.handle.close();
 
     const rejecting = open(entries, { runAction: () => (n++, Promise.reject(new Error('async boom'))) });
     byId('k')!.click();
-    await flush();
+    await nextTask();
     expect(rejecting.handle.isOpen).toBe(true);
     expect(byId('k')!.textContent).toBe('K 2');
   });

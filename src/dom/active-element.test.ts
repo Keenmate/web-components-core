@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { deepActiveElement } from './active-element.js';
 import { deepActiveElement as fromIndex, escapeHtml } from '../index.js';
 import * as searchEntry from '../search/index.js';
+import { cleanup, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('deepActiveElement', () => {
   it('descends into open shadow roots to the focused element', () => {
@@ -13,7 +19,6 @@ describe('deepActiveElement', () => {
     input.focus();
     expect(document.activeElement).toBe(host);
     expect(deepActiveElement()).toBe(input);
-    host.remove();
   });
 
   it('answers document.activeElement in the light DOM', () => {
@@ -21,7 +26,6 @@ describe('deepActiveElement', () => {
     document.body.append(button);
     button.focus();
     expect(deepActiveElement()).toBe(button);
-    button.remove();
   });
 
   it('is exported from the main index; escapeHtml has one entry point (main, not /search)', () => {

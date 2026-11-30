@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { publishLoaderHook, renderLoader, type RenderLoadingCallback } from './render-loader.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 const LOADER_STATE = { labels: { text: (k: string) => k, html: (k: string) => k }, isReadonly: false, isDisabled: false };
 
@@ -14,9 +15,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  if (window.components) window.components.renderLoadingCallback = undefined;
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 describe('renderLoader — default', () => {
@@ -123,7 +123,7 @@ describe('renderLoader — precedence', () => {
   });
 
   it('a throwing hook is logged and the default loader is drawn (partial nodes dropped)', () => {
-    const err = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const err = captureConsole(['error']);
     renderLoader(host, box, 'overlay', { ...LOADER_STATE,
       prefix: 'x',
       label: 'L',
@@ -132,7 +132,7 @@ describe('renderLoader — precedence', () => {
         throw new Error('boom');
       },
     });
-    expect(err).toHaveBeenCalled();
+    expect(err.lines('error').length).toBeGreaterThan(0);
     expect(box.textContent).toBe('');
     expect(box.querySelector('.x__loader')).not.toBeNull();
   });

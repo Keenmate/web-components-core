@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setDropActiveState, observePageDrag } from './page-drag.js';
 import { createPointerDrag } from './pointer-drag.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 /** jsdom has no DragEvent / PointerEvent: plain events with the fields the code reads. */
 const drag = (type: string, types: string[]): Event =>
@@ -9,7 +10,8 @@ const pointer = (type: string, init: Record<string, unknown>): Event =>
   Object.assign(new Event(type, { bubbles: true, cancelable: true }), { pointerId: 1, isPrimary: true, button: 0, pointerType: 'mouse', clientX: 0, clientY: 0, ...init });
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
   vi.useRealTimers();
 });
 

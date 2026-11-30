@@ -1,14 +1,17 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-vi.mock('../overlay/scroll-lock.js', () => ({ lockBodyScroll: () => () => {} }));
+vi.mock('../overlay/scroll-lock.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../overlay/scroll-lock.js')>()),
+  lockBodyScroll: () => () => {},
+}));
 
 import { confirmDialog, DIALOG_CSS, openDialog, promptDialog } from './index.js';
-import { __resetOverlays } from '../overlay/active-overlay.js';
 import { deepActiveElement } from '../dom/active-element.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
-  __resetOverlays();
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 const layer = (): ShadowRoot | null => document.querySelector('.km-dialog-layer')?.shadowRoot ?? null;

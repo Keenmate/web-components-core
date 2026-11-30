@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { __resetAdoptedStyles, adoptStyles, createStyleElement } from './adopt-styles.js';
+import { adoptStyles, createStyleElement } from './adopt-styles.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 // jsdom has no constructable-stylesheet support, so these exercise the <style>
 // fallback path (the observable behavior is identical either way).
@@ -10,7 +11,10 @@ function shadow(): ShadowRoot {
   return host.attachShadow({ mode: 'open' });
 }
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('adoptStyles', () => {
   it('injects the CSS into the root', () => {
@@ -53,10 +57,7 @@ describe('adoptStyles', () => {
 
 // Review D-03 / D-19 / D-29.
 describe('adoptStyles — re-adoption and the constructable path', () => {
-  afterEach(() => {
-    vi.unstubAllGlobals();
-    __resetAdoptedStyles();
-  });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('fallback: a <style> removed by a re-render is added again', () => {
     const root = shadow();

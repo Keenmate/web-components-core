@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { findScrollContainer, getScrollTopForBox, scrollContainerToBox, scrollIntoContainer } from './scroll-container.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 // jsdom has no layout: geometry is faked per element. scroll-padding / scroll-margin, borders
 // and real scrollbars are covered in the real browser (e2e/scroll.spec.ts).
@@ -46,7 +47,8 @@ function scroller(overflow = 'auto', rowTop = 150): { box: HTMLDivElement; row: 
 }
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
   document.body.removeAttribute('style');
 });
 

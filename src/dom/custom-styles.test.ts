@@ -1,12 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { registerComponent } from '../global/register-component.js';
 import { createCustomStyles, type CustomStylesSource } from './custom-styles.js';
 import { BlissElement } from '../element/bliss-element.js';
+import { captureConsole, cleanup, nextTick, resetPageState, uniqueTag, wait, type ConsoleCapture } from '../testing/index.js';
 
-let seq = 0;
 /** A fresh registered tag per test (the registry and customElements are page-global). */
 function registeredTag(preset?: Record<string, unknown>): string {
-  const tag = `cs-test-${seq++}`;
+  const tag = uniqueTag('cs-test');
   if (preset) (window.components ??= {})[tag] = preset as never;
   class El extends HTMLElement {}
   registerComponent(tag, El, { config: { name: 'x', version: '0.0.0' } });
@@ -25,7 +25,8 @@ function styles(root: ShadowRoot): string[] {
 }
 
 afterEach(() => {
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 describe('createCustomStyles', () => {
@@ -87,14 +88,13 @@ describe('createCustomStyles', () => {
   });
 
   it('a page value for a component that never applies it warns once (at ready, or on assignment)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const unused = () => warn.mock.calls.map((c) => c.join(' ')).filter((m) => m.includes("doesn't apply page-wide custom CSS"));
-    const tag = `cs-unused-${seq++}`;
+    const warn = captureConsole(['warn']);
+    const unused = () => warn.records.map((r) => r.args.join(' ')).filter((m) => m.includes("doesn't apply page-wide custom CSS"));
+    const tag = uniqueTag('cs-unused');
     class El extends BlissElement {}
     registerComponent(tag, El, { config: { name: 'x', version: '0.0.0' } });
     document.body.append(document.createElement(tag), document.createElement(tag));
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick(2);
     expect(unused()).toHaveLength(0); // nothing set yet
     window.components![tag]!.customStyles = '.x {}';
     expect(unused()).toHaveLength(1);
@@ -102,7 +102,7 @@ describe('createCustomStyles', () => {
     expect(unused()).toHaveLength(1); // once per tag
 
     // a component that does apply it never warns
-    const tag2 = `cs-used-${seq++}`;
+    const tag2 = uniqueTag('cs-used');
     class Used extends BlissElement {
       constructor() {
         super();
@@ -112,36 +112,32 @@ describe('createCustomStyles', () => {
     registerComponent(tag2, Used, { config: { name: 'x', version: '0.0.0' } });
     window.components![tag2]!.customStyles = '.z {}';
     document.body.append(document.createElement(tag2));
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick(2);
     expect(unused()).toHaveLength(1);
 
     // set before any instance exists → the first instance warns at ready
-    const tag3 = `cs-early-${seq++}`;
+    const tag3 = uniqueTag('cs-early');
     class Early extends BlissElement {}
     registerComponent(tag3, Early, { config: { name: 'x', version: '0.0.0' } });
     window.components![tag3]!.customStyles = '.e {}';
     expect(unused()).toHaveLength(1);
     document.body.append(document.createElement(tag3));
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick(2);
     expect(unused()).toHaveLength(2);
-    warn.mockRestore();
   });
 
   it('a wrong page value warns and keeps the previous one', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const tag = registeredTag({ customStyles: '.keep {}' });
     (window.components![tag] as unknown as Record<string, unknown>).customStyles = 42;
     (window.components![tag] as unknown as Record<string, unknown>).getCustomStylesCallback = 'nope';
     expect(window.components![tag]!.customStyles).toBe('.keep {}');
     expect(window.components![tag]!.getCustomStylesCallback).toBeUndefined();
-    expect(warn.mock.calls.map((c) => c.join(' ')).filter((m) => m.includes('keeping previous value'))).toHaveLength(2);
-    warn.mockRestore();
+    expect(warn.records.map((r) => r.args.join(' ')).filter((m) => m.includes('keeping previous value'))).toHaveLength(2);
   });
 
   it('a throwing callback leaves that layer empty and warns; the other layer still applies', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const tag = registeredTag();
     window.components![tag]!.getCustomStylesCallback = () => {
       throw new Error('boom');
@@ -149,8 +145,7 @@ describe('createCustomStyles', () => {
     const { el, root } = host(tag);
     createCustomStyles(el, root, { cssClass: 'x', getContext: () => ({}), getInstanceStyles: () => ({ css: '.inst {}' }) });
     expect(styles(root)).toEqual(['x: .inst {}']);
-    expect(warn.mock.calls.some((c) => c.join(' ').includes('getCustomStylesCallback threw'))).toBe(true);
-    warn.mockRestore();
+    expect(warn.records.some((r) => r.args.join(' ').includes('getCustomStylesCallback threw'))).toBe(true);
   });
 
   it('onCustomStylesApplied sees each non-empty layer; destroy() removes both and stops following the page', () => {
@@ -269,7 +264,7 @@ describe('createCustomStyles', () => {
     });
 
     it('no owner / the owner unbound / destroyed / removed from the page = no owner layers', async () => {
-      const ownerTag = `cs-owner-${seq++}`;
+      const ownerTag = uniqueTag('cs-owner');
       class Owner extends BlissElement {}
       registerComponent(ownerTag, Owner, { config: { name: 'x', version: '0.0.0' } });
       const childTag = registeredTag();
@@ -288,7 +283,7 @@ describe('createCustomStyles', () => {
 
       // really removed from the page → dropped; re-attached → back
       ownerEl.remove();
-      await new Promise((r) => setTimeout(r, 30));
+      await wait(30);
       expect(styles(child.root)).toEqual(['c: .ci {}']);
       document.body.append(ownerEl);
       expect(styles(child.root)).toEqual(['c--owner: .oi {}', 'c: .ci {}']);
@@ -308,7 +303,7 @@ describe('createCustomStyles', () => {
     });
 
     it('a throwing getOwner is logged and applies no owner layers; the host itself is not its own owner', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warn = captureConsole(['warn']);
       const ownerTag = registeredTag({ customStyles: '.op {}' });
       const owner = host(ownerTag);
       createCustomStyles(owner.el, owner.root, { cssClass: 'o', ...plain(null) });
@@ -321,12 +316,11 @@ describe('createCustomStyles', () => {
         },
       });
       expect(styles(child.root)).toEqual(['c: .ci {}']);
-      expect(warn.mock.calls.some((c) => c.join(' ').includes('getOwner threw'))).toBe(true);
+      expect(warn.records.some((r) => r.args.join(' ').includes('getOwner threw'))).toBe(true);
 
       const self = host(registeredTag());
       createCustomStyles(self.el, self.root, { cssClass: 's', ...plain('.si {}'), getOwner: () => self.el });
       expect(styles(self.root)).toEqual(['s: .si {}']);
-      warn.mockRestore();
     });
 
     it('an owner ↔ child cycle does not loop', () => {
@@ -475,7 +469,7 @@ describe('createCustomStyles', () => {
     });
 
     it('a BlissElement host releases its links when really removed and takes them back when re-attached', async () => {
-      const tag = `cs-bliss-${seq++}`;
+      const tag = uniqueTag('cs-bliss');
       class El extends BlissElement {}
       customElements.define(tag, El);
       const el = document.createElement(tag) as El;
@@ -483,15 +477,14 @@ describe('createCustomStyles', () => {
       const root = el.attachShadow({ mode: 'open' });
       const handle = createCustomStyles(el, root, { getContext: () => ({}), getInstanceStyles: () => ({ css: '@import url(/fonts/rm.css);' }) });
       expect(hoisted()).toHaveLength(1);
-      const wait = () => new Promise((r) => setTimeout(r, 30));
       // a move (detach + re-attach in one task) keeps them
       el.remove();
       document.body.append(el);
-      await wait();
+      await wait(30);
       expect(hoisted()).toHaveLength(1);
       // a real removal releases them
       el.remove();
-      await wait();
+      await wait(30);
       expect(hoisted()).toEqual([]);
       document.body.append(el);
       expect(hoisted()).toHaveLength(1);
@@ -502,11 +495,11 @@ describe('createCustomStyles', () => {
 
   describe('lintCssVars (dev-only variable lint)', () => {
     const componentCss = '.a { color: var(--zz-day-text-bg); } .b { padding: var(--zz-day-padding, 2px); } /* var(--zz-commented) */';
-    const lintWarnings = (warn: ReturnType<typeof vi.spyOn>): string[] =>
-      warn.mock.calls.map((c) => c.join(' ')).filter((m) => m.includes('no <cs-test-'));
+    const lintWarnings = (warn: ConsoleCapture): string[] =>
+      warn.records.map((r) => r.args.join(' ')).filter((m) => m.includes('no <cs-test-'));
 
     it('warns once per unread variable, with "Did you mean", for the instance and the page layer', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warn = captureConsole(['warn']);
       const tag = registeredTag({ customStyles: ':host { --zz-page-typo: 1; --zz-day-text-bg: red; }' });
       const { el, root } = host(tag);
       let css = ':host { --zz-day-text-background: red; --zz-day-text-bg: blue; --zz-commented: 1; }';
@@ -532,11 +525,10 @@ describe('createCustomStyles', () => {
       expect(msgs[3]).toContain('"--zz-other"');
       expect(msgs[3]).not.toContain('Did you mean');
       handle.destroy();
-      warn.mockRestore();
     });
 
     it('componentCss as several sheets (union); no lint without the option or without ground truth', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warn = captureConsole(['warn']);
       const tag = registeredTag();
       const css = ':host { --zz-day-text-bg: 1; --zz-extra: 2; --zz-nope: 3; }';
       const a = host(tag);
@@ -552,11 +544,10 @@ describe('createCustomStyles', () => {
       const c = host(tag);
       createCustomStyles(c.el, c.root, { getContext: () => ({}), getInstanceStyles: () => ({ css }), lintCssVars: { prefix: '--zz-', componentCss: '' } });
       expect(lintWarnings(warn)).toHaveLength(1);
-      warn.mockRestore();
     });
 
     it('an extra-root handle of the same host (shouldShareLayers: false) never repeats the warning', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warn = captureConsole(['warn']);
       const tag = registeredTag();
       const { el, root } = host(tag);
       const options = { getContext: () => ({}), getInstanceStyles: () => ({ css: ':host { --zz-typo: 1; }' }), lintCssVars: { prefix: '--zz-', componentCss } };
@@ -567,7 +558,6 @@ describe('createCustomStyles', () => {
       expect(lintWarnings(warn)).toHaveLength(1);
       extra.destroy();
       main.destroy();
-      warn.mockRestore();
     });
   });
 });

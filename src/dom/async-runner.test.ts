@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createAsyncRunner } from './async-runner.js';
+import { nextTick } from '../testing/index.js';
 
 const deferred = <T>(): { promise: Promise<T>; resolve(v: T): void; reject(e: unknown): void } => {
   let resolve!: (v: T) => void;
@@ -10,8 +11,6 @@ const deferred = <T>(): { promise: Promise<T>; resolve(v: T): void; reject(e: un
   });
   return { promise, resolve, reject };
 };
-const tick = (): Promise<void> => Promise.resolve().then(() => undefined);
-
 describe('createAsyncRunner', () => {
   beforeEach(() => vi.useFakeTimers());
   afterEach(() => vi.useRealTimers());
@@ -33,7 +32,7 @@ describe('createAsyncRunner', () => {
     runner.run(() => d.promise, (r) => calls.push(`result:${r}`));
     expect(runner.isLoading).toBe(true);
     d.resolve('x');
-    await tick();
+    await nextTick();
     expect(calls).toEqual(['loading:true', 'loading:false', 'result:x']);
     expect(runner.isLoading).toBe(false);
   });
@@ -49,10 +48,10 @@ describe('createAsyncRunner', () => {
     expect(signals[0]!.aborted).toBe(true);
     expect(signals[1]!.aborted).toBe(false);
     first.resolve('old');
-    await tick();
+    await nextTick();
     expect(onResult).not.toHaveBeenCalled();
     second.resolve('new');
-    await tick();
+    await nextTick();
     expect(onResult).toHaveBeenCalledOnce();
     expect(onResult).toHaveBeenCalledWith('new');
   });
@@ -67,7 +66,7 @@ describe('createAsyncRunner', () => {
     runner.run(() => d.promise, () => {});
     expect(onLoadingChange.mock.calls).toEqual([[true]]);
     d.resolve(1);
-    await tick();
+    await nextTick();
     expect(onLoadingChange.mock.calls).toEqual([[true], [false]]);
   });
 
@@ -93,7 +92,7 @@ describe('createAsyncRunner', () => {
     runner.run(() => d.promise, onResult);
     vi.advanceTimersByTime(100);
     d.resolve(1);
-    await tick();
+    await nextTick();
     vi.advanceTimersByTime(500);
     expect(onLoadingChange).not.toHaveBeenCalled();
     expect(onResult).toHaveBeenCalledWith(1);
@@ -104,15 +103,15 @@ describe('createAsyncRunner', () => {
     const runner = createAsyncRunner({ onError });
     const boom = new Error('boom');
     runner.run(() => Promise.reject(boom), () => {});
-    await tick();
-    await tick();
+    await nextTick();
+    await nextTick();
     expect(onError).toHaveBeenCalledWith(boom);
     expect(runner.isLoading).toBe(false);
     onError.mockClear();
     const abort = Object.assign(new Error('aborted'), { name: 'AbortError' });
     runner.run(() => Promise.reject(abort), () => {});
-    await tick();
-    await tick();
+    await nextTick();
+    await nextTick();
     runner.run(() => { throw abort; }, () => {});
     expect(onError).not.toHaveBeenCalled();
     expect(runner.isLoading).toBe(false);
@@ -137,7 +136,7 @@ describe('createAsyncRunner', () => {
     expect(runner.isLoading).toBe(false);
     expect(onLoadingChange.mock.calls).toEqual([[true], [false]]);
     d.resolve(1);
-    await tick();
+    await nextTick();
     expect(onResult).not.toHaveBeenCalled();
 
     const debounced = createAsyncRunner({ debounceMs: 100 });
@@ -174,7 +173,7 @@ describe('createAsyncRunner', () => {
     expect(refused).not.toHaveBeenCalled();
     expect(signal.aborted).toBe(false);
     d.resolve('first');
-    await tick();
+    await nextTick();
     expect(calls).toEqual(['loading:true', 'loading:false', 'result:first']);
     expect(refused).not.toHaveBeenCalled();
     expect(runner.run(() => 'again', onResult)).toBe(true);
@@ -185,8 +184,8 @@ describe('createAsyncRunner', () => {
     const onError = vi.fn();
     const runner = createAsyncRunner({ concurrency: 'exclusive', onError });
     expect(runner.run(() => Promise.reject(new Error('x')), () => {})).toBe(true);
-    await tick();
-    await tick();
+    await nextTick();
+    await nextTick();
     expect(onError).toHaveBeenCalledOnce();
     expect(runner.run(() => 1, () => {})).toBe(true);
   });
@@ -215,7 +214,7 @@ describe('createAsyncRunner', () => {
     expect(runner.run(() => 2, onResult)).toBe(true);
     expect(onResult).toHaveBeenCalledWith(2);
     d.resolve(1);
-    await tick();
+    await nextTick();
     expect(onResult).toHaveBeenCalledOnce();
   });
 

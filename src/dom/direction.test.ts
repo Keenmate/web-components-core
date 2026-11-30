@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { isRtl } from './direction.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
   vi.restoreAllMocks();
 });
 

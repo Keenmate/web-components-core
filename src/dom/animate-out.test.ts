@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { animateOut, EXIT_HEIGHT_VAR, readAnimationMs } from './animate-out.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 /** jsdom has no animations: fake the computed animation longhands per element. */
 function fakeAnimation(styles: Map<Element, Partial<Record<'animationName' | 'animationDuration' | 'animationDelay', string>>>): void {
@@ -17,7 +18,8 @@ const end = (el: Element): void => void el.dispatchEvent(new Event('animationend
 afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('readAnimationMs', () => {
@@ -164,9 +166,9 @@ describe('animateOut', () => {
   });
 
   it('a throwing afterExitCallback is logged, and finished still resolves true', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const handle = animateOut(div(), { className: 'x--closing', afterExitCallback: () => { throw new Error('boom'); } });
     await expect(handle.finished).resolves.toBe(true);
-    expect(error).toHaveBeenCalled();
+    expect(error.lines('error').length).toBeGreaterThan(0);
   });
 });
