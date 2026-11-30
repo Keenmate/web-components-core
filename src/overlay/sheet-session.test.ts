@@ -2,9 +2,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
 let backHandler: (() => void) | undefined;
-vi.mock('./scroll-lock.js', () => ({ lockBodyScroll: () => (calls.push('lock'), () => calls.push('unlock')) }));
+vi.mock('./scroll-lock.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./scroll-lock.js')>()), // resetPageState() imports __resetScrollLock
+  lockBodyScroll: () => (calls.push('lock'), () => calls.push('unlock')),
+}));
 vi.mock('./keyboard-inset.js', () => ({ fitToVisibleViewport: () => (calls.push('inset'), () => calls.push('uninset')) }));
-vi.mock('./back-entry.js', () => ({
+vi.mock('./back-entry.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./back-entry.js')>()), // resetPageState() imports __resetBackEntry
   claimBackEntry: (onBack: () => void) => {
     backHandler = onBack;
     calls.push('claim');
@@ -14,12 +18,13 @@ vi.mock('./back-entry.js', () => ({
 
 import { startSheetSession } from './sheet-session.js';
 import { createSheetHeader } from './sheet-chrome.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
+  cleanup();
+  resetPageState();
   calls.length = 0;
   backHandler = undefined;
-  document.body.replaceChildren();
-  vi.restoreAllMocks();
 });
 
 describe('startSheetSession', () => {
@@ -56,7 +61,7 @@ describe('startSheetSession', () => {
   });
 
   it('warns once when an ancestor traps the fixed panel', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const trap = document.createElement('section');
     trap.id = 'trap';
     trap.style.transform = 'scale(1)';
@@ -64,8 +69,8 @@ describe('startSheetSession', () => {
     trap.append(panel);
     document.body.append(trap);
     startSheetSession(panel).end();
-    expect(warn).toHaveBeenCalledOnce();
-    expect(warn.mock.calls[0]!.join(' ')).toContain('<section#trap>');
+    expect(warn.records).toHaveLength(1);
+    expect(warn.records[0]!.args.join(' ')).toContain('<section#trap>');
   });
 });
 

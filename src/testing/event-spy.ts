@@ -118,28 +118,3 @@ export function listen<E extends Event = CustomEvent>(
   const unregister = registerRestore(() => spy.stop()); // cleanup() stops a spy the test left running
   return spy;
 }
-
-/**
- * Resolve with the next `name` event on `target` (e.g. `await waitForEvent(el, 'change')`).
- * Rejects after `timeout` ms (default 2000) so a missing event fails the test instead of
- * hanging it.
- */
-export function waitForEvent<E extends Event = CustomEvent>(
-  target: EventTarget,
-  name: string,
-  opts: { timeout?: number } = {},
-): Promise<E> {
-  const timeout = opts.timeout ?? 2000;
-  return new Promise<E>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      target.removeEventListener(name, onEvent);
-      reject(new Error(`waitForEvent: no "${name}" event within ${timeout}ms`));
-    }, timeout);
-    function onEvent(event: Event): void {
-      clearTimeout(timer);
-      target.removeEventListener(name, onEvent);
-      resolve(event as E);
-    }
-    target.addEventListener(name, onEvent);
-  });
-}

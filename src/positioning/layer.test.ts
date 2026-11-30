@@ -1,10 +1,12 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createLayer } from './layer.js';
 import { createCustomStyles } from '../dom/custom-styles.js';
 import { registerComponent } from '../global/register-component.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
 });
 
 describe('createLayer', () => {
@@ -119,7 +121,7 @@ describe('createLayer', () => {
   });
 
   it('customStylesOptions with lintCssVars: the layer reusing the options never repeats the main handle’s warning', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const tag = 'layer-lint-test';
     registerComponent(tag, class extends HTMLElement {}, { config: { name: 'x', version: '0.0.0' } });
     const host = document.createElement(tag);
@@ -133,10 +135,9 @@ describe('createLayer', () => {
     const layer = createLayer(host, { customStylesOptions: sameOptions });
     layer.reconcileTheme();
     main.refresh();
-    expect(warn.mock.calls.map((c) => c.join(' ')).filter((m) => m.includes('"--ll-day-background"'))).toHaveLength(1);
+    expect(warn.records.map((r) => r.args.join(' ')).filter((m) => m.includes('"--ll-day-background"'))).toHaveLength(1);
     layer.destroy();
     main.destroy();
-    warn.mockRestore();
   });
 
   it('customStylesOptions: the layer handle is unshared — a managed child of the host still reads the MAIN handle', () => {

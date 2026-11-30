@@ -5,10 +5,8 @@ import type { Converter, InputDef } from '../inputs/types.js';
 import {
   afterRemovalCheck,
   cleanup,
-  defineOnce,
   listen,
   mount,
-  mountBeforeUpgrade,
   nextTask,
   nextTick,
   onCleanup,
@@ -17,7 +15,6 @@ import {
   stubAnimationFrames,
   uniqueTag,
   wait,
-  waitForEvent,
 } from './index.js';
 
 class Widget extends BlissElement<{ ping: { n: number } }> {
@@ -50,31 +47,23 @@ type WidgetEl = Widget & { height: number; label: string; onPing: ((d: unknown) 
 
 /** A fresh subclass per tag — a constructor can be registered under one tag only. */
 const freshWidget = (): CustomElementConstructor => class extends Widget {} as unknown as CustomElementConstructor;
-const widgetTag = (): string => defineOnce(uniqueTag('w'), freshWidget());
+const widgetTag = (): string => {
+  const tag = uniqueTag('w');
+  customElements.define(tag, freshWidget());
+  return tag;
+};
 
 afterEach(() => {
   cleanup();
   resetPageState();
 });
 
-describe('uniqueTag / defineOnce', () => {
+describe('uniqueTag', () => {
   it('uniqueTag returns distinct valid tags', () => {
     const a = uniqueTag('w');
     const b = uniqueTag('w');
     expect(a).not.toBe(b);
     expect(a).toMatch(/^w-\d+$/);
-  });
-
-  it('defineOnce does not throw on a repeat define', () => {
-    const tag = uniqueTag();
-    const ctor = freshWidget();
-    defineOnce(tag, ctor);
-    expect(() => defineOnce(tag, ctor)).not.toThrow();
-  });
-
-  it('defineOnce throws when the tag is taken by a different class', () => {
-    const tag = defineOnce(uniqueTag(), freshWidget());
-    expect(() => defineOnce(tag, freshWidget())).toThrow(/already defined by a different class/);
   });
 
   it('uniqueTag never repeats across copies of core', async () => {
@@ -171,38 +160,6 @@ describe('cleanup', () => {
   });
 });
 
-describe('mountBeforeUpgrade', () => {
-  it('captures properties set before the class is defined', async () => {
-    const el = mountBeforeUpgrade<WidgetEl>(uniqueTag(), freshWidget(), (e) => {
-      e.height = 33; // set while still a plain HTMLElement
-    });
-    await el.whenSettled();
-    expect(el.height).toBe(33); // routed through the setter on upgrade
-    expect(el.reinits).toBe(1);
-  });
-
-  it('shouldConnect: false upgrades the element detached', async () => {
-    const el = mountBeforeUpgrade<WidgetEl>(uniqueTag(), freshWidget(), (e) => {
-      e.height = 5;
-    }, { shouldConnect: false });
-    expect(el.isConnected).toBe(false);
-    // happy-dom's customElements.upgrade() is a no-op: there the element upgrades when it connects.
-    if (!navigator.userAgent.includes('HappyDOM')) {
-      expect(el).toBeInstanceOf(Widget);
-      expect(el.height).toBe(5);
-      expect(el.reinits).toBe(0);
-    }
-    await mount(el);
-    expect(el.height).toBe(5);
-    expect(el.reinits).toBe(1);
-  });
-
-  it('throws on an already-defined tag instead of skipping the pre-upgrade path', () => {
-    const tag = widgetTag();
-    expect(() => mountBeforeUpgrade(tag, freshWidget(), () => {})).toThrow(/already defined/);
-  });
-});
-
 describe('listen', () => {
   it('records events of one or several names and exposes the details', async () => {
     const el = await mount<WidgetEl>(widgetTag());
@@ -240,14 +197,6 @@ describe('listen', () => {
     cleanup();
     window.dispatchEvent(new CustomEvent('ping'));
     expect(spy.count).toBe(0);
-  });
-
-  it('waitForEvent resolves with the next event and rejects on timeout', async () => {
-    const target = new EventTarget();
-    const next = waitForEvent(target, 'ping');
-    target.dispatchEvent(new CustomEvent('ping', { detail: 1 }));
-    await expect(next).resolves.toMatchObject({ detail: 1 });
-    await expect(waitForEvent(target, 'never', { timeout: 5 })).rejects.toThrow(/no "never" event/);
   });
 });
 

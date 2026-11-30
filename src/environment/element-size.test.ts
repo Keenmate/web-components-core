@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetElementSizeObservers, createElementSizeObserver, observeElementSize, type ElementSize } from './element-size.js';
+import { createElementSizeObserver, observeElementSize, type ElementSize } from './element-size.js';
+import { cleanup, nextFrame, resetPageState } from '../testing/index.js';
 
 // jsdom has no ResizeObserver and no layout — drive both with controllable mocks.
 class MockResizeObserver {
@@ -53,11 +54,12 @@ function sized(width: number, height = 100): HTMLElement {
 
 beforeEach(() => {
   MockResizeObserver.instances = [];
-  vi.stubGlobal('ResizeObserver', MockResizeObserver);
+  vi.stubGlobal('ResizeObserver', MockResizeObserver); // testing: allow — the subject is core's entry handling: raw entries (no borderBoxSize / a box ≠ the layout size), resize without delivery, one observer at a time (step2-gaps.md)
 });
 
 afterEach(() => {
-  __resetElementSizeObservers();
+  cleanup();
+  resetPageState();
   vi.unstubAllGlobals();
   vi.useRealTimers();
 });
@@ -186,7 +188,7 @@ describe('observeElementSize', () => {
     expect(seen).toEqual([420]); // ran inside the callback, before the paint
     expect(observer().observed.has(el)).toBe(false); // sits out the rest of the step
     expect(observer().observed.has(quiet)).toBe(true); // nothing fired for it: left alone
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextFrame();
     expect(observer().observed.has(el)).toBe(true); // observed again
     unsub();
     unsubQuiet();
@@ -199,7 +201,7 @@ describe('observeElementSize', () => {
     setSize(el, 420);
     observer().emit(el);
     unsub();
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextFrame();
     expect(observer().observed.has(el)).toBe(false);
     keep();
   });
@@ -207,7 +209,7 @@ describe('observeElementSize', () => {
 
 describe('SSR / no ResizeObserver', () => {
   it('fires once (0×0 when no layout) and returns a working no-op unsubscribe', () => {
-    vi.stubGlobal('ResizeObserver', undefined);
+    vi.stubGlobal('ResizeObserver', undefined); // testing: allow — no ResizeObserver at all (SSR path)
     const el = document.createElement('div'); // no getBoundingClientRect stub → 0×0
     const seen: ElementSize[] = [];
     const unsub = observeElementSize(el, (size) => seen.push(size));
@@ -237,7 +239,6 @@ describe('observeElementSize — layout size', () => {
     observer().emitBox(el, 300, 60); // inline axis is vertical here
     expect(seen).toEqual([{ width: 60, height: 300 }]);
     unsub();
-    el.remove();
   });
 
   it('an SVG element (no offset size) falls back to its bounding box', () => {
@@ -269,8 +270,6 @@ describe('createElementSizeObserver', () => {
     expect(observer().observed.has(a)).toBe(false);
     set.disconnect();
     expect(MockResizeObserver.instances.every((ro) => ro.observed.size === 0)).toBe(true);
-    a.remove();
-    b.remove();
   });
 
   it('drops an element that left the page at its next entry', () => {

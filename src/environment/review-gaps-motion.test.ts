@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BlissElement } from '../element/bliss-element.js';
 import { define } from '../element/define.js';
 import { getPageMotion, MOTION_CSS, observePageMotion, publishMotionHook } from './motion.js';
+import { captureConsole, cleanup, resetPageState } from '../testing/index.js';
 
 // Review 2026-11-03 V-19 #3 (motion test gaps). Computed durations are e2e (e2e/motion.spec.ts,
 // e2e/review-gaps-v19.spec.ts); this file covers the page-wide state and adoption in jsdom.
@@ -17,15 +18,14 @@ function hasPresets(root: Document | ShadowRoot): boolean {
 }
 
 afterEach(() => {
-  publishMotionHook();
-  window.components!.motion = 'auto';
-  document.body.innerHTML = '';
-  vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
+  publishMotionHook(); // a test replaces window.components
 });
 
 describe('V-19 #3 — listener isolation (V-07)', () => {
   it('a throwing page-motion listener is logged; the other listeners and <html> still follow', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const offBad = observePageMotion(() => {
       throw new Error('boom');
     });
@@ -36,7 +36,7 @@ describe('V-19 #3 — listener isolation (V-07)', () => {
     }).not.toThrow();
     expect(seen).toEqual(['none']);
     expect(document.documentElement.getAttribute('data-motion')).toBe('none');
-    expect(error.mock.calls.flat().join(' ')).toContain('page motion listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('page motion listener threw');
     offBad();
     offGood();
   });

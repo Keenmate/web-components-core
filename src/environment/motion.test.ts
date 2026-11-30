@@ -1,11 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from '../element/bliss-element.js';
 import { define } from '../element/define.js';
 import { toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
 import { getPageMotion, MOTION_CSS, MOTION_PRESETS, observePageMotion, publishMotionHook } from './motion.js';
+import { captureConsole, cleanup, mount, resetPageState } from '../testing/index.js';
 
 // jsdom: attributes, the page-wide accessor, adoption. Computed durations, nested shadow roots and
 // the OS reduced-motion rule are checked in a real browser (e2e/motion.spec.ts).
@@ -15,28 +16,23 @@ class MotionEl extends BlissElement {
 }
 define('motion-el', MotionEl as unknown as CustomElementConstructor);
 
-const make = (attrs: Record<string, string> = {}): MotionEl => {
-  const el = document.createElement('motion-el') as MotionEl;
-  for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-  document.body.appendChild(el);
-  return el;
-};
+const make = (attrs: Record<string, string> = {}): Promise<MotionEl> => mount<MotionEl>('motion-el', { attrs });
 
 afterEach(() => {
-  publishMotionHook();
-  window.components!.motion = 'auto';
-  document.body.innerHTML = '';
+  cleanup();
+  resetPageState();
+  publishMotionHook(); // a test deletes the accessor
 });
 
 describe('motion — instance level', () => {
-  it('defaults to auto and writes no data-motion', () => {
-    const el = make();
+  it('defaults to auto and writes no data-motion', async () => {
+    const el = await make();
     expect(el.motion).toBe('auto');
     expect(el.hasAttribute('data-motion')).toBe(false);
   });
 
-  it('the attribute sets the level and core mirrors it to data-motion', () => {
-    const el = make({ motion: 'none' });
+  it('the attribute sets the level and core mirrors it to data-motion', async () => {
+    const el = await make({ motion: 'none' });
     expect(el.motion).toBe('none');
     expect(el.getAttribute('data-motion')).toBe('none');
     el.removeAttribute('motion');
@@ -44,8 +40,8 @@ describe('motion — instance level', () => {
     expect(el.hasAttribute('data-motion')).toBe(false);
   });
 
-  it('the property reflects to the attribute', () => {
-    const el = make();
+  it('the property reflects to the attribute', async () => {
+    const el = await make();
     el.motion = 'snappy';
     expect(el.getAttribute('motion')).toBe('snappy');
     expect(el.getAttribute('data-motion')).toBe('snappy');
@@ -53,27 +49,25 @@ describe('motion — instance level', () => {
     expect(el.hasAttribute('motion')).toBe(false);
   });
 
-  it('an invalid attribute warns, keeps the previous level and writes it back', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = make({ motion: 'smooth' });
+  it('an invalid attribute warns, keeps the previous level and writes it back', async () => {
+    const warn = captureConsole(['warn']);
+    const el = await make({ motion: 'smooth' });
     el.setAttribute('motion', 'fast');
     expect(el.motion).toBe('smooth');
     expect(el.getAttribute('motion')).toBe('smooth');
-    expect(warn.mock.calls.flat().join(' ')).toMatch(/motion="fast"/);
-    warn.mockRestore();
+    expect(warn.records.flatMap((r) => r.args).join(' ')).toMatch(/motion="fast"/);
   });
 
-  it('an invalid property warns and keeps the level', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const el = make({ motion: 'none' });
+  it('an invalid property warns and keeps the level', async () => {
+    const warn = captureConsole(['warn']);
+    const el = await make({ motion: 'none' });
     (el as unknown as { motion: string }).motion = 'turbo';
     expect(el.motion).toBe('none');
-    expect(warn).toHaveBeenCalled();
-    warn.mockRestore();
+    expect(warn.records.length).toBeGreaterThan(0);
   });
 
-  it('setProperties accepts motion', () => {
-    const el = make();
+  it('setProperties accepts motion', async () => {
+    const el = await make();
     el.setProperties({ motion: 'smooth' });
     expect(el.getAttribute('data-motion')).toBe('smooth');
   });
@@ -82,10 +76,10 @@ describe('motion — instance level', () => {
 describe('motion — page-wide window.components.motion', () => {
   // Review V-10: the page level goes on <html> (the outermost layer), never on the hosts, so a
   // closer section's data-motion wins through inheritance.
-  it('is written on <html>, not on the hosts; the instance level stays on its host', () => {
+  it('is written on <html>, not on the hosts; the instance level stays on its host', async () => {
     const html = document.documentElement;
-    const plain = make();
-    const own = make({ motion: 'smooth' });
+    const plain = await make();
+    const own = await make({ motion: 'smooth' });
     window.components!.motion = 'none';
     expect(html.getAttribute('data-motion')).toBe('none');
     expect(plain.hasAttribute('data-motion')).toBe(false);
@@ -94,11 +88,11 @@ describe('motion — page-wide window.components.motion', () => {
     expect(html.hasAttribute('data-motion')).toBe(false);
   });
 
-  it('a level assigned before any component loaded reaches <html> when core publishes', () => {
+  it('a level assigned before any component loaded reaches <html> when core publishes', async () => {
     const components = window.components as Record<string, unknown>;
     delete components.motion;
     components.motion = 'snappy'; // a plain property, as a page sets it before loading components
-    make(); // connecting publishes the accessor and adopts the value
+    await make(); // connecting publishes the accessor and adopts the value
     expect(document.documentElement.getAttribute('data-motion')).toBe('snappy');
   });
 
@@ -141,8 +135,8 @@ describe('motion — page-wide window.components.motion', () => {
 });
 
 describe('motion — presets', () => {
-  it('connecting adopts the presets into the root the element lives in', () => {
-    make();
+  it('connecting adopts the presets into the root the element lives in', async () => {
+    await make();
     const host = document.createElement('div');
     document.body.appendChild(host);
     const root = host.attachShadow({ mode: 'open' });
@@ -197,6 +191,5 @@ describe('adoptMotionStyles — page-level data-motion', () => {
     adoptMotionStyles(inner);
     const inDocument = [...document.querySelectorAll('style')].some((s) => s.textContent === MOTION_CSS);
     expect(inDocument).toBe(true);
-    host.remove();
   });
 });

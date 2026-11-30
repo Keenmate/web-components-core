@@ -1,4 +1,4 @@
-// @vitest-environment node
+// @vitest-environment node — no DOM: the modules must import and run in SSR
 import { describe, expect, it } from 'vitest';
 
 // Review 2026-11-03 V-19 #7: the environment / theme / motion / element-size / global / overlay modules

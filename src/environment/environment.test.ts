@@ -9,6 +9,15 @@ import {
   TABLET_MIN_SHORT_SIDE,
   type EnvironmentSnapshot,
 } from './environment.js';
+import {
+  captureConsole,
+  cleanup,
+  resetPageState,
+  stubAnimationFrames,
+  stubViewport,
+  type AnimationFramesStub,
+  type ViewportStub,
+} from '../testing/index.js';
 
 // jsdom has no matchMedia and no layout — drive both with a controllable mock.
 type MediaState = Record<string, boolean>;
@@ -35,7 +44,7 @@ function installMatchMedia(state: MediaState) {
     removeListener: (cb: () => void) => listeners.get(query)?.delete(cb),
     dispatchEvent: () => true,
   }));
-  window.matchMedia = mm as unknown as typeof window.matchMedia;
+  window.matchMedia = mm as unknown as typeof window.matchMedia; // testing: allow — fires a query without a change + counts its listeners (step2-gaps.md)
   return {
     set(next: MediaState) {
       Object.assign(state, next);
@@ -48,8 +57,11 @@ function installMatchMedia(state: MediaState) {
   };
 }
 
+let viewport: ViewportStub;
+
+/** Resize the viewport (fires `resize` — harmless while nothing listens). */
 function setWidth(px: number): void {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: px });
+  viewport.set({ width: px });
 }
 
 /** Media state for a mouse-driven desktop at 1200px, landscape. */
@@ -71,14 +83,14 @@ const PHONE: MediaState = {
 };
 
 beforeEach(() => {
-  setWidth(1200);
+  viewport = stubViewport({ width: 1200, height: 768 });
 });
 
 afterEach(() => {
-  __resetEnvironment();
+  cleanup();
+  resetPageState();
   vi.unstubAllGlobals();
   delete (window as { matchMedia?: unknown }).matchMedia;
-  setWidth(1024);
 });
 
 describe('capability detection', () => {
@@ -221,8 +233,7 @@ describe('breakpoints', () => {
         window.dispatchEvent(new Event('load'));
         expect(seen).toEqual(['mobile', 'tablet']);
         root().setProperty('--base-breakpoint-mobile', '800px');
-        setWidth(701);
-        window.dispatchEvent(new Event('resize'));
+        setWidth(701); // fires resize
         expect(getEnvironment().breakpoint).toBe('tablet'); // locked after load
         unsub();
       });
@@ -281,7 +292,7 @@ describe('observeEnvironment', () => {
 
   it('a throwing listener is logged and the others still hear the change', () => {
     const media = installMatchMedia({ ...PHONE });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const seen: string[] = [];
     const unsubBad = observeEnvironment(() => {
       throw new Error('boom');
@@ -291,10 +302,9 @@ describe('observeEnvironment', () => {
     media.set({ '(orientation: portrait)': false });
     expect(() => media.fire('(orientation: portrait)')).not.toThrow();
     expect(seen).toEqual(['landscape']);
-    expect(error.mock.calls.flat().join(' ')).toContain('environment listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('environment listener threw');
     unsubBad();
     unsubGood();
-    error.mockRestore();
   });
 
   it('detaches media listeners when the last subscriber leaves', () => {
@@ -356,16 +366,11 @@ describe('observeEnvironment', () => {
 
   it('drops a resize frame queued before the last unsubscribe', () => {
     installMatchMedia({ ...DESKTOP });
-    const frames: FrameRequestCallback[] = [];
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => frames.push(cb));
-    vi.stubGlobal('cancelAnimationFrame', (id: number) => {
-      frames[id - 1] = () => {};
-    });
+    const frames = stubAnimationFrames();
     const unsub = observeEnvironment(() => {});
-    setWidth(500);
-    window.dispatchEvent(new Event('resize')); // queues a recompute frame
+    setWidth(500); // resize queues a recompute frame
     unsub(); // last subscriber — listeners and cache released
-    frames.forEach((cb) => cb(0));
+    frames.flush();
     setWidth(1200);
     // A stale frame would have re-cached the 500px snapshot nobody observes.
     expect(getEnvironment().viewportWidth).toBe(1200);
@@ -375,20 +380,19 @@ describe('observeEnvironment', () => {
 describe('observeViewport (continuous, throttled)', () => {
   // Drive the rAF-coalesced resize handler synchronously, and the 30ms throttle
   // via fake timers, so both are deterministic in jsdom (which has no layout).
+  let frames: AnimationFramesStub;
   beforeEach(() => {
     vi.useFakeTimers();
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      cb(0);
-      return 0;
-    });
+    frames = stubAnimationFrames();
   });
   afterEach(() => {
+    frames.restore(); // before the fake timers go (the stub snapshot holds their rAF)
     vi.useRealTimers();
   });
 
   function fireResize(px: number): void {
-    setWidth(px);
-    window.dispatchEvent(new Event('resize'));
+    setWidth(px); // fires resize
+    frames.flush();
   }
 
   it('fires immediately, then on raw width change (leading edge)', () => {
@@ -403,7 +407,7 @@ describe('observeViewport (continuous, throttled)', () => {
 
   it('a throwing viewport listener is logged and the others still fire', () => {
     installMatchMedia({ ...DESKTOP });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const seen: number[] = [];
     const unsubBad = observeViewport(() => {
       throw new Error('boom');
@@ -411,10 +415,9 @@ describe('observeViewport (continuous, throttled)', () => {
     const unsubGood = observeViewport((env) => seen.push(env.viewportWidth), { shouldFireImmediately: false });
     expect(() => fireResize(1100)).not.toThrow();
     expect(seen).toEqual([1100]);
-    expect(error.mock.calls.flat().join(' ')).toContain('environment listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('environment listener threw');
     unsubBad();
     unsubGood();
-    error.mockRestore();
   });
 
   it('throttles a resize burst to one leading + one trailing notify', () => {
@@ -454,14 +457,12 @@ describe('observeViewport (continuous, throttled)', () => {
 
   it('wakes environmentChanged when the device class flips inside one width bucket (foldable opening)', () => {
     installMatchMedia({ ...PHONE });
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 });
-    setWidth(390);
+    viewport.set({ width: 390, height: 844 });
     const seen: string[] = [];
     const unsub = observeEnvironment((env) => seen.push(`${env.breakpoint}/${classifyDevice(env)}`), { shouldFireImmediately: false });
     fireResize(720); // still the `mobile` width bucket, but the short side is now ≥ 600
     expect(seen).toEqual(['mobile/tablet']);
     unsub();
-    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 768 });
   });
 
   it('keeps the shared resize listener alive while either channel has a subscriber', () => {

@@ -1577,15 +1577,14 @@ it('picks on tap, warns on a bad mode', async () => {
 - **Waits** — `nextTick(n = 1)` (microtasks), `nextTask()` (`setTimeout 0`), `wait(ms)`, `nextFrame()`,
   `afterRemovalCheck()` (past core's `removedCallback` check).
 - **`listen(target, names, { withTwins })`** → `count` / `events` / `details` / `last` / `lastDetail` / `log`
-  (DOM events and `on<Name>` twin calls in one ordered log) / `stop()`; `waitForEvent(target, name)`.
+  (DOM events and `on<Name>` twin calls in one ordered log) / `stop()`.
 - **Stubs** (install before mounting; restored by `cleanup()`): `stubMatchMedia(queries)` → `.set(query, matches)`
   fires `change`; `stubViewport({ width, height })` → `.set()` fires `resize`; `stubResizeObserver()` +
   `setElementSize(el, w, h)` (layout size + delivery); `stubAnimationFrames()` → `.flush()` (`{ isAvailable: false }`
   removes rAF); `stubClipboard()` → `.writes` / `.text` / `.isRejecting`; `stubElementInternals(el, { form })` →
   form association + validity + `setFormValue` (happy-dom / jsdom wire neither).
 - **`runConverter(converter, raw)`** → `{ value, isInvalid, reason }` (the attribute path with core's invalid flag).
-- `uniqueTag()` / `defineOnce()` for test-local classes; `mountBeforeUpgrade(tag, ctor, configure, { shouldConnect })`
-  for the pre-upgrade capture path (happy-dom's `customElements.upgrade()` is a no-op: detached, it upgrades on connect).
+- `uniqueTag()` for test-local classes: `customElements.define(uniqueTag('x'), Class)`.
 
 ## Editor metadata (`@keenmate/web-components-core/cem`)
 
@@ -1649,7 +1648,7 @@ The main index is in 13 sections (the comments in `src/index.ts`), one row each:
 | `/locale` | `createLabels(host, defaults, getOwn, { getLocale })` → `{ template, text, html, all }` (`text` / `html(key, params?, { fallback? })`), `createLabelsView(labels)` → `{ text, html }` (a callback's `ctx.labels`), `resolveLabel`, `formatLabel`, `resolveLocale`, `resolveLocaleSettings`, `getDateFormat` / `getTimeFormat` / `getWeekStartDay` / `getNumberSeparators`, `getMonthNames` / `getWeekdayNames`, `formatNumber` / `parseNumber`, `getCollator`, `getPageLocale` / `getPageSecurity` / `observePageLocale` |
 | `/dialog` | `openDialog(opts)` → `{ result, close, panel, body }`, `confirmDialog(opts)` → `Promise<boolean>`, `promptDialog(opts)` → `Promise<string \| null>`, `DIALOG_CSS` |
 | `/search` | `normalizeSearchText`, `prepareSearchTerm` / `matchesSearchTerm` / `NO_SEARCH_TERM`, `findTextMatches` / `matchesText`, `findRegexMatches` / `createRegexCompiler` / `createStatelessRegex`, `findHighlightRanges` / `wrapRanges` / `highlightHtml` (`escapeHtml` → main index) |
-| `/testing` | `mount`, `cleanup`, `onCleanup`, `resetPageState`, `captureConsole`, `listen` (events + twins), `waitForEvent`, `nextTick`, `nextTask`, `wait`, `nextFrame`, `afterRemovalCheck`, `stubMatchMedia`, `stubViewport`, `stubResizeObserver` / `setElementSize`, `stubAnimationFrames`, `stubClipboard`, `stubElementInternals`, `runConverter`, `uniqueTag`, `defineOnce`, `mountBeforeUpgrade` |
+| `/testing` | `mount`, `cleanup`, `onCleanup`, `resetPageState`, `captureConsole`, `listen` (events + twins), `nextTick`, `nextTask`, `wait`, `nextFrame`, `afterRemovalCheck`, `stubMatchMedia`, `stubViewport`, `stubResizeObserver` / `setElementSize`, `stubAnimationFrames`, `stubClipboard`, `stubElementInternals`, `runConverter`, `uniqueTag` |
 | `/cem` | `blissAnalyzerConfig`, `blissInputsPlugin`, `publicApiPlugin` / `keepPublicApi`, `cssVariablesFromManifestPlugin`, `withCoreDeclared` / `CORE_DECLARED_API` / `CORE_DECLARED_INPUTS` / `CORE_DECLARED_EVENTS`, `extractBlissClass` / `extractBlissClasses` / `extractRegistrations` / `parseRegisterComponentCall` |
 
 ## Commands

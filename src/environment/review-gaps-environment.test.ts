@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  __resetEnvironment,
   classifyDevice,
   configureBreakpoints,
   getEnvironment,
@@ -8,6 +7,7 @@ import {
   observeViewport,
   type EnvironmentSnapshot,
 } from './environment.js';
+import { captureConsole, cleanup, resetPageState, stubAnimationFrames, stubViewport, type ViewportStub } from '../testing/index.js';
 
 // Review 2026-11-03 V-19 #1 (environment test gaps). jsdom has no matchMedia: a controllable mock,
 // optionally WITHOUT addEventListener (old Safari's addListener / removeListener only).
@@ -21,7 +21,7 @@ function installMatchMedia(state: MediaState, opts: { isLegacy?: boolean } = {})
     if (!set) listeners.set(query, (set = new Set()));
     set.add(cb);
   };
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = ((query: string) => ({ // testing: allow — legacy addListener-only lists + per-method call / listener counts (step2-gaps.md)
     media: query,
     get matches() {
       return !!state[query];
@@ -62,9 +62,11 @@ function installMatchMedia(state: MediaState, opts: { isLegacy?: boolean } = {})
   };
 }
 
+let viewport: ViewportStub;
+
+/** Resize the viewport (fires `resize` — harmless while nothing listens). */
 function setSize(width: number, height = 800): void {
-  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
-  Object.defineProperty(window, 'innerHeight', { configurable: true, value: height });
+  viewport.set({ width, height });
 }
 
 const DESKTOP: MediaState = {
@@ -84,21 +86,20 @@ const TABLET_LANDSCAPE: MediaState = {
 };
 
 beforeEach(() => {
-  setSize(1200);
+  viewport = stubViewport({ width: 1200, height: 800 });
 });
 
 afterEach(() => {
-  __resetEnvironment();
+  cleanup();
+  resetPageState();
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
   delete (window as { matchMedia?: unknown }).matchMedia;
-  setSize(1024, 768);
 });
 
 describe('V-19 #1 — an immediate-fire throw (V-01)', () => {
   it('observeEnvironment: logged, the unsubscribe is returned, and it releases the shared listeners', () => {
     const media = installMatchMedia({ ...DESKTOP });
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     let calls = 0;
     let unsub: (() => void) | undefined;
     expect(() => {
@@ -108,7 +109,7 @@ describe('V-19 #1 — an immediate-fire throw (V-01)', () => {
       });
     }).not.toThrow();
     expect(calls).toBe(1);
-    expect(error.mock.calls.flat().join(' ')).toContain('environment listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('environment listener threw');
     expect(media.live()).toBeGreaterThan(0); // the subscription stands
     media.set({ '(orientation: portrait)': true });
     media.fire('(orientation: portrait)');
@@ -119,7 +120,7 @@ describe('V-19 #1 — an immediate-fire throw (V-01)', () => {
 
   it('observeViewport: the same — the throwing first call does not leak the subscription', () => {
     const media = installMatchMedia({ ...DESKTOP });
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     const unsub = observeViewport(() => {
       throw new Error('boom');
     });
@@ -207,10 +208,7 @@ describe('V-19 #1 — the legacy addListener / removeListener path (old Safari)'
 
 describe('V-19 #1 — a keyboard-induced height change does not flip the device class (V-05)', () => {
   it('a landscape tablet whose viewport height shrinks to 420 stays a tablet; no environmentChanged', () => {
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      cb(0);
-      return 1;
-    });
+    const frames = stubAnimationFrames();
     vi.spyOn(screen, 'width', 'get').mockReturnValue(1280);
     vi.spyOn(screen, 'height', 'get').mockReturnValue(800);
     installMatchMedia({ ...TABLET_LANDSCAPE });
@@ -219,8 +217,8 @@ describe('V-19 #1 — a keyboard-induced height change does not flip the device 
     const unsub = observeEnvironment((env) => seen.push(env));
     expect(classifyDevice(seen[0]!)).toBe('tablet');
 
-    setSize(1280, 420); // soft keyboard open
-    window.dispatchEvent(new Event('resize'));
+    setSize(1280, 420); // soft keyboard open — fires resize
+    frames.flush();
     expect(getEnvironment().viewportHeight).toBe(420);
     expect(classifyDevice(getEnvironment())).toBe('tablet');
     expect(seen).toHaveLength(1); // no discrete flip

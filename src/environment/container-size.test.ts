@@ -1,7 +1,13 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { CONTAINER_SIZE_TOKENS, DEFAULT_CONTAINER_LINES, resolveContainerSize } from './container-size.js';
+import { cleanup, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('container sizes', () => {
   it('buckets a width against the default lines (480 / 768)', () => {
@@ -11,7 +17,6 @@ describe('container sizes', () => {
     expect(resolveContainerSize(el, 480)).toBe('medium');
     expect(resolveContainerSize(el, 767)).toBe('medium');
     expect(resolveContainerSize(el, 768)).toBe('wide');
-    el.remove();
   });
 
   // base-css-variables is the reference for the values; checked when it sits next to core.

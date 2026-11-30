@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 export default defineConfig({
   test: {
     name: 'jsdom',
-    environment: 'jsdom',
+    environment: 'jsdom', // core's suites need a DOM; the /testing suite also runs under happy-dom (vitest.workspace.ts)
     include: ['src/**/*.test.ts'],
     // `npm run test:coverage` — measured, not reasoned about (review 2026-11-03).
     coverage: {

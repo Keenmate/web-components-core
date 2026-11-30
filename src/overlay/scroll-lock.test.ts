@@ -1,5 +1,11 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { lockBodyScroll, __resetScrollLock, type ScrollLockState } from './scroll-lock.js';
+import { lockBodyScroll, type ScrollLockState } from './scroll-lock.js';
+import { cleanup, resetPageState, stubViewport } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 const STATE_KEY = Symbol.for('km-scroll-lock');
 const shared = () => (globalThis as unknown as Record<symbol, ScrollLockState>)[STATE_KEY]!;
@@ -10,7 +16,6 @@ describe('lockBodyScroll', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   });
   afterEach(() => {
-    __resetScrollLock();
     document.body.removeAttribute('style');
     document.documentElement.removeAttribute('style');
     vi.restoreAllMocks();
@@ -110,7 +115,6 @@ describe('lockBodyScroll', () => {
 // Review 2026-11-03 V-11.
 describe('lockBodyScroll — scrollbar compensation', () => {
   afterEach(() => {
-    __resetScrollLock();
     document.body.removeAttribute('style');
     vi.restoreAllMocks();
   });
@@ -138,8 +142,8 @@ describe('lockBodyScroll — scrollbar compensation', () => {
   it('no compensation on a zoomed-out phone page wider than the screen (overlay scrollbars)', () => {
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
     // innerWidth follows the zoomed-out visual viewport (the old innerWidth - clientWidth bug: 651px).
-    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(1026);
-    stubRootWidth(375, 375);
+    stubViewport({ width: 1026, height: 768 });
+    stubRootWidth(375, 375); // after the viewport stub: <html>'s clientWidth is the subject
     const release = lockBodyScroll();
     expect(document.body.style.paddingRight).toBe('');
     release();

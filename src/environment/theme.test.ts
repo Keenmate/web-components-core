@@ -1,6 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
-  __resetTheme,
   getThemeContext,
   getThemeMode,
   observeThemeContext,
@@ -11,9 +10,8 @@ import {
 } from './theme.js';
 import { BlissElement } from '../element/bliss-element.js';
 import { define } from '../element/define.js';
+import { captureConsole, cleanup, nextTask, resetPageState } from '../testing/index.js';
 
-// MutationObserver callbacks run as microtasks.
-const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 const html = (): HTMLElement => document.documentElement;
 
@@ -54,19 +52,13 @@ function resetPage(): void {
     el.removeAttribute('data-theme');
     el.removeAttribute('data-bs-theme');
   }
-  document.body.innerHTML = '';
 }
 
-beforeEach(() => {
-  __resetTheme();
-  resetPage();
-});
-
 afterEach(() => {
-  vi.restoreAllMocks();
-  __resetTheme();
+  cleanup();
+  resetPageState();
   vi.unstubAllGlobals();
-  resetPage();
+  resetPage(); // the theme signals a test left on <html> / <body> (cleanup() restores the body's children only)
 });
 
 describe('readThemeSignal', () => {
@@ -103,28 +95,28 @@ describe('page detection', () => {
     expect(seen).toEqual(['dark']);
 
     html().classList.add('unrelated'); // same result: no notification
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark']);
 
     html().classList.remove('dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark', null]);
 
     html().setAttribute('data-bs-theme', 'dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark', null, 'dark']);
   });
 
   it('a throwing listener is logged and the others still hear the flip', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     observeThemeContext(host(), undefined, (scheme) => {
       if (scheme === 'dark') throw new Error('boom');
     });
     const { seen } = record(host());
     html().classList.add('dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual([null, 'dark']);
-    expect(error.mock.calls.flat().join(' ')).toContain('theme listener threw');
+    expect(error.records.flatMap((r) => r.args).join(' ')).toContain('theme listener threw');
   });
 
   it('uses ONE observer for every page subscriber (detect once, reuse)', () => {
@@ -140,7 +132,7 @@ describe('page detection', () => {
     a.unsub();
     b.unsub();
     html().classList.add('dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(a.seen).toEqual([null]);
     expect(b.seen).toEqual([null]);
   });
@@ -149,9 +141,9 @@ describe('page detection', () => {
     const { seen } = record(host());
     const fresh = document.createElement('body');
     html().replaceChild(fresh, document.body);
-    await tick();
+    await nextTask(); // MutationObserver delivery
     fresh.classList.add('dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual([null, 'dark']);
   });
 });
@@ -164,7 +156,7 @@ describe('setThemeMode', () => {
     expect(seen).toEqual([null, 'dark']);
 
     html().classList.add('light'); // ignored while forced
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual([null, 'dark']);
 
     setThemeMode('auto');
@@ -181,7 +173,7 @@ describe('setThemeMode', () => {
     expect(observers.count).toBe(1);
 
     html().classList.add('light'); // the re-attached observer still works
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen.at(-1)).toBe('light');
   });
 
@@ -195,10 +187,10 @@ describe('setThemeMode', () => {
   });
 
   it('warns and ignores an unknown mode', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     setThemeMode('sepia' as never);
     expect(getThemeMode()).toBe('auto');
-    expect(warn).toHaveBeenCalled();
+    expect(warn.records.length).toBeGreaterThan(0);
   });
 });
 
@@ -212,7 +204,7 @@ describe('theme-source', () => {
     expect(seen).toEqual(['dark']);
 
     panel.setAttribute('data-bs-theme', 'light');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark', 'light']);
   });
 
@@ -245,10 +237,10 @@ describe('theme-source', () => {
       expect(seen).toEqual(['light']); // the page, for now
 
       section.setAttribute('data-theme', 'dark');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seen).toEqual(['light', 'dark']);
       section.setAttribute('data-theme', 'light');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seen).toEqual(['light', 'dark', 'light']); // the section is now the watched source
     });
 
@@ -262,10 +254,10 @@ describe('theme-source', () => {
       expect(seen).toEqual(['dark']);
 
       inner.setAttribute('data-bs-theme', 'light');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seen).toEqual(['dark', 'light']);
       inner.removeAttribute('data-bs-theme'); // not the page: the outer section again
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seen).toEqual(['dark', 'light', 'dark']);
     });
 
@@ -281,7 +273,7 @@ describe('theme-source', () => {
       const before = counter.count;
 
       section.classList.add('dark');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(a.seen.at(-1)).toBe('dark');
       expect(b.seen.at(-1)).toBe('dark');
       // the ancestors share one observer; the section's own watch adds one when it becomes a source
@@ -294,14 +286,14 @@ describe('theme-source', () => {
       const { seen, unsub } = record(host(section), 'closest');
       setThemeMode('light');
       section.setAttribute('data-theme', 'dark'); // changed while paused
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seen.at(-1)).toBe('light');
       setThemeMode('auto');
       expect(seen.at(-1)).toBe('dark');
 
       unsub();
       section.setAttribute('data-theme', 'light');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seen.at(-1)).toBe('dark');
     });
   });
@@ -333,7 +325,7 @@ describe('theme-source', () => {
     const { seen } = record(host(panel), '.panel');
     expect(seen).toEqual(['dark']);
     panel.classList.add('light');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark', 'light']);
   });
 
@@ -357,9 +349,9 @@ describe('theme-source', () => {
   });
 
   it('an invalid selector warns and uses the page', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     expect(resolveThemeSource(host(), '[[nope')).toBeNull();
-    expect(warn).toHaveBeenCalled();
+    expect(warn.records.length).toBeGreaterThan(0);
   });
 });
 
@@ -396,7 +388,7 @@ describe('BlissElement theme context', () => {
     expect(el.schemes).toEqual(['dark']);
 
     html().classList.remove('dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(el.hasAttribute('data-context-theme')).toBe(false);
     expect(el.schemes).toEqual(['dark', null]);
   });
@@ -442,7 +434,7 @@ describe('BlissElement theme context', () => {
     document.body.appendChild(el);
     el.remove();
     html().classList.add('dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(el.schemes).toEqual([null]);
   });
 

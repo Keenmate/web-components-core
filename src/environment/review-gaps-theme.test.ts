@@ -1,10 +1,9 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetTheme, observeThemeContext, setThemeMode, type ColorScheme } from './theme.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { observeThemeContext, setThemeMode, type ColorScheme } from './theme.js';
+import { cleanup, nextTask, resetPageState } from '../testing/index.js';
 
 // Review 2026-11-03 V-19 #4 (theme test gaps).
 
-// MutationObserver callbacks run as microtasks.
-const tick = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
 
 function host(parent: Element = document.body): HTMLElement {
   const el = document.createElement('div');
@@ -18,18 +17,12 @@ function resetPage(): void {
     el.removeAttribute('data-theme');
     el.removeAttribute('data-bs-theme');
   }
-  document.body.innerHTML = '';
 }
 
-beforeEach(() => {
-  __resetTheme();
-  resetPage();
-});
-
 afterEach(() => {
-  __resetTheme();
-  vi.restoreAllMocks();
-  resetPage();
+  cleanup();
+  resetPageState();
+  resetPage(); // the theme signals a test left on <html> / <body> (cleanup() restores the body's children only)
 });
 
 describe('V-19 #4 — cross-copy observer', () => {
@@ -54,13 +47,13 @@ describe('V-19 #4 — cross-copy observer', () => {
       expect(observers).toBe(1); // copy B reuses the running page watch (shared state)
 
       document.documentElement.setAttribute('data-theme', 'dark');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seenA).toEqual([null, 'dark']);
       expect(seenB).toEqual([null, 'dark']); // delivered by copy A's observer callback
 
       offA(); // copy A leaves; B still subscribed — the page watch must keep running
       document.documentElement.setAttribute('data-theme', 'light');
-      await tick();
+      await nextTask(); // MutationObserver delivery
       expect(seenB).toEqual([null, 'dark', 'light']);
       offB();
     } finally {
@@ -80,12 +73,12 @@ describe('V-19 #4 — a theme-source element removed from the DOM while subscrib
     expect(seen).toEqual(['dark']);
 
     expect(() => source.remove()).not.toThrow();
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark']); // removal alone is not a signal change
 
     // A page flip still reaches it only as the fallback — the (detached) source still answers dark.
     document.documentElement.setAttribute('data-theme', 'light');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['dark']);
 
     expect(() => off()).not.toThrow();
@@ -110,7 +103,7 @@ describe('V-19 #4 — setThemeMode with a subscriber only on a source watch', ()
     setThemeMode('dark');
     expect(seen).toEqual(['light', 'dark']);
     source.setAttribute('data-theme', 'light'); // paused while forced
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['light', 'dark']);
 
     source.removeAttribute('data-theme'); // the source loses its signal while forced
@@ -120,10 +113,10 @@ describe('V-19 #4 — setThemeMode with a subscriber only on a source watch', ()
 
     // Detection resumed on both watches.
     document.documentElement.setAttribute('data-theme', 'light');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['light', 'dark', 'light']);
     source.setAttribute('data-theme', 'dark');
-    await tick();
+    await nextTask(); // MutationObserver delivery
     expect(seen).toEqual(['light', 'dark', 'light', 'dark']);
     off();
   });

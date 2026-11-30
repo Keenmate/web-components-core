@@ -25,21 +25,6 @@ export function uniqueTag(prefix = 'bliss-test'): string {
   return `${prefix}-${seq.next++}`;
 }
 
-/**
- * Idempotent `customElements.define`: defines `tag` only if it isn't already,
- * so re-running a test file (watch mode) doesn't throw "already defined".
- * Throws when `tag` is already defined by a DIFFERENT class — the test would
- * otherwise silently run against the wrong one. Returns `tag` for chaining.
- */
-export function defineOnce(tag: string, ctor: CustomElementConstructor): string {
-  const defined = customElements.get(tag);
-  if (!defined) customElements.define(tag, ctor);
-  else if (defined !== ctor) {
-    throw new Error(`defineOnce: <${tag}> is already defined by a different class — use uniqueTag() for a fresh tag`);
-  }
-  return tag;
-}
-
 // ── mount / cleanup ──────────────────────────────────────────────────────────
 
 /** An attribute value for {@link mount}: `true` → present (`''`), `false` / `null` / `undefined` → absent, an object → JSON. */
@@ -127,37 +112,6 @@ export async function mount(source: string | Element, opts: MountOptions = {}): 
     }
   }
   return el;
-}
-
-/**
- * Exercise the **pre-upgrade capture** path: create the element and set
- * properties on it while it is a plain `HTMLElement` (before its class is
- * defined), then define the class so the upgrade runs. A correct BlissElement
- * captures those pre-set properties and routes them through its setters on
- * upgrade. `tag` should be unique (see {@link uniqueTag}). `shouldConnect: false`
- * upgrades the element detached (`customElements.upgrade`) — the "upgrade before connect" order.
- */
-export function mountBeforeUpgrade<T extends Element = Element>(
-  tag: string,
-  ctor: CustomElementConstructor,
-  configure: (el: Record<string, unknown>) => void,
-  opts: { parent?: Element; shouldConnect?: boolean } = {},
-): T {
-  if (typeof customElements !== 'undefined' && customElements.get(tag)) {
-    // Already defined: createElement would construct it right away and the pre-upgrade path
-    // this helper exists to test would silently not run.
-    throw new Error(`mountBeforeUpgrade: <${tag}> is already defined — use a fresh uniqueTag()`);
-  }
-  const el = document.createElement(tag); // plain HTMLElement — not yet upgraded
-  configure(el as unknown as Record<string, unknown>);
-  if (opts.shouldConnect !== false) {
-    const parent = opts.parent ?? document.body;
-    if (!parent.isConnected) document.body.append(parent);
-    parent.append(el);
-  }
-  defineOnce(tag, ctor); // in-DOM + define → upgrade runs the constructor now
-  customElements.upgrade(el); // the detached case upgrades here; a no-op when already upgraded
-  return el as unknown as T;
 }
 
 /** Every element under `root`, through open shadow roots, in document order. */

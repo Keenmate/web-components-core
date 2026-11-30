@@ -6,7 +6,6 @@ import { getEnvironment } from '../environment/environment.js';
 import { observeElementSize, type ElementSize } from '../environment/element-size.js';
 import {
   cleanup,
-  defineOnce,
   mount,
   resetPageState,
   setElementSize,
@@ -145,7 +144,8 @@ describe('stubElementInternals', () => {
       return true;
     }
   }
-  const tag = defineOnce(uniqueTag('field'), Field as unknown as CustomElementConstructor);
+  const tag = uniqueTag('field');
+  customElements.define(tag, Field as unknown as CustomElementConstructor);
 
   it('form association + validity through the stub; attached once', async () => {
     const form = document.createElement('form');

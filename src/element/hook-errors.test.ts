@@ -189,7 +189,7 @@ describe('a hook that throws — activation and recovery', () => {
   it('a throwing first environmentChanged() still announces ready, and remove() unsubscribes it', async () => {
     // jsdom has no matchMedia: a stub that counts the shared listeners core attaches.
     let attached = 0;
-    vi.stubGlobal('matchMedia', (media: string) => ({
+    vi.stubGlobal('matchMedia', (media: string) => ({ // testing: allow — counts the media-query listeners core attaches (stubMatchMedia has no listener count; step2-gaps.md)
       media,
       matches: false,
       addEventListener: () => attached++,

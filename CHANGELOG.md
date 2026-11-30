@@ -38,7 +38,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   level or `{ level, logger, isInstance }`; a non-`%c` line is its first argument (an `Error` → its message), not all
   arguments joined; auto-restored by `cleanup()`.
 - `listen(target, names, opts)`: one or several names; `opts.withTwins`; the spy adds `details` + `log`.
-- `mountBeforeUpgrade(…, opts)`: `{ container }` → `{ parent, shouldConnect }` (`shouldConnect: false` = detached upgrade).
+- Removed `defineOnce()`, `mountBeforeUpgrade()` and `waitForEvent()` — no suite used them: define a test-local class
+  with `customElements.define(uniqueTag(), Class)`, wait for an event with `listen()` + a wait.
 
 ### Changed — BREAKING (renames, no aliases)
 

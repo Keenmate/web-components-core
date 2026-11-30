@@ -5,12 +5,15 @@ import {
   dismissAllOverlays,
   observeOverlayActivation,
   OVERLAY_ACTIVATE_EVENT,
-  __resetOverlays,
 } from './active-overlay.js';
+import { cleanup, nextTask, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('active-overlay coordination', () => {
-  afterEach(() => __resetOverlays());
-
   it('activating one participant dismisses the others but not itself', () => {
     const a = vi.fn();
     const b = vi.fn();
@@ -194,11 +197,6 @@ describe('active-overlay coordination', () => {
 
 // Review 2026-11-03 V-09 / V-12 (WP7): the overlay tree.
 describe('active-overlay nesting', () => {
-  afterEach(() => {
-    __resetOverlays();
-    document.body.replaceChildren();
-  });
-
   /** A panel element with a trigger inside (where a nested overlay is opened from). */
   function panel(): { el: HTMLElement; trigger: HTMLElement } {
     const el = document.createElement('div');
@@ -308,11 +306,6 @@ describe('active-overlay nesting', () => {
 
 // Review 2026-11-03 (WP8): overlay tree step 2 — Escape / outside-press routing.
 describe('active-overlay routing (step 2)', () => {
-  afterEach(() => {
-    __resetOverlays();
-    document.body.replaceChildren();
-  });
-
   function openPanel(opts: { parentTrigger?: HTMLElement; reasons: string[]; name: string }) {
     const el = document.createElement('div');
     const trigger = document.createElement('button');
@@ -435,7 +428,7 @@ describe('active-overlay routing (step 2)', () => {
     document.body.append(checkbox);
     press(checkbox);
     expect(reasons).toEqual([]);
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(reasons).toEqual(['dropdown:outside-click']);
   });
 
@@ -449,7 +442,7 @@ describe('active-overlay routing (step 2)', () => {
     });
     document.body.append(button);
     press(button);
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(reasons).toEqual([]);
   });
 
@@ -460,9 +453,9 @@ describe('active-overlay routing (step 2)', () => {
     document.body.append(outside);
     outside.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true }));
     outside.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, composed: true }));
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     outside.dispatchEvent(new MouseEvent('click', { bubbles: true, composed: true })); // Enter on the button
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(reasons).toEqual([]);
   });
 

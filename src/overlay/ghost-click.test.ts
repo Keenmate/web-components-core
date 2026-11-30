@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { guardGhostClick } from './ghost-click.js';
 import { startModalSession } from './modal-session.js';
+import { cleanup, resetPageState } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('guardGhostClick', () => {
   let panel: HTMLElement;
@@ -14,8 +20,6 @@ describe('guardGhostClick', () => {
   });
   afterEach(() => {
     vi.useRealTimers();
-    panel.remove();
-    outside.remove();
   });
 
   it('swallows the next click on a guarded element, once', () => {
@@ -63,7 +67,6 @@ describe('guardGhostClick', () => {
     vi.advanceTimersByTime(700);
     input.focus();
     expect(document.activeElement).toBe(input);
-    input.remove();
   });
 });
 
@@ -84,7 +87,6 @@ describe('startModalSession isOpenedByPointer', () => {
     session.backdrop!.click();
     expect(dismissCallback).toHaveBeenCalledWith('backdrop');
     session.end();
-    panel.remove();
   });
 
   it('without it the first backdrop click dismisses', () => {
@@ -95,6 +97,5 @@ describe('startModalSession isOpenedByPointer', () => {
     session.backdrop!.click();
     expect(dismissCallback).toHaveBeenCalledWith('backdrop');
     session.end();
-    panel.remove();
   });
 });

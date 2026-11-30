@@ -10,9 +10,7 @@
 export {
   afterRemovalCheck,
   cleanup,
-  defineOnce,
   mount,
-  mountBeforeUpgrade,
   nextFrame,
   nextTask,
   nextTick,
@@ -22,7 +20,7 @@ export {
   type MountOptions,
 } from './fixtures.js';
 export { onCleanup } from './registry.js';
-export { listen, waitForEvent, type EventLogEntry, type EventSpy, type ListenOptions } from './event-spy.js';
+export { listen, type EventLogEntry, type EventSpy, type ListenOptions } from './event-spy.js';
 export { captureConsole, type ConsoleCapture, type ConsoleFilter, type ConsoleLevel, type ConsoleRecord } from './console.js';
 export { resetPageState } from './page-state.js';
 export {

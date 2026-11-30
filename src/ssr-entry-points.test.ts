@@ -1,4 +1,4 @@
-// @vitest-environment node
+// @vitest-environment node — no DOM: every entry point must import in SSR
 import { describe, expect, it } from 'vitest';
 
 // Review 2026-11-03 (WP12): every published entry point must import in an environment with no

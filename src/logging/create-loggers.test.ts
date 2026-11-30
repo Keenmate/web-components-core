@@ -1,9 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getLogger, isLogLevel, LOG_LEVELS, parseLogLevel } from './log-core.js';
 import { DEFAULT_LOG_CATEGORIES, createLoggers, type LogLevelDesc } from './create-loggers.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
+// The console spies stay: createLoggers' subject IS the raw console call (method, `%c` label, CSS, args).
 afterEach(() => {
   vi.restoreAllMocks();
+  cleanup();
+  resetPageState();
 });
 
 describe('createLoggers', () => {
@@ -25,7 +29,7 @@ describe('createLoggers', () => {
   });
 
   it('prepends a colored %c label and leaves message args intact', () => {
-    const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'info').mockImplementation(() => {}); // testing: allow — the subject is the raw console call
     const { loggers, enableLogging } = createLoggers('NSCOLOR');
     enableLogging();
 
@@ -72,7 +76,7 @@ describe('createLoggers', () => {
   });
 
   it('forInstance: instance override logs while the type stays silent', () => {
-    const spy = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'log').mockImplementation(() => {}); // testing: allow — the subject is the raw console call
     const bundle = createLoggers('NSINST1');
     bundle.disableLogging(); // type-level silent
 
@@ -93,7 +97,7 @@ describe('createLoggers', () => {
   });
 
   it('forInstance: type-level enable makes every instance log without an override', () => {
-    const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'info').mockImplementation(() => {}); // testing: allow — the subject is the raw console call
     const bundle = createLoggers('NSINST2');
     bundle.enableLogging(); // type-level debug
 
@@ -104,7 +108,7 @@ describe('createLoggers', () => {
   });
 
   it('does not double-wrap the prefix when called twice for the same name', () => {
-    const spy = vi.spyOn(console, 'info').mockImplementation(() => {});
+    const spy = vi.spyOn(console, 'info').mockImplementation(() => {}); // testing: allow — the subject is the raw console call
     createLoggers('NSIDEMP');
     const { loggers, enableLogging } = createLoggers('NSIDEMP'); // second call, same names
     enableLogging();

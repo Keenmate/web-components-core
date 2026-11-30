@@ -19,12 +19,16 @@ vi.mock('@floating-ui/dom', () => ({
 
 import * as fui from '@floating-ui/dom';
 import { anchor, createPopover, createTooltip, getFixedPositionOffsetParent } from './index.js';
-import { __resetOverlays, registerOverlay } from '../overlay/active-overlay.js';
+import { registerOverlay } from '../overlay/active-overlay.js';
+import { captureConsole, cleanup, nextTask, nextTick, resetPageState } from '../testing/index.js';
 
 const mw = () => (vi.mocked(fui.computePosition).mock.calls[0]![2]!.middleware ?? []) as { name: string }[];
 
 beforeEach(() => vi.clearAllMocks());
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 describe('anchor', () => {
   it('positions the floating element and reports the resolved placement', async () => {
@@ -61,17 +65,13 @@ describe('anchor', () => {
     reference.style.setProperty('--base-dropdown-offset', '10px');
     section.append(reference);
     document.body.append(section);
-    try {
-      anchor(document.createElement('div'), reference);
-      expect(vi.mocked(fui.offset)).toHaveBeenLastCalledWith(10);
-      anchor(document.createElement('div'), reference, { offset: 2 }); // an explicit offset wins
-      expect(vi.mocked(fui.offset)).toHaveBeenLastCalledWith(2);
-      reference.style.setProperty('--base-dropdown-offset', 'nonsense');
-      anchor(document.createElement('div'), reference); // unreadable → 4
-      expect(vi.mocked(fui.offset)).toHaveBeenLastCalledWith(4);
-    } finally {
-      section.remove();
-    }
+    anchor(document.createElement('div'), reference);
+    expect(vi.mocked(fui.offset)).toHaveBeenLastCalledWith(10);
+    anchor(document.createElement('div'), reference, { offset: 2 }); // an explicit offset wins
+    expect(vi.mocked(fui.offset)).toHaveBeenLastCalledWith(2);
+    reference.style.setProperty('--base-dropdown-offset', 'nonsense');
+    anchor(document.createElement('div'), reference); // unreadable → 4
+    expect(vi.mocked(fui.offset)).toHaveBeenLastCalledWith(4);
   });
 
   it('reports computed coordinates via computedCallback', async () => {
@@ -86,7 +86,7 @@ describe('anchor', () => {
 
   // Review D-14: callback throws used to become unhandled rejections that skipped the rest.
   it('a throwing callback is logged; the other callbacks still run', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
@@ -97,22 +97,19 @@ describe('anchor', () => {
       },
       computedCallback,
     });
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick(2);
     expect(computedCallback).toHaveBeenCalledOnce();
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
+    expect(error.records.length).toBeGreaterThan(0);
   });
 
   it('a rejected computePosition is logged, not left unhandled', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     vi.mocked(fui.computePosition).mockReturnValueOnce(Promise.reject(new Error('no layout')));
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     anchor(floating, reference);
-    await new Promise((r) => setTimeout(r, 0));
-    expect(error.mock.calls.some((args) => args.some((a) => a instanceof Error && a.message === 'no layout'))).toBe(true);
-    error.mockRestore();
+    await nextTask();
+    expect(error.records.some((r) => r.args.some((a) => a instanceof Error && a.message === 'no layout'))).toBe(true);
   });
 
   it('appends a size() height-cap for maxHeight and an arrow() last', () => {
@@ -920,8 +917,6 @@ describe('positioning — review fixes', () => {
   });
 
   describe('tooltip inside an open routed overlay (Escape router)', () => {
-    afterEach(() => __resetOverlays());
-
     const setup = () => {
       const opener = document.createElement('button');
       const panel = document.createElement('div');
@@ -1036,8 +1031,7 @@ describe('positioning — review fixes', () => {
     document.body.append(floating, reference);
     const onPositionDrift = vi.fn();
     anchor(floating, reference, { strategy: 'absolute', onPositionDrift });
-    await Promise.resolve();
-    await Promise.resolve();
+    await nextTick(2);
     expect(onPositionDrift).not.toHaveBeenCalled();
   });
 });

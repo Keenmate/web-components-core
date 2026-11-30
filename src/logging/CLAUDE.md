@@ -26,5 +26,6 @@ gets the page level via `setPageLevel`; a bundle from an older copy (no
 element's own bundle → `[NS:CAT] #id`, no bundle → `[CORE:CAT] tag#id`, no
 element → `[CORE:CAT]`. Instance loggers look `console[method]` up per call (so
 test spies / collectors installed later see the lines). Tests assert lines via
-`console-line.test-util.ts` (`consoleLine(args)` strips the `%c` + CSS args;
-excluded from the build).
+`/testing`'s `captureConsole()` (captured at the engine sink — `lines()` strips the `%c` + CSS
+args; raw args on `records[i].args`); only `create-loggers.test.ts` spies `console` directly
+(its subject is the raw console call).

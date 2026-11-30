@@ -1,8 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let backHandler: (() => void) | undefined;
-vi.mock('./scroll-lock.js', () => ({ lockBodyScroll: () => () => {} }));
-vi.mock('./back-entry.js', () => ({
+vi.mock('./scroll-lock.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./scroll-lock.js')>()), // resetPageState() imports __resetScrollLock
+  lockBodyScroll: () => () => {},
+}));
+vi.mock('./back-entry.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./back-entry.js')>()), // resetPageState() imports __resetBackEntry
   claimBackEntry: (onBack: () => void) => {
     backHandler = onBack;
     return () => (backHandler = undefined);
@@ -10,12 +14,13 @@ vi.mock('./back-entry.js', () => ({
 }));
 
 import { MODAL_BACKDROP_STYLE, startModalSession, type ModalDismissReason } from './modal-session.js';
-import { __resetOverlays, registerOverlay } from './active-overlay.js';
+import { registerOverlay } from './active-overlay.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
-  __resetOverlays();
+  cleanup();
+  resetPageState();
   backHandler = undefined;
-  document.body.replaceChildren();
 });
 
 const escape = (): void => {

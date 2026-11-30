@@ -18,8 +18,12 @@ vi.mock('@floating-ui/dom', () => ({
 }));
 
 import { createTooltip } from './index.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
-afterEach(() => document.body.replaceChildren());
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 /** jsdom has no layout: a real scroll moves the target, so tests move it themselves. */
 const moveBy = (el: Element, dy: number): void => {

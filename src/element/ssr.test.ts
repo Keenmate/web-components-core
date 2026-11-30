@@ -1,4 +1,4 @@
-// @vitest-environment node
+// @vitest-environment node — no DOM: BlissElement must load in SSR
 import { describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { define } from './define.js';

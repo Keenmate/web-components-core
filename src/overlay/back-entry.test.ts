@@ -1,13 +1,15 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { claimBackEntry } from './back-entry.js';
+import { cleanup, nextTask, resetPageState, wait } from '../testing/index.js';
 
 // jsdom: pushState / back() / popstate are real (back() traverses asynchronously).
 const popped = () => new Promise<void>((resolve) => window.addEventListener('popstate', () => resolve(), { once: true }));
-const tick = (ms = 0) => new Promise((r) => setTimeout(r, ms));
 
 afterEach(async () => {
-  await tick(5);
+  await wait(5); // back() traverses asynchronously
   history.scrollRestoration = 'auto';
+  cleanup();
+  resetPageState();
 });
 
 describe('claimBackEntry (the phone Back gesture for a sheet)', () => {
@@ -39,7 +41,7 @@ describe('claimBackEntry (the phone Back gesture for a sheet)', () => {
     release();
     let backs = 0;
     claimBackEntry(() => backs++);
-    await tick(5);
+    await wait(5);
     expect(history.state).toEqual({ kmBackEntry: true }); // still ours: the release's back() never ran
     const p = popped();
     history.back();
@@ -71,7 +73,7 @@ describe('claimBackEntry (the phone Back gesture for a sheet)', () => {
     expect(history.scrollRestoration).toBe('manual');
     release();
     await popped();
-    await tick();
+    await nextTask();
     expect(history.scrollRestoration).toBe('auto');
 
     claimBackEntry(() => {});
@@ -80,7 +82,7 @@ describe('claimBackEntry (the phone Back gesture for a sheet)', () => {
     history.back(); // Back
     await p;
     expect(history.scrollRestoration).toBe('manual'); // still: the browser restores scroll after popstate
-    await tick();
+    await nextTask();
     expect(history.scrollRestoration).toBe('auto');
   });
 });

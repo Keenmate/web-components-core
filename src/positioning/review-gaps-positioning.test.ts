@@ -20,13 +20,10 @@ vi.mock('@floating-ui/dom', () => ({
 
 import * as fui from '@floating-ui/dom';
 import { anchor, createPopover, createTooltip, getFixedPositionOffsetParent, detectFixedDrift } from './index.js';
+import { captureConsole, cleanup, nextTask, nextTick, resetPageState, setElementSize } from '../testing/index.js';
 
 type Css = Partial<CSSStyleDeclaration> & Record<string, string>;
 
-const settle = async (): Promise<void> => {
-  await Promise.resolve();
-  await Promise.resolve();
-};
 const computeCalls = () => vi.mocked(fui.computePosition).mock.calls;
 const middlewareNames = (call = 0) => ((computeCalls()[call]![2]!.middleware ?? []) as { name: string }[]).map((m) => m.name);
 
@@ -57,10 +54,6 @@ function stubRect(el: Element, x: number, y: number): void {
     ({ x, y, left: x, top: y, width: 0, height: 0, right: x, bottom: y, toJSON() {} }) as DOMRect;
 }
 
-function size(el: HTMLElement, width: number, height: number): void {
-  Object.defineProperty(el, 'offsetWidth', { configurable: true, value: width });
-  Object.defineProperty(el, 'offsetHeight', { configurable: true, value: height });
-}
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
@@ -68,7 +61,8 @@ afterEach(() => {
   resolveWith({ placement: 'bottom-start' });
   vi.restoreAllMocks();
   vi.useRealTimers();
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 // ---------------------------------------------------------------------------
@@ -83,10 +77,10 @@ describe('anchor — D-29 gaps', () => {
     const arrowEl = document.createElement('div');
     floating.append(arrowEl);
     document.body.append(floating, reference);
-    size(arrowEl, 10, 6);
+    setElementSize(arrowEl, 10, 6);
     arrowEl.style.top = '99px'; // stale value from a previous placement
     anchor(floating, reference, { arrow: { element: arrowEl } });
-    await settle();
+    await nextTick(2);
     expect(arrowEl.style.left).toBe('12px');
     expect(arrowEl.style.top).toBe(''); // no y from floating-ui → cleared
     expect(arrowEl.style.right).toBe('');
@@ -100,9 +94,9 @@ describe('anchor — D-29 gaps', () => {
     const arrowEl = document.createElement('div');
     floating.append(arrowEl);
     document.body.append(floating, reference);
-    size(arrowEl, 10, 6);
+    setElementSize(arrowEl, 10, 6);
     anchor(floating, reference, { placement: 'right-start', arrow: { element: arrowEl } });
-    await settle();
+    await nextTick(2);
     expect(arrowEl.style.top).toBe('7px');
     expect(arrowEl.style.left).toBe('-5px'); // static side `left`, offsetWidth / 2
     expect(arrowEl.style.bottom).toBe('');
@@ -115,7 +109,7 @@ describe('anchor — D-29 gaps', () => {
     arrowEl.style.left = '3px';
     document.body.append(floating, reference);
     anchor(floating, reference, { arrow: { element: arrowEl } });
-    await settle();
+    await nextTick(2);
     expect(arrowEl.style.left).toBe('3px');
   });
 
@@ -126,7 +120,7 @@ describe('anchor — D-29 gaps', () => {
     const onPositionDrift = vi.fn();
     const onPlaced = vi.fn();
     anchor(floating, { getBoundingClientRect: () => new DOMRect(0, 0, 0, 0) }, { onPositionDrift, onPlaced });
-    await settle();
+    await nextTick(2);
     expect(onPlaced).toHaveBeenCalled(); // positioned …
     expect(onPositionDrift).not.toHaveBeenCalled(); // … but never diagnosed
   });
@@ -138,18 +132,18 @@ describe('anchor — D-29 gaps', () => {
       lockPlacement: 'freeze',
       shouldFlip: false,
     });
-    await settle();
+    await nextTick(2);
     expect(middlewareNames(0)).not.toContain('flip');
     expect(computeCalls()[0]![2]!.placement).toBe('bottom');
     handle.update();
-    await settle();
+    await nextTick(2);
     expect(middlewareNames(1)).not.toContain('flip');
     expect(computeCalls()[1]![2]!.placement).toBe('top-end'); // the first resolved placement, pinned
     expect(vi.mocked(fui.flip)).not.toHaveBeenCalled();
   });
 
   it('a throwing beforeComputeCallback is logged; positioning still runs', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
@@ -158,13 +152,13 @@ describe('anchor — D-29 gaps', () => {
         throw new Error('before boom');
       },
     });
-    await settle();
-    expect(error).toHaveBeenCalled();
+    await nextTick(2);
+    expect(error.records.length).toBeGreaterThan(0);
     expect(floating.style.left).toBe('10px');
   });
 
   it('a throwing onPositionDrift is logged, not an unhandled rejection', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const floating = document.createElement('div');
     const reference = document.createElement('button');
     document.body.append(floating, reference);
@@ -174,9 +168,9 @@ describe('anchor — D-29 gaps', () => {
         throw new Error('drift boom');
       },
     });
-    await settle();
-    await new Promise((r) => setTimeout(r, 0));
-    expect(error.mock.calls.some((args) => args.some((a) => a instanceof Error && a.message === 'drift boom'))).toBe(true);
+    await nextTick(2);
+    await nextTask();
+    expect(error.records.some((r) => r.args.some((a) => a instanceof Error && a.message === 'drift boom'))).toBe(true);
   });
 });
 
@@ -409,11 +403,11 @@ describe('createPopover — D-29 gaps', () => {
   it('the container option mounts the panel there instead of document.body', () => {
     const reference = document.createElement('button');
     const panel = document.createElement('div');
-    const mount = document.createElement('section');
-    document.body.append(reference, mount);
-    const pop = createPopover({ reference, panel, container: mount });
+    const container = document.createElement('section');
+    document.body.append(reference, container);
+    const pop = createPopover({ reference, panel, container });
     pop.open();
-    expect(panel.parentNode).toBe(mount);
+    expect(panel.parentNode).toBe(container);
     pop.close();
     expect(panel.isConnected).toBe(false);
   });
@@ -447,7 +441,7 @@ describe('createPopover — D-29 gaps', () => {
     document.body.append(reference);
     const onPlaced = vi.fn();
     createPopover({ reference, panel, matchWidth: 'max', offset: 14, onPlaced }).open();
-    await settle();
+    await nextTick(2);
     expect(vi.mocked(fui.offset)).toHaveBeenCalledWith(14);
     const sizeMw = (computeCalls()[0]![2]!.middleware as unknown as { name: string; options: { apply: (a: unknown) => void } }[]).find((m) => m.name === 'size')!;
     sizeMw.options.apply({ rects: { reference: { width: 180 } }, elements: { floating: panel } });

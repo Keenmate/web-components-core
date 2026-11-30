@@ -22,21 +22,16 @@ import { toInt } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
 import { createLoggers, DEFAULT_LOG_LEVEL, type LoggerBundle } from './create-loggers.js';
 import { getCoreLogging } from './element-logger.js';
-import { __resetPageLogging } from './global-logging.js';
 import { LOG_LEVELS, getLogger } from './log-core.js';
-import { consoleLine, consoleLines } from './console-line.test-util.js';
+import { captureConsole, cleanup, resetPageState, uniqueTag } from '../testing/index.js';
 
-let seq = 0;
-const freshTag = (): string => `route-test-${seq++}`;
+const freshTag = (): string => uniqueTag('route-test');
 let nsSeq = 0;
 const freshNs = (): string => `RT${nsSeq++}`;
 
 afterEach(() => {
-  vi.restoreAllMocks();
-  document.body.replaceChildren();
-  // Forget any page-wide level so the next test's bundles start at their default.
-  __resetPageLogging();
-  getCoreLogging().resetLogging();
+  cleanup();
+  resetPageState(); // forgets every page-wide / type level, so the next test's bundles start at their default
 });
 
 /** A component with one validated int input that can shout through `this.log`. */
@@ -67,62 +62,62 @@ function defineComponent(opts: { namespace?: string; categories?: readonly strin
 
 describe('instance line format', () => {
   it('own bundle: [NS:INIT] #id — the tag is not repeated', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     const el = make('country');
     el.setAttribute('page-size', 'abc');
-    expect(warn).toHaveBeenCalledOnce();
-    const args = warn.mock.calls[0]!;
+    expect(warn.records).toHaveLength(1);
+    const args = warn.records[0]!.args;
     expect(args[0]).toBe(`%c[${ns}:INIT]%c #country`);
     expect(String(args[1])).toContain('color:');
-    expect(consoleLine(args)).toBe(`[${ns}:INIT] #country rejected invalid value for attribute page-size="abc" (expected an integer); keeping previous value`);
+    expect(warn.lines()[0]).toBe(`[${ns}:INIT] #country rejected invalid value for attribute page-size="abc" (expected an integer); keeping previous value`);
     expect(args.slice(4)).toEqual(['kept:', 10]); // the kept value stays a separate (inspectable) arg, labelled
   });
 
   it('own bundle, no id: a running number', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     make().setAttribute('page-size', '0');
-    expect(warn.mock.calls[0]![0]).toMatch(new RegExp(`^%c\\[${ns}:INIT\\]%c #\\d+$`));
+    expect(warn.records[0]!.args[0]).toMatch(new RegExp(`^%c\\[${ns}:INIT\\]%c #\\d+$`));
   });
 
   it('the id is read per line (set after creation still shows)', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const { make } = defineComponent({ namespace: freshNs() });
     const el = make();
     (el as unknown as HTMLElement).id = 'late';
     el.setAttribute('page-size', 'x');
-    expect(warn.mock.calls[0]![0]).toMatch(/%c #late$/);
+    expect(warn.records[0]!.args[0]).toMatch(/%c #late$/);
   });
 
   it('no bundle registered for the tag: falls back to [CORE:ELEMENT] tag#id', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const { tag, make } = defineComponent(); // like web-grid: no logging option
     make('main').setAttribute('page-size', 'abc');
-    expect(consoleLines(warn)).toEqual([
+    expect(warn.lines()).toEqual([
       `[CORE:ELEMENT] ${tag}#main rejected invalid value for attribute page-size="abc" (expected an integer); keeping previous value`,
     ]);
   });
 
   it('a bundle without the INIT category: falls back to its first category', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns, categories: ['SETUP', 'DRAW'] });
     make('g').setAttribute('page-size', 'abc');
-    expect(consoleLines(warn)[0]).toMatch(new RegExp(`^\\[${ns}:SETUP\\] #g rejected`));
+    expect(warn.lines()[0]).toMatch(new RegExp(`^\\[${ns}:SETUP\\] #g rejected`));
   });
 
   it('this.log without a bundle maps every category to CORE:ELEMENT', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const { tag, make } = defineComponent();
     make('solo').say('DRAG', 'warn', 'hello');
-    expect(consoleLines(warn)).toEqual([`[CORE:ELEMENT] ${tag}#solo hello`]);
+    expect(warn.lines()).toEqual([`[CORE:ELEMENT] ${tag}#solo hello`]);
   });
 
   it('this.log held from before the bundle registered follows it afterwards', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const tag = freshTag();
     const ns = freshNs();
     class El extends BlissElement {
@@ -141,14 +136,13 @@ describe('instance line format', () => {
     });
     held.UI!.warn('own category');
     held.DRAG!.warn('unknown category');
-    expect(consoleLines(warn)).toEqual([`[${ns}:UI] #early own category`, `[${ns}:INIT] #early unknown category`]);
+    expect(warn.lines()).toEqual([`[${ns}:UI] #early own category`, `[${ns}:INIT] #early unknown category`]);
   });
 });
 
 describe('default level warn', () => {
   it('warnings visible, debug hidden — for component bundles and CORE', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const debug = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const log = captureConsole(['warn', 'debug', 'log']);
     const ns = freshNs();
     const { bundle, make } = defineComponent({ namespace: ns });
     expect(bundle!.loggers.INIT.getLevel()).toBe(LOG_LEVELS.WARN);
@@ -156,21 +150,20 @@ describe('default level warn', () => {
     const el = make('a');
     el.say('DATA', 'debug', 'quiet');
     el.say('DATA', 'warn', 'loud');
-    expect(debug).not.toHaveBeenCalled();
-    expect(consoleLines(warn)).toEqual([`[${ns}:DATA] #a loud`]);
+    expect(log.lines({ level: ['debug', 'log'] })).toHaveLength(0);
+    expect(log.lines('warn')).toEqual([`[${ns}:DATA] #a loud`]);
   });
 
   it('enableLogging() adds debug; disableLogging() silences warnings too', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const debug = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const log = captureConsole(['warn', 'debug', 'log']);
     const { bundle, make } = defineComponent({ namespace: freshNs() });
     const el = make();
     bundle!.enableLogging();
     el.say('DATA', 'debug', 'now visible');
-    expect(debug).toHaveBeenCalledOnce();
+    expect(log.lines({ level: ['debug', 'log'] })).toHaveLength(1);
     bundle!.disableLogging();
     el.setAttribute('page-size', 'abc');
-    expect(warn).not.toHaveBeenCalled();
+    expect(log.lines('warn')).toHaveLength(0);
   });
 
   it('a level persisted in localStorage still wins over the default', () => {
@@ -222,11 +215,11 @@ describe('window.components.logging (page-wide switch)', () => {
 
   it('a component registered AFTER the global call adopts the global level', () => {
     window.components!.logging!.disableLogging();
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const { bundle, make } = defineComponent({ namespace: freshNs() });
     expect(bundle!.loggers.INIT.getLevel()).toBe(LOG_LEVELS.SILENT);
     make().setAttribute('page-size', 'abc');
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn.records).toHaveLength(0);
   });
 
   it('a later per-component call wins for that component', () => {
@@ -239,13 +232,13 @@ describe('window.components.logging (page-wide switch)', () => {
   });
 
   it('a per-instance override still works on top of a silenced type', () => {
-    const debug = vi.spyOn(console, 'log').mockImplementation(() => {});
+    const debug = captureConsole(['debug', 'log']);
     const { make } = defineComponent({ namespace: freshNs() });
     window.components!.logging!.disableLogging();
     const el = make('loud');
     el.enableLogging('debug');
     el.say('UI', 'debug', 'just me');
-    expect(debug).toHaveBeenCalledOnce();
+    expect(debug.records).toHaveLength(1);
   });
 
   it('getCategories lists NAMESPACE:CATEGORY across bundles', () => {
@@ -316,31 +309,32 @@ describe('levels coalesce, closest first: element → type → page → warn', (
   });
 
   it('an element level wins over its type: it can log less as well as more', () => {
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const capture = captureConsole(['warn', 'debug', 'log']);
+    const log = () => capture.lines({ level: ['debug', 'log'] });
+    const warn = () => capture.lines('warn');
     const { tag, make } = defineComponent({ namespace: freshNs() });
     window.components![tag]!.logging!.enableLogging('debug');
     const el = make('quiet') as ReturnType<typeof make> & { disableLogging(): void; resetLogging(): void; isLoggingEnabled: boolean };
     el.enableLogging('error');
     el.say('UI', 'debug', 'hidden');
     el.say('UI', 'warn', 'hidden too');
-    expect(log).not.toHaveBeenCalled();
-    expect(warn).not.toHaveBeenCalled();
+    expect(log()).toHaveLength(0);
+    expect(warn()).toHaveLength(0);
     expect(el.isLoggingEnabled).toBe(true);
 
     el.disableLogging(); // silent, even though the type is at debug
     el.setAttribute('page-size', 'abc'); // a core INIT warning on the element's behalf
-    expect(warn).not.toHaveBeenCalled();
+    expect(warn()).toHaveLength(0);
     expect(el.isLoggingEnabled).toBe(false);
 
     el.resetLogging(); // follows the type (debug) again
     el.say('UI', 'debug', 'shown');
-    expect(log).toHaveBeenCalledOnce();
+    expect(log()).toHaveLength(1);
     expect(el.isLoggingEnabled).toBe(false);
   });
 
   it('isLoggingEnabled reads any level spelling; an invalid level warns and changes nothing', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const { make } = defineComponent({ namespace: freshNs() });
     const el = make('x') as ReturnType<typeof make> & { isLoggingEnabled: boolean };
     el.enableLogging('SILENT');
@@ -348,7 +342,7 @@ describe('levels coalesce, closest first: element → type → page → warn', (
     el.enableLogging('info');
     el.enableLogging('verbose');
     expect(el.isLoggingEnabled).toBe(true); // still info
-    expect(consoleLines(warn)).toEqual([expect.stringContaining('enableLogging: invalid level "verbose"')]);
+    expect(warn.lines()).toEqual([expect.stringContaining('enableLogging: invalid level "verbose"')]);
   });
 });
 
@@ -384,7 +378,7 @@ describe('page switch next to an older copy of core', () => {
 
 describe('former console call sites', () => {
   it('BlissElement: a throwing on<Name> twin → the element UI logger', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const ns = freshNs();
     const tag = freshTag();
     class El extends BlissElement<{ select: object }> {
@@ -402,21 +396,21 @@ describe('former console call sites', () => {
       throw boom;
     };
     el.fire();
-    expect(consoleLines(error)).toEqual([`[${ns}:UI] #ms onSelect handler threw`]);
-    expect(error.mock.calls[0]).toContain(boom); // the Error stays a separate arg
+    expect(error.lines()).toEqual([`[${ns}:UI] #ms onSelect handler threw`]);
+    expect(error.records[0]!.args).toContain(boom); // the Error stays a separate arg
   });
 
   it('BlissElement: an invalid property assignment → INIT', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     const el = make('p');
     el.pageSize = -5;
-    expect(consoleLines(warn)).toEqual([`[${ns}:INIT] #p rejected invalid value for property "pageSize"; keeping previous value`]);
+    expect(warn.lines()).toEqual([`[${ns}:INIT] #p rejected invalid value for property "pageSize"; keeping previous value`]);
   });
 
   it('resolveActionItem / loadMenuChildren: through the ctx element, else CORE:ACTIONS', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     const el = make('tv') as unknown as HTMLElement;
@@ -424,7 +418,7 @@ describe('former console call sites', () => {
     resolveActionItem({ text: 's', getTextCallback: () => { throw new Error('x'); } }, ctx);
     resolveActionItem({ text: 's', getTextCallback: () => { throw new Error('x'); } }, { name: 'plain' });
     await loadMenuChildren({ getChildrenCallback: () => { throw new Error('y'); } }, {}, el);
-    expect(consoleLines(error)).toEqual([
+    expect(error.lines()).toEqual([
       `[${ns}:UI] #tv action item getTextCallback threw — using the static value`,
       '[CORE:ACTIONS] action item getTextCallback threw — using the static value',
       `[${ns}:UI] #tv action item getChildrenCallback threw — using the static value`,
@@ -432,7 +426,7 @@ describe('former console call sites', () => {
   });
 
   it('runAction: onClick / built-in throws → the detail element', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     const el = make('dp') as unknown as HTMLElement;
@@ -442,15 +436,14 @@ describe('former console call sites', () => {
       { value: el, enumerable: false },
     ) as unknown as ActionEventDetail<unknown, string>;
     await runAction({ detail, dispatchAction: () => {}, runBuiltIn: () => { throw new Error('b'); } });
-    expect(consoleLines(error)).toEqual([
+    expect(error.lines()).toEqual([
       `[${ns}:UI] #dp action item onClick threw`,
       `[${ns}:UI] #dp built-in action "today" threw`,
     ]);
   });
 
   it('runBeforeCallback*: through the ctx element, else CORE:ELEMENT', async () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = captureConsole(['error', 'warn']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     const el = make('ms') as unknown as HTMLElement;
@@ -458,17 +451,17 @@ describe('former console call sites', () => {
     await runBeforeCallback(() => { throw new Error('x'); }, ctx, 'beforeDeleteCallback');
     await runBeforeCallback(() => { throw new Error('x'); }, {}, 'beforeDeleteCallback');
     runBeforeCallbackSync(async () => true, ctx, 'beforeDragStartCallback');
-    expect(consoleLines(error)).toEqual([
+    expect(log.lines('error')).toEqual([
       `[${ns}:UI] #ms beforeDeleteCallback threw — treated as reject`,
       '[CORE:ELEMENT] beforeDeleteCallback threw — treated as reject',
     ]);
-    expect(consoleLines(warn)).toEqual([
+    expect(log.lines('warn')).toEqual([
       `[${ns}:UI] #ms beforeDragStartCallback must be synchronous here; a returned Promise is ignored (continuing) — resolving to false cannot cancel`,
     ]);
   });
 
   it('openMenu: a runAction throw → the component owning the host', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     const el = make('menu-owner') as unknown as HTMLElement;
@@ -484,16 +477,16 @@ describe('former console call sites', () => {
     });
     shadow.querySelector<HTMLElement>('.km-menu__item')!.click();
     handle.close();
-    expect(consoleLines(error)).toEqual([`[${ns}:UI] #menu-owner menu runAction threw`]);
+    expect(error.lines()).toEqual([`[${ns}:UI] #menu-owner menu runAction threw`]);
   });
 
   it('theme: setThemeMode (no element) → [CORE:THEME]; a bad theme-source → the host element', () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const warn = captureConsole(['warn']);
     setThemeMode('sepia' as never);
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     resolveThemeSource(make('th') as unknown as HTMLElement, '[[nope');
-    expect(consoleLines(warn)).toEqual([
+    expect(warn.lines()).toEqual([
       `[CORE:THEME] setThemeMode: unknown mode "sepia"; expected 'dark', 'light' or 'auto'`,
       `[${ns}:INIT] #th theme-source "[[nope" is not a valid selector; using the page`,
     ]);

@@ -4,6 +4,7 @@ import {
   findContainingBlockCulprit,
   detectFixedDrift,
 } from './containing-block.js';
+import { cleanup, resetPageState } from '../testing/index.js';
 
 /**
  * jsdom has no layout, so `getComputedStyle`/`getBoundingClientRect` are stubbed
@@ -34,8 +35,9 @@ function stubRect(el: Element, x: number, y: number, width = 0, height = 0) {
 }
 
 afterEach(() => {
+  cleanup();
+  resetPageState();
   vi.restoreAllMocks();
-  document.body.replaceChildren();
 });
 
 describe('getFixedPositionOffsetParent', () => {

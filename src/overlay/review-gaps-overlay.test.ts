@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetScrollLock, lockBodyScroll } from './scroll-lock.js';
+import { lockBodyScroll } from './scroll-lock.js';
 import { fitToVisibleViewport } from './keyboard-inset.js';
+import { cleanup, resetPageState, stubAnimationFrames, type AnimationFramesStub } from '../testing/index.js';
+
+afterEach(() => {
+  cleanup();
+  resetPageState();
+});
 
 // Review 2026-11-03 V-19 #6 (overlay test gaps). Nested overlays (V-09) and dismissAllOverlays(undefined)
 // (V-12) are in active-overlay.test.ts ('active-overlay nesting'); pinch-zoom in keyboard-inset.test.ts.
@@ -15,7 +21,6 @@ describe('V-19 #6 — lockBodyScroll across copies: the restored snapshot', () =
     vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
   });
   afterEach(() => {
-    __resetScrollLock();
     document.body.removeAttribute('style');
     setScroll(0, 0);
     vi.restoreAllMocks();
@@ -52,7 +57,6 @@ describe('V-19 #6 — lock → <body> swapped (Turbo / htmx) → release', () =>
   });
   afterEach(() => {
     if (document.body !== originalBody) document.documentElement.replaceChild(originalBody, document.body);
-    __resetScrollLock();
     document.body.removeAttribute('style');
     vi.restoreAllMocks();
   });
@@ -94,44 +98,47 @@ describe('V-19 #6 — fitToVisibleViewport: an offsetTop change via the scroll e
     scale = 1;
   }
   let vp: FakeViewport;
+  let frames: AnimationFramesStub;
   beforeEach(() => {
     vp = new FakeViewport();
-    vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
-      cb(0);
-      return 0;
-    });
+    frames = stubAnimationFrames();
     Object.defineProperty(window, 'visualViewport', { value: vp, configurable: true });
   });
   afterEach(() => {
-    vi.unstubAllGlobals();
     Object.defineProperty(window, 'visualViewport', { value: undefined, configurable: true });
   });
 
   it('follows the visual viewport scrolling (iOS bringing the field into view) without a resize', () => {
     const panel = document.createElement('div');
     const cleanup = fitToVisibleViewport(panel);
+    frames.flush();
     vp.height = 450; // keyboard already open
     vp.offsetTop = 120;
     vp.dispatchEvent(new Event('scroll'));
+    frames.flush();
     expect(panel.style.top).toBe('120px');
     expect(panel.style.height).toBe('450px');
     vp.offsetTop = 0;
     vp.dispatchEvent(new Event('scroll'));
+    frames.flush();
     expect(panel.style.top).toBe('0px');
     cleanup();
     vp.offsetTop = 300;
     vp.dispatchEvent(new Event('scroll'));
+    frames.flush();
     expect(panel.style.top).toBe(''); // detached
   });
 
   it('a pinch-zoom scroll (scale ≠ 1) is ignored', () => {
     const panel = document.createElement('div');
     const cleanup = fitToVisibleViewport(panel);
+    frames.flush();
     expect(panel.style.top).toBe('0px');
     vp.scale = 2;
     vp.offsetTop = 200;
     vp.height = 400;
     vp.dispatchEvent(new Event('scroll'));
+    frames.flush();
     expect(panel.style.top).toBe('0px');
     expect(panel.style.height).toBe('800px');
     cleanup();

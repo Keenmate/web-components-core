@@ -1357,8 +1357,7 @@ the optional `description` / `deprecated` fields on each row.
   - Waits: `nextTick(n = 1)` (microtasks), `nextTask()` (`setTimeout 0`), `wait(ms)`, `nextFrame()`,
     `afterRemovalCheck()` (past core's rAF / macrotask removal check; flushes stubbed frames).
   - `listen(target, names, { withTwins? })` → `EventSpy` (`count` / `events` / `details` / `last` /
-    `lastDetail` / `log` — DOM events and `on<Name>` twin calls in one ordered log / `stop()`);
-    `waitForEvent(target, name, { timeout })`.
+    `lastDetail` / `log` — DOM events and `on<Name>` twin calls in one ordered log / `stop()`).
   - Stubs, each restored by `cleanup()` (install before mounting): `stubMatchMedia(queries)` (`set()` fires
     `change`; core's environment re-reads it), `stubViewport({ width, height })` (`set()` fires `resize`),
     `stubResizeObserver()` + `setElementSize(el, w, h)` (layout size; delivery to the observers watching it;
@@ -1366,9 +1365,7 @@ the optional `description` / `deprecated` fields on each row.
     (`flush()`), `stubClipboard({ text?, isRejecting? })`, `stubElementInternals(el, { form? })` (form
     association + validity + `setFormValue` — jsdom / happy-dom wire neither).
   - `runConverter(converter, raw, { attribute?, reader? })` → `{ value, isInvalid, reason }`.
-  - `uniqueTag()` / `defineOnce()`; `mountBeforeUpgrade(tag, ctor, configure, { parent?, shouldConnect? })`
-    (pre-upgrade property capture; `shouldConnect: false` = detached upgrade — a no-op in happy-dom, whose
-    `customElements.upgrade()` does nothing, so there it upgrades on connect).
+  - `uniqueTag()` — a fresh tag per test-local class (`customElements.define(uniqueTag(), Class)`).
 
 The Playwright + a11y/contrast fixtures the original §12.4 note mentioned are
 **deferred** — they need a real-browser toolchain and belong closer to a

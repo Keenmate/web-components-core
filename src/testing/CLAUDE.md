@@ -3,9 +3,9 @@
 `@keenmate/web-components-core/testing` = the unit-test helpers every component suite uses instead of
 its own copies (pure DOM, **zero deps, no `vi.*`**). One adoption: `afterEach(() => { cleanup(); resetPageState(); })`
 (canonical snippet: docs/usage.md "Unit tests"). Files: `fixtures.ts` (`mount` async with attrs/props/parent,
-`cleanup`, `mountBeforeUpgrade`, `uniqueTag`/`defineOnce`, waits), `registry.ts` (`onCleanup` + the
-internal restore list every stub/capture/spy registers into), `event-spy.ts` (`listen` with `withTwins`,
-`waitForEvent`), `console.ts` (`captureConsole` — captures at the logging engine via `setLogSink` in
+`cleanup`, `uniqueTag`, waits), `registry.ts` (`onCleanup` + the
+internal restore list every stub/capture/spy registers into), `event-spy.ts` (`listen` with `withTwins`),
+`console.ts` (`captureConsole` — captures at the logging engine via `setLogSink` in
 `logging/log-core.ts`), `stubs.ts` (matchMedia / viewport / ResizeObserver + `setElementSize` / rAF /
 clipboard / ElementInternals), `converter.ts` (`runConverter`), `page-state.ts` (`resetPageState` +
 the `PAGE_STATE` coverage table).

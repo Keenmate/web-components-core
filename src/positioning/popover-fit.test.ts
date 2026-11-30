@@ -19,10 +19,8 @@ vi.mock('@floating-ui/dom', () => ({
 
 import * as fui from '@floating-ui/dom';
 import { anchor, createPopover } from './index.js';
-import { __resetOverlays } from '../overlay/active-overlay.js';
+import { captureConsole, cleanup, nextTask, resetPageState } from '../testing/index.js';
 
-/** Let the mocked computePosition resolve (onPlaced runs in its `.then`). */
-const settle = () => new Promise((r) => setTimeout(r, 0));
 /** Past watchScrollClose's opening frames (jsdom: no rAF → its 50 ms fallback). */
 /** Past the opening window: two animation frames (scroll-close's settle) — a fixed timeout raced
  *  jsdom's rAF timer under load — or its 50 ms timeout fallback. */
@@ -50,8 +48,8 @@ function setup() {
 
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
-  __resetOverlays();
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 describe('anchor — fit additions', () => {
@@ -102,7 +100,7 @@ describe('createPopover — fit additions', () => {
     pop.open();
     expect(panel.classList.contains('is-open')).toBe(true); // measurable (a display:none panel shows)
     expect(panel.style.visibility).toBe('hidden'); // but not seen at 0,0
-    await settle();
+    await nextTask(); // the mocked computePosition resolves (onPlaced runs in its `.then`)
     expect(panel.style.visibility).toBe('collapse');
     expect(onPlaced).toHaveBeenCalledWith('bottom-start'); // the caller's own onPlaced still runs
     pop.close();
@@ -111,7 +109,7 @@ describe('createPopover — fit additions', () => {
 
   it('a failed computation still shows the panel after the fallback delay', async () => {
     vi.useFakeTimers();
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     vi.mocked(fui.computePosition).mockReturnValueOnce(Promise.reject(new Error('no layout')));
     const { reference, panel } = setup();
     const pop = createPopover({ reference, panel });
@@ -120,7 +118,6 @@ describe('createPopover — fit additions', () => {
     await vi.advanceTimersByTimeAsync(250);
     expect(panel.style.visibility).toBe('');
     pop.close();
-    error.mockRestore();
     vi.useRealTimers();
   });
 
@@ -158,7 +155,7 @@ describe('createPopover — fit additions', () => {
       document.body.append(elsewhere);
       const pop = createPopover({ reference, panel, shouldCloseOnOutsideClick: true, matchWidth: 'exact' });
       pop.open();
-      await settle();
+      await nextTask(); // the mocked computePosition resolves (onPlaced runs in its `.then`)
       expect(pop.isAnchored).toBe(true);
       expect(panel.style.position).toBe('fixed');
 
@@ -230,14 +227,13 @@ describe('createPopover — fit additions', () => {
   });
 
   it('a throwing onClose is logged and the popover is still closed', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const error = captureConsole(['error']);
     const { reference, panel } = setup();
     const pop = createPopover({ reference, panel, onClose: () => { throw new Error('boom'); } });
     pop.open();
     pop.close();
     expect(pop.isOpen).toBe(false);
-    expect(error).toHaveBeenCalled();
-    error.mockRestore();
+    expect(error.records.length).toBeGreaterThan(0);
   });
 
   describe('shouldCloseOnScroll / shouldCloseOnResize', () => {
@@ -391,15 +387,14 @@ describe('createPopover — fit additions', () => {
     });
 
     it('a throwing rule counts as false (logged)', () => {
-      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const error = captureConsole(['error']);
       const { reference, panel } = setup();
       const pop = createPopover({ reference, panel, shouldCloseOnResize: () => { throw new Error('x'); } });
       pop.open();
       window.dispatchEvent(new Event('resize'));
       expect(pop.isOpen).toBe(true);
-      expect(error).toHaveBeenCalled();
+      expect(error.records.length).toBeGreaterThan(0);
       pop.close();
-      error.mockRestore();
     });
   });
 

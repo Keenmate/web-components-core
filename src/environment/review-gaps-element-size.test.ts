@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { __resetElementSizeObservers, observeElementSize, type ElementSize } from './element-size.js';
+import { observeElementSize, type ElementSize } from './element-size.js';
+import { captureConsole, cleanup, nextFrame, resetPageState } from '../testing/index.js';
 
 // Review 2026-11-03 V-19 #2 (element-size test gaps). jsdom has no ResizeObserver: a mock that
 // records every instance, so two copies of core (two observers) can be driven separately.
@@ -35,22 +36,22 @@ function sized(width: number, height = 100): HTMLElement {
   return el;
 }
 
-const last = (): MockResizeObserver => MockResizeObserver.instances[MockResizeObserver.instances.length - 1]!;
+const last = (): MockResizeObserver => MockResizeObserver.instances[MockResizeObserver.instances.length - 1]!; // testing: allow — see the stub below
 
 beforeEach(() => {
   MockResizeObserver.instances = [];
-  vi.stubGlobal('ResizeObserver', MockResizeObserver);
+  vi.stubGlobal('ResizeObserver', MockResizeObserver); // testing: allow — the subject is core's entry handling: raw entries (no borderBoxSize / a box ≠ the layout size), resize without delivery, one observer at a time (step2-gaps.md)
 });
 
 afterEach(() => {
-  __resetElementSizeObservers();
+  cleanup();
+  resetPageState();
   vi.unstubAllGlobals();
-  vi.restoreAllMocks();
 });
 
 describe('V-19 #2 — a throwing listener (V-06)', () => {
   it('a throw on the immediate fire is logged; the subscription stands and unsubscribes', () => {
-    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const log = captureConsole(['error']);
     const el = sized(100);
     const seen: number[] = [];
     let unsub: (() => void) | undefined;
@@ -60,7 +61,7 @@ describe('V-19 #2 — a throwing listener (V-06)', () => {
         throw new Error('boom');
       }, { throttleMs: 0 });
     }).not.toThrow();
-    expect(error.mock.calls.flat().join(' ')).toContain('element size listener threw');
+    expect(log.records.flatMap((r) => r.args).join(' ')).toContain('element size listener threw');
     last().emitBox(el, 200, 100);
     expect(seen).toEqual([100, 200]);
     unsub!();
@@ -68,7 +69,7 @@ describe('V-19 #2 — a throwing listener (V-06)', () => {
   });
 
   it('a throw in the fan-out does not keep the other subscribers (same and other targets) from firing', () => {
-    vi.spyOn(console, 'error').mockImplementation(() => {});
+    captureConsole(['error']);
     const a = sized(100);
     const b = sized(100);
     const seen: string[] = [];
@@ -153,7 +154,7 @@ describe('V-19 #2 — two copies of core observing the same element', () => {
     expect(seenA).toEqual([{ width: 200, height: 100 }]);
     expect(seenB).toEqual([{ width: 200, height: 100 }]);
     // an element whose listener fired in the callback sits out the rest of that step (pauseFiredTargets)
-    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await nextFrame();
 
     unsubA();
     expect(roA.observed.has(el)).toBe(false);

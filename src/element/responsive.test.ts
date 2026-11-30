@@ -39,7 +39,7 @@ const TOUCH: MediaState = {
 };
 
 function installMatchMedia(): void {
-  window.matchMedia = ((query: string) => ({
+  window.matchMedia = ((query: string) => ({ // testing: allow — counts the media-query listeners core attaches (stubMatchMedia has no listener count; step2-gaps.md)
     media: query,
     get matches() {
       return !!media[query];

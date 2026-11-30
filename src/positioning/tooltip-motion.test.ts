@@ -22,10 +22,8 @@ vi.mock('@floating-ui/dom', () => ({
 
 import * as fui from '@floating-ui/dom';
 import { createTooltip, TOOLTIP_CLASS, TOOLTIP_CSS, TOOLTIP_HIDING_CLASS } from './index.js';
+import { cleanup, nextTick, resetPageState } from '../testing/index.js';
 
-const flush = async (): Promise<void> => {
-  for (let i = 0; i < 4; i++) await Promise.resolve();
-};
 
 function setup(duration = '0.2s'): { trigger: HTMLButtonElement; tip: ReturnType<typeof createTooltip> } {
   const trigger = document.createElement('button');
@@ -42,7 +40,8 @@ const transitionEnd = (target: Element, propertyName: string): void => {
 beforeEach(() => vi.clearAllMocks());
 afterEach(() => {
   vi.useRealTimers();
-  document.body.replaceChildren();
+  cleanup();
+  resetPageState();
 });
 
 describe('createTooltip — data-placement', () => {
@@ -52,7 +51,7 @@ describe('createTooltip — data-placement', () => {
     expect(tip.element.classList.contains(TOOLTIP_CLASS)).toBe(true);
     expect(tip.element.classList.contains('tt')).toBe(true);
     expect(tip.element.getAttribute('data-placement')).toBe('top'); // requested, until the first placement
-    await flush();
+    await nextTick(4);
     expect(tip.element.getAttribute('data-placement')).toBe('bottom'); // floating-ui flipped it
     tip.destroy();
   });
@@ -62,13 +61,13 @@ describe('createTooltip — data-placement', () => {
     document.body.append(trigger);
     const tip = createTooltip({ trigger, content: () => 'hi' });
     tip.show();
-    await flush();
+    await nextTick(4);
     expect(tip.element.getAttribute('data-placement')).toBe('bottom');
     vi.mocked(fui.computePosition).mockResolvedValueOnce({
       x: 0, y: 0, placement: 'right-start', strategy: 'fixed', middlewareData: {},
     } as never);
     tip.refresh(); // handle.update()
-    await flush();
+    await nextTick(4);
     expect(tip.element.getAttribute('data-placement')).toBe('right-start');
     tip.destroy();
   });

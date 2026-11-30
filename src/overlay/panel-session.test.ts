@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 let backHandler: (() => void) | undefined;
-vi.mock('./back-entry.js', () => ({
+vi.mock('./back-entry.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./back-entry.js')>()), // resetPageState() imports __resetBackEntry
   claimBackEntry: (onBack: () => void) => {
     backHandler = onBack;
     return () => (backHandler = undefined);
@@ -9,12 +10,13 @@ vi.mock('./back-entry.js', () => ({
 }));
 
 import { startPanelSession, type PanelDismissReason } from './panel-session.js';
-import { __resetOverlays, registerOverlay } from './active-overlay.js';
+import { registerOverlay } from './active-overlay.js';
+import { cleanup, nextTask, resetPageState } from '../testing/index.js';
 
 afterEach(() => {
-  __resetOverlays();
+  cleanup();
+  resetPageState();
   backHandler = undefined;
-  document.body.replaceChildren();
 });
 
 const escape = (): void => {
@@ -54,10 +56,10 @@ describe('startPanelSession', () => {
     const reasons: PanelDismissReason[] = [];
     let session = startPanelSession(panel, { dismissCallback: (r) => reasons.push(r) });
     press(panel.querySelector('#ok')!);
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(reasons).toEqual([]);
     press(page);
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(reasons).toEqual(['outside-click']); // the component closes and ends it
     session.end();
     session = startPanelSession(panel, { dismissCallback: (r) => reasons.push(r) });
@@ -95,7 +97,7 @@ describe('startPanelSession', () => {
     expect(document.activeElement).toBe(panel);
     expect(backHandler).toBeUndefined();
     press(page);
-    await new Promise((r) => setTimeout(r, 0));
+    await nextTask();
     expect(reasons).toEqual([]);
     session.end({ shouldReturnFocus: true });
     expect(document.activeElement).toBe(opener);
