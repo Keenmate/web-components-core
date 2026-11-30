@@ -19,7 +19,9 @@ import type { Page } from './fixtures';
  *     clicked once); the anchor is named after the host (aria-labelledby > aria-label > labels) and
  *     keeps its own name when unlabelled; a label added / removed later is re-read on focus;
  *     a disabled host ignores the label click; a component rendering the name itself (labelChanged) gets
- *     every change and its own default back when the label goes
+ *     every change and its own default back when the label goes; a card anchor (<div>) hands focus + name to its
+ *     file input (label click opens the file chooser; own aria-labelledby set aside / restored); a re-rendered
+ *     anchor: no "anchor rejected" warning, the new control named again
  *
  * Fixture: test/forms.html
  */
@@ -293,4 +295,31 @@ test('FO04: labelChanged() — the component renders the name; core reports chan
   await page.locator('#f4-none .inner').focus();
   await page.locator('#f4-own .inner').focus();
   expect((await anchorName(page, 'f4-own')).ariaLabel).toBe('Named later');
+});
+
+test('FO04: a card anchor hands focus and name to its file input; a re-rendered card keeps validity and name', async ({ page }) => {
+  const input = page.locator('#f4-card .inner');
+  // Named by the host label — its own aria-labelledby (the prompt) set aside, else it would win.
+  expect(await input.getAttribute('aria-label')).toBe('Contract scan');
+  expect(await input.getAttribute('aria-labelledby')).toBeNull();
+
+  // The label click focuses the file input and opens the picker (native <label for> on a file input).
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('#f4-card-label');
+  await chooser;
+  expect(await deepFocus(page)).toBe('input#f4-card.inner');
+
+  // A value change re-renders the card: the stale anchor isn't rejected (no warning), the new input is named again.
+  const warnings = await page.evaluate(() =>
+    (window as any).fixture.fx.captureConsole(() => (document.getElementById('f4-card') as any).refill()),
+  );
+  expect(warnings).toEqual([]);
+  expect(await page.evaluate(() => (document.getElementById('f4-card') as any).validationMessage)).toBe('Add a file');
+  expect(await input.getAttribute('aria-label')).toBe('Contract scan');
+
+  // Unlabelled → its own aria-labelledby (the prompt) is back.
+  await page.evaluate(() => document.getElementById('f4-card-label')!.remove());
+  await input.focus();
+  expect(await input.getAttribute('aria-label')).toBeNull();
+  expect(await input.getAttribute('aria-labelledby')).toBe('prompt');
 });

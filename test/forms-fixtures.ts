@@ -11,6 +11,9 @@
  *                 Its validity anchor is the inner input (core names it after the host's label).
  *   - <fx-pick>   form-associated, its validity anchor a <button> (a label click ACTIVATES it);
  *                 button clicks are recorded (`pick`, args: the host id).
+ *   - <fx-card>   form-associated drop-card shape: the validity anchor is a <div> holding a file input named by its
+ *                 own `aria-labelledby` (the prompt); `refill()` re-renders the card (a new input) and sets
+ *                 `valueMissing` on the new anchor — the old one is detached.
  *   - <fx-plain>  a BlissElement WITHOUT formAssociated (the "no constraint" answers).
  */
 import { BlissElement, define, toBool, toText } from '../src/index.js';
@@ -146,6 +149,41 @@ export class FxOwnName extends FxField {
   }
 }
 
+export class FxCard extends BlissElement {
+  static formAssociated = true;
+
+  protected static override inputs: readonly InputDef[] = [
+    { configKey: 'isDisabled', attribute: 'disabled', converter: toBool('presence'), default: false, shouldReflect: true },
+  ];
+
+  card?: HTMLDivElement;
+
+  protected override reinit(): void {
+    this.#render();
+  }
+
+  /**
+   * `valueMissing` set against the card, then a value change re-renders it (the stored anchor is detached) and
+   * another flag changes — core replays `valueMissing` with the current anchor.
+   */
+  refill(): void {
+    this.setValidityFlag('valueMissing', 'Add a file', this.card);
+    this.#render();
+    this.setValidityFlag('rangeOverflow', null);
+  }
+
+  #render(): void {
+    const root = this.shadowRoot ?? this.attachShadow({ mode: 'open' });
+    root.innerHTML =
+      '<div class="card"><span id="prompt">Drop files here</span><input type="file" class="inner" aria-labelledby="prompt"></div>';
+    this.card = root.querySelector('.card') as HTMLDivElement;
+  }
+
+  protected override getValidityAnchor(): HTMLElement | undefined {
+    return this.card;
+  }
+}
+
 export class FxPlain extends BlissElement {
   protected static override inputs: readonly InputDef[] = [
     { configKey: 'label', attribute: 'label', converter: toText({ default: 'plain' }), on: 'reinit' },
@@ -155,4 +193,5 @@ export class FxPlain extends BlissElement {
 define('fx-field', FxField as unknown as CustomElementConstructor);
 define('fx-pick', FxPick as unknown as CustomElementConstructor);
 define('fx-own-name', FxOwnName as unknown as CustomElementConstructor);
+define('fx-card', FxCard as unknown as CustomElementConstructor);
 define('fx-plain', FxPlain as unknown as CustomElementConstructor);

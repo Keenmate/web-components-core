@@ -126,10 +126,22 @@ function supportsAriaRequired(el: HTMLElement): boolean {
   return el.localName === 'input' || el.localName === 'select' || el.localName === 'textarea';
 }
 
-/** A labelled `<button>` (or `role="button"`) is ACTIVATED by its label, a text field only focused — native semantics. */
-function isButtonLike(el: HTMLElement): boolean {
+/**
+ * A labelled `<button>` (or `role="button"`) and `<input type="file">` are ACTIVATED by their label (the file input
+ * opens the picker); a text field is only focused — native semantics.
+ */
+function isLabelActivated(el: HTMLElement): boolean {
   const role = el.getAttribute('role');
-  return role ? role === 'button' : el.localName === 'button';
+  if (role) return role === 'button';
+  return el.localName === 'button' || (el.localName === 'input' && (el as HTMLInputElement).type === 'file');
+}
+
+/** What a label can focus: a native control, an explicit tab stop, an editing surface (not `tabindex="-1"`). */
+const LABEL_FOCUSABLE =
+  'button, input:not([type="hidden"]), select, textarea, [contenteditable]:not([contenteditable="false"]), [tabindex]';
+
+function isLabelFocusable(el: Element): boolean {
+  return el.matches(LABEL_FOCUSABLE) && el.getAttribute('tabindex') !== '-1' && el.getAttribute('aria-hidden') !== 'true';
 }
 
 function copyPlainDetail(detail: object): object {
@@ -1568,6 +1580,7 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
    */
   protected setValidityFlag(flag: keyof ValidityStateFlags, message: string | null, anchor?: HTMLElement): void {
     this.#setValidityFlag(flag, message, anchor, 'setValidityFlag');
+    this.#reconcileLabel(); // a value change may have re-rendered the anchor
   }
 
   /** {@link setValidityFlag}, with the public method's name for the anchor warning. */
@@ -1582,6 +1595,13 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
       return;
     }
     const flags = Object.fromEntries([...this.#validityFlags.keys()].map((k) => [k, true])) as ValidityStateFlags;
+    if (first.anchor && first.anchor !== anchor && !first.anchor.isConnected) {
+      // A flag set EARLIER whose control the component re-rendered away since (a detached anchor would be
+      // rejected): the current anchor takes its place. An anchor passed in this call is the caller's — kept (warns).
+      const current = this.getValidityAnchor();
+      first.anchor = current && current !== (this as unknown as HTMLElement) ? current : undefined;
+      if (!first.anchor) delete first.anchor;
+    }
     if (!first.anchor) {
       internals.setValidity(flags, first.message);
       return;
@@ -1722,6 +1742,7 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
    */
   protected refreshRequired(): void {
     if ((this.constructor as { formAssociated?: boolean }).formAssociated !== true) return;
+    this.#reconcileLabel(); // the value-change path: a re-rendered anchor gets its name back
     if (!this.#byConfigKey.has('isRequired') || !this.#hasBuilt) return;
     const isRequired = this.#config.isRequired === true;
     const internals = this.internals;
@@ -1803,8 +1824,11 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
   }
 
   #isLabelWired = false;
-  /** The anchor core named, the `aria-label` it wrote there and the one the component had before (restored on unlabel). */
-  #labelled?: { anchor: HTMLElement; written: string; own: string | null };
+  /**
+   * The control core named, the `aria-label` it wrote there and the component's own name it replaced — `aria-label`
+   * and `aria-labelledby` (which would beat the written `aria-label`), both restored on unlabel.
+   */
+  #labelled?: { anchor: HTMLElement; written: string; own: string | null; ownLabelledBy: string | null };
 
   /**
    * A form-associated host is labelable: the browser re-targets a `<label for>` / wrapping-label click to it. Core
@@ -1817,15 +1841,26 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
     this.#isLabelWired = true;
     this.addEventListener('click', (event) => {
       if (event.composedPath()[0] !== this || this.isEffectivelyDisabled) return;
-      const anchor = this.getValidityAnchor();
-      if (!anchor || anchor === (this as unknown as HTMLElement)) return;
-      anchor.focus();
-      if (isButtonLike(anchor)) anchor.click();
+      const target = this.#labelTarget();
+      if (!target) return;
+      target.focus();
+      if (isLabelActivated(target)) target.click();
     });
     this.addEventListener('focusin', (event) => {
-      const anchor = this.getValidityAnchor();
-      if (anchor && event.composedPath()[0] === anchor) this.#reconcileLabel();
+      const target = this.#labelTarget();
+      if (target && event.composedPath()[0] === target) this.#reconcileLabel();
     });
+  }
+
+  /**
+   * The control a label reaches: the validity anchor when a label can focus it, else the first such control inside
+   * it (a drop card `<div>` anchors the validation bubble, its file input takes the focus and the name).
+   */
+  #labelTarget(): HTMLElement | undefined {
+    const anchor = this.getValidityAnchor();
+    if (!anchor || anchor === (this as unknown as HTMLElement)) return undefined;
+    if (isLabelFocusable(anchor)) return anchor;
+    return [...anchor.querySelectorAll<HTMLElement>(LABEL_FOCUSABLE)].find(isLabelFocusable);
   }
 
   /**
@@ -1848,23 +1883,31 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
       }
       return;
     }
-    const candidate = this.getValidityAnchor();
-    const anchor = candidate && candidate !== (this as unknown as HTMLElement) ? candidate : undefined;
+    const anchor = this.#labelTarget();
     const text = anchor ? this.#hostLabel().text : null;
     const prev = this.#labelled;
     if (prev && (prev.anchor !== anchor || !text)) {
-      // Give the old anchor its own name back — unless the component replaced it since (then that one stays).
+      // Give the old control its own name back — unless the component replaced it since (then that one stays).
       if (prev.anchor.getAttribute('aria-label') === prev.written) {
         if (prev.own === null) prev.anchor.removeAttribute('aria-label');
         else prev.anchor.setAttribute('aria-label', prev.own);
+        if (prev.ownLabelledBy !== null && !prev.anchor.hasAttribute('aria-labelledby')) {
+          prev.anchor.setAttribute('aria-labelledby', prev.ownLabelledBy);
+        }
       }
       this.#labelled = undefined;
     }
     if (!anchor || !text) return;
     const current = anchor.getAttribute('aria-label');
-    const state = this.#labelled ?? { anchor, written: '', own: current };
+    const state = this.#labelled ?? { anchor, written: '', own: current, ownLabelledBy: null };
     // The component re-rendered its own label over ours → that is its new own name.
     if (this.#labelled && current !== state.written) state.own = current;
+    // Its own aria-labelledby would win over the written aria-label: kept aside while the host is labelled.
+    const labelledBy = anchor.getAttribute('aria-labelledby');
+    if (labelledBy !== null) {
+      state.ownLabelledBy = labelledBy;
+      anchor.removeAttribute('aria-labelledby');
+    }
     if (current !== text) anchor.setAttribute('aria-label', text);
     state.written = text;
     this.#labelled = state;

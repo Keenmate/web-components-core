@@ -14,7 +14,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `<button>`), and that control is named after the host — its `aria-labelledby` elements, else its `aria-label`, else
   its labels — as an `aria-label` copy, re-read after every flush, on connect and when it takes focus. Unlabelled, the
   component's own name comes back. Before, a labelled web-multiselect / web-daterangepicker / web-dropzone was announced
-  by its placeholder ("Search…", "YYYY-MM-DD") and the label click did nothing (WCAG 1.3.1 / 4.1.2 / 2.5.3).
+  by its placeholder ("Search…", "YYYY-MM-DD") and the label click did nothing (WCAG 1.3.1 / 4.1.2 / 2.5.3). An anchor a
+  label can't focus (a drop card `<div>`) hands focus and name to the first control inside it; a file input is
+  activated like a button (opens the picker, as native); the control's own `aria-labelledby` is set aside while
+  labelled; the value-change paths (`refreshRequired()` / `setValidityFlag()`) re-name a re-rendered control.
+- A validity flag whose anchor the component re-rendered away (detached) no longer logs "anchor rejected" on the next
+  `setValidityFlag()`: the current `getValidityAnchor()` takes its place.
 
 ### Added
 

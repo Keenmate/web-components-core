@@ -680,14 +680,22 @@ wrapping-`<label>` click to it, and `internals.labels` lists its labels — but 
 inner control in the shadow root, which a label can't reach. Core bridges both over the validity anchor
 (`getValidityAnchor()`, the inner control every form-associated component already names):
 
-- A click whose target is the host itself (a label activation; never a click inside the shadow) focuses the anchor;
-  a button anchor (`<button>` / `role="button"`) is also clicked — native: a label activates a button, focuses a field.
-  Ignored while effectively disabled.
-- The anchor's `aria-label` = the host's name, computed like a native control's: its `aria-labelledby` elements, else
-  its `aria-label`, else its labels' text. Written after every flush, on every connect and when the anchor takes focus
-  (a label added / changed later — no document observer). Unlabelled, or the anchor changed → the component's own
-  `aria-label` comes back (a value the component re-rendered meanwhile is kept as its own). Not ARIA element reflection
-  (`ariaLabelledByElements`): Firefox crashes the page reading it back once the accessibility tree is built.
+- The label target is the anchor when a label can focus it (a native control, an editing surface, an explicit tab stop;
+  not `tabindex="-1"` / `aria-hidden`), else the first such control inside it — a drop card `<div>` anchors the
+  validation bubble while its file input takes focus and name.
+- A click whose target is the host itself (a label activation; never a click inside the shadow) focuses the target;
+  a `<button>` / `role="button"` / `<input type="file">` target is also clicked — native: a label activates a button
+  and opens a file picker, focuses a field. Ignored while effectively disabled.
+- The target's `aria-label` = the host's name, computed like a native control's: its `aria-labelledby` elements, else
+  its `aria-label`, else its labels' text. Written after every flush, on every connect, when the target takes focus
+  (a label added / changed later — no document observer) and on the value-change paths (`refreshRequired()`,
+  `setValidityFlag()`: a control re-rendered on a value change gets its name back). The target's own
+  `aria-labelledby` (which would beat the written `aria-label`) is set aside meanwhile. Unlabelled, or the target
+  changed → the component's own `aria-label` / `aria-labelledby` come back (a value the component re-rendered meanwhile
+  is kept as its own). Not ARIA element reflection (`ariaLabelledByElements`): Firefox crashes the page reading it back
+  once the accessibility tree is built.
+- A validity flag whose stored anchor was re-rendered away (detached) is set with the current `getValidityAnchor()`
+  instead — the browser rejects a detached anchor.
 - A component that renders the anchor's name itself (web-editor: ProseMirror re-applies its own attributes, which
   would overwrite core's write) overrides the opt-in **`labelChanged(label | null)`** hook (like `localeChanged()` /
   `iconsChanged()`): core then never writes the anchor's `aria-label` and calls the hook whenever the host's label
