@@ -21,7 +21,7 @@ import type { Page } from './fixtures';
  *     a disabled host ignores the label click; a component rendering the name itself (labelChanged) gets
  *     every change and its own default back when the label goes; a card anchor (<div>) hands focus + name to its
  *     file input (label click opens the file chooser; own aria-labelledby set aside / restored); a re-rendered
- *     anchor: no "anchor rejected" warning, the new control named again
+ *     anchor: no "anchor rejected" warning, the new control named again; all of it without a <form> around
  *
  * Fixture: test/forms.html
  */
@@ -322,4 +322,11 @@ test('FO04: a card anchor hands focus and name to its file input; a re-rendered 
   await input.focus();
   expect(await input.getAttribute('aria-label')).toBeNull();
   expect(await input.getAttribute('aria-labelledby')).toBe('prompt');
+});
+
+test('FO04: labels need no <form> — a standalone field is focused and named by its label', async ({ page }) => {
+  expect(await page.evaluate(() => document.getElementById('f4-free')!.closest('form'))).toBeNull();
+  await page.click('#f4-free-label');
+  expect(await deepFocus(page)).toBe('input#f4-free.inner');
+  await expect(page.getByRole('textbox', { name: 'Standalone', exact: true })).toHaveClass('inner');
 });
