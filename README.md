@@ -20,6 +20,16 @@ theme context, motion level, a shared scroll lock and overlay tree, container sc
 > **[`docs/SPEC.md`](docs/SPEC.md) is the source of truth** for design intent. This README is
 > the landing page; read the relevant SPEC section before changing behavior.
 
+## What's New in v1.0.0-rc29
+
+Upgrade guide: the [1.0.0-rc29 release notes](release-notes/1.0.0-rc29.md); full list: the [CHANGELOG 1.0.0-rc29 section](CHANGELOG.md).
+
+A focused accessibility release: a `<label>` now works on every form-associated component. Nothing is renamed; components pick it up when they update to rc29 and drop their own label code.
+
+- **Labels — a `<label for>` reaches the control inside the component** — A labelled web-multiselect or web-daterangepicker used to be announced by its placeholder ("Search…", "YYYY-MM-DD"), and clicking the label did nothing (WCAG 1.3.1 / 4.1.2 / 2.5.3). Core now handles it once for every form-associated `BlissElement`. A click on the host from a `<label for>` or a wrapping `<label>` focuses the `getValidityAnchor()` control; a button, `role="button"` or file-input anchor is also clicked, like a native label. That control gets the host's name as an `aria-label`, computed like a native control's: `aria-labelledby`, then `aria-label`, then the labels' text. It is re-read after every flush, on connect, on focus and on the value-change paths. Remove the label and the component's own name comes back. It works with or without a `<form>` around the field.
+- **Anchors that a label can't focus** — If the validity anchor is a `<div>` (web-dropzone's drop card), focus and name go to the first focusable control inside it, and the file input opens the picker. The control's own `aria-labelledby` is set aside while the host is labelled and restored afterwards. A validity flag whose anchor was re-rendered away no longer logs "anchor rejected"; the current `getValidityAnchor()` takes its place.
+- **`labelChanged(label)` and `getHostLabel()` — for components that name their control themselves** — web-editor writes its name through ProseMirror's attributes. A component like that overrides the opt-in `labelChanged(label)` hook; core then never writes the `aria-label` and reports every change instead (`null` when the label goes away). `getHostLabel()` reads the current text at any time. Element reflection (`ariaLabelledByElements`) isn't used because Firefox crashes the page when it is read back.
+
 ## What's New in v1.0.0-rc28
 
 Upgrade guide: the [1.0.0-rc28 release notes](release-notes/1.0.0-rc28.md); full list: the [CHANGELOG 1.0.0-rc28 section](CHANGELOG.md).
@@ -33,18 +43,7 @@ The release that finishes the final audit: option names follow one rule, focus r
 - **`/testing` — one unit-test kit for every suite** — Nobody used the old `/testing`, so it was rebuilt from what the suites hand-wrote. `await mount(tag, { attrs, props })` waits for the first build, and `cleanup()` removes everything a test added, destroys elements and restores every stub. `resetPageState()` resets all page-wide core state; a guard test fails when a new piece isn't registered. `captureConsole()` sees the component loggers. There are new waits (`nextTask`, `wait`, `afterRemovalCheck`) and stubs for `matchMedia`, the viewport, ResizeObserver, animation frames, the clipboard and `ElementInternals`. Core's tests and six component suites run on it, and the rulebook's C-TE-16 catches a hand-written copy.
 - **Fixes — found by running three browsers** — The suites now run on Chromium, Firefox and WebKit, which found real bugs. `observeTextInput` dropped Firefox's duplicate `input` after a composition only when the callback had left the field unchanged, so commandpalette searched twice when its callback rewrote the field. A listener that resized its own element raised "ResizeObserver loop completed". A drag cancelled with Escape let its release click through. And `toCssLength({ allowNegative: true })` rejected `-4px`.
 
-## What's New in v1.0.0-rc27
-
-Upgrade guide: the [1.0.0-rc27 release notes](release-notes/1.0.0-rc27.md); full list: the [CHANGELOG 1.0.0-rc27 section](CHANGELOG.md).
-
-A small follow-up to rc26: the last internal verbs get their rulebook names, and core looks right on a page without `base-variables.css`. Apps see the changes once their components update to rc27.
-
-- **Internal verbs — `dispatch*` and `reconcile*`** — The rulebook (D-NC-30) keeps `notify*` for a message the user sees and replaces `sync*` with `reconcile*`, so four public names change with no aliases: `notifyListeners` → `dispatchToListeners`, `notifyOverlayActivated` → `dispatchOverlayActivated`, the `createLayer()` handle's `syncTheme()` → `reconcileTheme()`, and the `runAction()` option `emitAction` → `dispatchAction`. Behaviour is unchanged; the type check finds every call site.
-- **Built-in icons draw without base-css-variables** — `renderIcon('check')` and the other 28 built-in names used to mask from `--base-icon-<name>` with a transparent fallback, so a page without `base-variables.css` got an empty 1em box (the grid's tree arrows, a menu's check mark). `ICON_CSS` now carries the contract's glyphs as fallbacks (`--_km-icon-<name>: var(--base-icon-<name>, <SVG>)`, about 1.3 KB gzipped). A page token still wins, so themed icon sets are unaffected.
-- **Fallback colours follow the base-css-variables contract** — Without `base-variables.css`, the `/menu`, the phone sheet / drawer chrome, `/dialog` and the modal backdrop now use the contract's slate defaults (primary `#3b82f6`, danger `#dc2626`, dark surface `#1e293b`) instead of Fluent blue / grey, and derived tokens (borders, hover, elevated background) follow `--base-main-bg` / `--base-text-color-1` through the contract formulas. `npm run check:contract` guards the copies in `prepublishOnly`. Pages that load `base-variables.css` see no change.
-- **Tooltip Escape demo** — The tooltip page's TT07 card shows the rc26 rule live: inside an open panel, the first Escape hides a tooltip shown by keyboard focus and leaves the panel open; a hover-shown tooltip closes with the panel on the same press.
-
-Earlier releases: [1.0.0-rc26](release-notes/1.0.0-rc26.md), [1.0.0-rc25](release-notes/1.0.0-rc25.md), [1.0.0-rc24](release-notes/1.0.0-rc24.md), [1.0.0-rc22](release-notes/1.0.0-rc22.md), [1.0.0-rc21](release-notes/1.0.0-rc21.md), [1.0.0-rc20](release-notes/1.0.0-rc20.md), [1.0.0-rc19](release-notes/1.0.0-rc19.md), [1.0.0-rc18](release-notes/1.0.0-rc18.md), [1.0.0-rc17](release-notes/1.0.0-rc17.md), [1.0.0-rc16](release-notes/1.0.0-rc16.md), [1.0.0-rc15](release-notes/1.0.0-rc15.md), [1.0.0-rc14](release-notes/1.0.0-rc14.md), [CHANGELOG](CHANGELOG.md).
+Earlier releases: [1.0.0-rc27](release-notes/1.0.0-rc27.md), [1.0.0-rc26](release-notes/1.0.0-rc26.md), [1.0.0-rc25](release-notes/1.0.0-rc25.md), [1.0.0-rc24](release-notes/1.0.0-rc24.md), [1.0.0-rc22](release-notes/1.0.0-rc22.md), [1.0.0-rc21](release-notes/1.0.0-rc21.md), [1.0.0-rc20](release-notes/1.0.0-rc20.md), [1.0.0-rc19](release-notes/1.0.0-rc19.md), [1.0.0-rc18](release-notes/1.0.0-rc18.md), [1.0.0-rc17](release-notes/1.0.0-rc17.md), [1.0.0-rc16](release-notes/1.0.0-rc16.md), [1.0.0-rc15](release-notes/1.0.0-rc15.md), [1.0.0-rc14](release-notes/1.0.0-rc14.md), [CHANGELOG](CHANGELOG.md).
 
 ## Demos & docs
 

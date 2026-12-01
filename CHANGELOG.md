@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0-rc29] - 2026-12-01
+
 ### Fixed
 
 - Labels reach a form-associated component (SPEC §6.6 "Labels"): a `<label for>` / wrapping `<label>` click on the
