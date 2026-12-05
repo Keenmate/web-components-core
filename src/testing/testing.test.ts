@@ -185,13 +185,13 @@ describe('listen', () => {
     expect(spy.count).toBe(3);
   });
 
-  it('withTwins: one ordered log of twin calls and DOM events; a handler already set still runs and is put back', async () => {
+  it('shouldRecordOnHandlers: one ordered log of twin calls and DOM events; a handler already set still runs and is put back', async () => {
     const tag = widgetTag();
     const el = document.createElement(tag) as WidgetEl & { onReady: unknown };
     const own: unknown[] = [];
     const handler = (d: unknown): void => void own.push(d);
     el.onPing = handler;
-    const spy = listen(el, ['ready', 'ping'], { withTwins: true });
+    const spy = listen(el, ['ready', 'ping'], { shouldRecordOnHandlers: true });
     await mount(el);
     el.firePing(1);
     expect(spy.log.map((e) => `${e.kind}:${e.name}`)).toEqual(['twin:ready', 'event:ready', 'twin:ping', 'event:ping']);

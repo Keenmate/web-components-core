@@ -1072,7 +1072,7 @@ component. Spans for `summary()` are capped (`maxSpans`, default 1000, oldest dr
   A tag with no registered bundle (e.g. web-grid, which keeps its own logger) falls
   back to core's own bundle `createLoggers('CORE', ['ELEMENT','ACTIONS','MENU','THEME'])`
   with the tag kept in the label (`[CORE:ELEMENT] web-grid#main`). A message with no
-  element (`setThemeMode('sepia')`) uses the CORE bundle with no instance part.
+  element (`window.components.theme = 'sepia'`) uses the CORE bundle with no instance part.
   Element resolution (`src/logging/element-logger.ts`): a custom element, a plain
   element inside one's shadow root, a shadow root's host, or a ctx's `element`
   (the component context). `resolveActionItem` / `resolveMenuEntries` /
@@ -1120,7 +1120,7 @@ Ships the proposed shape below: `anchor()` + `createTooltip()` +
   floating element; the presets default `inheritThemeFrom` to the trigger /
   reference, so portaled layers keep the theme automatically. Since rc20 it also carries what core
   itself mirrors onto a component host — the EFFECTIVE scheme `data-context-theme` (a Tailwind
-  `.dark` class, `setThemeMode()`, `theme-source`; §12.10) and the motion level `data-motion`
+  `.dark` class, `window.components.theme`, `theme-source`; §12.10) and the motion level `data-motion`
   (§12.16) — so a panel moved to `<body>` styles like the component (`[data-context-theme="dark"]`)
   and animates by its level; all four restored on `destroy()` (sweep A5).
 - **Width-matching** → one `matchWidth: 'min' | 'exact' | 'max' | false` (via
@@ -1383,7 +1383,7 @@ the optional `description` / `deprecated` fields on each row.
     `lines(filter?)` = `%c` label + message (filter by level, logger or namespace, `isInstance`).
   - Waits: `nextTick(n = 1)` (microtasks), `nextTask()` (`setTimeout 0`), `wait(ms)`, `nextFrame()`,
     `afterRemovalCheck()` (past core's rAF / macrotask removal check; flushes stubbed frames).
-  - `listen(target, names, { withTwins? })` → `EventSpy` (`count` / `events` / `details` / `last` /
+  - `listen(target, names, { shouldRecordOnHandlers? })` → `EventSpy` (`count` / `events` / `details` / `last` /
     `lastDetail` / `log` — DOM events and `on<Name>` twin calls in one ordered log / `stop()`).
   - Stubs, each restored by `cleanup()` (install before mounting): `stubMatchMedia(queries, { isLegacy? })`
     (`set()` fires `change` on a change, `fire(query)` without one; `listenerCount(query?)`, per-method
@@ -1954,8 +1954,12 @@ not per component:
 
 1. **Per-instance `data-theme="dark|light"` on the component** — pure component CSS
    (`:host([data-theme])` rules come after the context rules), above everything here.
-2. **`setThemeMode('dark' | 'light')`** — forced globally. Observers pause while
-   forced (nothing to detect); `setThemeMode('auto')` re-detects once and resumes.
+2. **`window.components.theme = 'dark' | 'light'`** — forced globally (page setting,
+   non-enumerable accessor like `motion`; a value assigned before core loaded is adopted;
+   `null` = `'auto'`; anything else warns and is ignored). Observers pause while forced
+   (nothing to detect); `'auto'` re-detects once and resumes. It replaced
+   `setThemeMode()` / `getThemeMode()` in rc30 (page-wide settings are
+   `window.components.*`, not setter functions).
 3. **`theme-source`** — a per-component source instead of the page: a CSS selector
    (nearest matching ancestor, crossing shadow roots; else the first match in the
    document), `closest` (the nearest ancestor carrying a signal, re-resolved whenever
@@ -1968,7 +1972,7 @@ not per component:
 5. **`null`** — nothing to mirror; the inherited `color-scheme` (and the OS
    preference through `light-dark()`) applies, exactly as before.
 
-Forcing beats detection at every level, so a global `setThemeMode()` also beats a
+Forcing beats detection at every level, so a global `window.components.theme` also beats a
 `theme-source`; a section that must differ from a global force uses per-instance
 `data-theme`.
 
@@ -2006,7 +2010,7 @@ work in every browser:
 :host([data-theme="light"]) { color-scheme: light; }
 ```
 
-**API** (main index): `setThemeMode(mode)`, `getThemeMode()`,
+**API** (main index; the page setting is `window.components.theme`):
 `getThemeContext(host?, source?)` (sync read; cached while observed),
 `observeThemeContext(host, source, listener, { shouldFireImmediately? }) => unsubscribe`,
 `readThemeSignal(el)`, `resolveThemeSource(host, source)`, the constants

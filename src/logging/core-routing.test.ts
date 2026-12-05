@@ -15,7 +15,7 @@ import { runBeforeCallback, runBeforeCallbackSync } from '../element/before-call
 import { loadMenuChildren, resolveActionItem, runAction } from '../actions/resolve.js';
 import type { ActionEventDetail } from '../actions/types.js';
 import { openMenu } from '../menu/open-menu.js';
-import { resolveThemeSource, setThemeMode } from '../environment/theme.js';
+import { resolveThemeSource } from '../environment/theme.js';
 import { getInstances, getConnectedTags } from '../global/instances.js';
 import { registerComponent } from '../global/register-component.js';
 import { toInt } from '../inputs/converters.js';
@@ -480,14 +480,14 @@ describe('former console call sites', () => {
     expect(error.lines()).toEqual([`[${ns}:UI] #menu-owner menu runAction threw`]);
   });
 
-  it('theme: setThemeMode (no element) → [CORE:THEME]; a bad theme-source → the host element', () => {
+  it('theme: window.components.theme (no element) → [CORE:THEME]; a bad theme-source → the host element', () => {
     const warn = captureConsole(['warn']);
-    setThemeMode('sepia' as never);
+    (window.components as Record<string, unknown>).theme = 'sepia';
     const ns = freshNs();
     const { make } = defineComponent({ namespace: ns });
     resolveThemeSource(make('th') as unknown as HTMLElement, '[[nope');
     expect(warn.lines()).toEqual([
-      `[CORE:THEME] setThemeMode: unknown mode "sepia"; expected 'dark', 'light' or 'auto'`,
+      `[CORE:THEME] window.components.theme: unknown mode "sepia"; expected 'dark', 'light' or 'auto' — ignored`,
       `[${ns}:INIT] #th theme-source "[[nope" is not a valid selector; using the page`,
     ]);
   });

@@ -1,5 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { observeThemeContext, setThemeMode, type ColorScheme } from './theme.js';
+import { observeThemeContext, type ColorScheme } from './theme.js';
+
+function setPageTheme(mode: unknown): void {
+  (window.components as Record<string, unknown>).theme = mode;
+}
 import { cleanup, nextTask, resetPageState } from '../testing/index.js';
 
 // Review 2026-11-03 V-19 #4 (theme test gaps).
@@ -90,7 +94,7 @@ describe('V-19 #4 — a theme-source element removed from the DOM while subscrib
   });
 });
 
-describe('V-19 #4 — setThemeMode with a subscriber only on a source watch', () => {
+describe('V-19 #4 — window.components.theme with a subscriber only on a source watch', () => {
   it('forces the source subscriber, then auto re-detects the source (and its page fallback)', async () => {
     const source = host();
     source.className = 'panel';
@@ -100,7 +104,7 @@ describe('V-19 #4 — setThemeMode with a subscriber only on a source watch', ()
     const off = observeThemeContext(el, '.panel', (s) => seen.push(s));
     expect(seen).toEqual(['light']);
 
-    setThemeMode('dark');
+    setPageTheme('dark');
     expect(seen).toEqual(['light', 'dark']);
     source.setAttribute('data-theme', 'light'); // paused while forced
     await nextTask(); // MutationObserver delivery
@@ -108,7 +112,7 @@ describe('V-19 #4 — setThemeMode with a subscriber only on a source watch', ()
 
     source.removeAttribute('data-theme'); // the source loses its signal while forced
     document.documentElement.setAttribute('data-theme', 'dark');
-    setThemeMode('auto');
+    setPageTheme('auto');
     expect(seen).toEqual(['light', 'dark']); // auto: page fallback is dark → unchanged, no repeat
 
     // Detection resumed on both watches.

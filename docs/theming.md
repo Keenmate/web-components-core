@@ -41,17 +41,17 @@ Firefox, partial in Safari):
 ```
 
 Resolution, highest first: `data-theme` on the component (its CSS) →
-`setThemeMode('dark' | 'light')` → the component's `theme-source` → the page
+`window.components.theme = 'dark' | 'light'` → the component's `theme-source` → the page
 (`<html>`, then `<body>`: `data-theme`, `data-bs-theme`, `.dark` / `.light`) →
 nothing (the inherited `color-scheme` applies). Detection runs **once** per
 watched element and is cached; one shared `MutationObserver` per element
 re-detects on a signal change, and components hear only real changes.
 
 ```ts
-import { setThemeMode, getThemeContext } from '@keenmate/web-components-core';
+import { getThemeContext } from '@keenmate/web-components-core';
 
-setThemeMode('dark');  // force every component ('auto' = detect again)
-getThemeContext();     // the detected page scheme: 'dark' | 'light' | null
+window.components.theme = 'dark';  // force every component ('auto' = detect again; may be set before core loads)
+getThemeContext();                 // the effective page scheme: 'dark' | 'light' | null
 ```
 
 ```html

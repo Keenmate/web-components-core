@@ -28,7 +28,7 @@ const STYLES = `
     --tc-muted: light-dark(#64748b, #94a3b8);
     --tc-border: light-dark(#e2e8f0, #334155);
   }
-  /* The shared theme context (page / theme-source / setThemeMode). */
+  /* The shared theme context (page / theme-source / window.components.theme). */
   :host([data-context-theme="dark"])  { color-scheme: dark; }
   :host([data-context-theme="light"]) { color-scheme: light; }
   /* Per-instance forcing — declared last, so it wins. */

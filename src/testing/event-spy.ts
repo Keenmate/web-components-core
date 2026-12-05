@@ -29,7 +29,7 @@ export interface EventSpy<E extends Event = Event> {
   readonly last: E | undefined;
   /** `detail` of the most recent DOM event (for `CustomEvent`s), else `undefined`. */
   readonly lastDetail: E extends CustomEvent<infer D> ? D | undefined : unknown;
-  /** DOM events and (with `withTwins`) twin calls, interleaved in the order they happened. */
+  /** DOM events and (with `shouldRecordOnHandlers`) the `on<Name>` handler calls, interleaved in the order they happened. */
   readonly log: readonly EventLogEntry[];
   /** Stop listening and put back the twins as they were. Idempotent; `cleanup()` calls it. */
   stop(): void;
@@ -42,14 +42,14 @@ export interface ListenOptions extends AddEventListenerOptions {
    * handler already assigned still runs) and put back by `stop()`. Twin names follow the default
    * `on` + PascalCase(name).
    */
-  withTwins?: boolean;
+  shouldRecordOnHandlers?: boolean;
 }
 
 /**
  * Record `names` (one or several) on `target` and return an {@link EventSpy}:
  *
  * ```ts
- * const spy = listen(el, ['ready', 'change'], { withTwins: true });
+ * const spy = listen(el, ['ready', 'change'], { shouldRecordOnHandlers: true });
  * await mount(el);
  * expect(spy.log.map((e) => `${e.kind}:${e.name}`)).toEqual(['twin:ready', 'event:ready']);
  * ```
@@ -59,7 +59,7 @@ export function listen<E extends Event = CustomEvent>(
   names: string | readonly string[],
   options: ListenOptions = {},
 ): EventSpy<E> {
-  const { withTwins = false, ...listenerOptions } = options;
+  const { shouldRecordOnHandlers = false, ...listenerOptions } = options;
   const list = typeof names === 'string' ? [names] : [...names];
   const events: E[] = [];
   const log: EventLogEntry[] = [];
@@ -70,7 +70,7 @@ export function listen<E extends Event = CustomEvent>(
   for (const name of list) target.addEventListener(name, handler, listenerOptions);
 
   const restores: (() => void)[] = [];
-  if (withTwins) {
+  if (shouldRecordOnHandlers) {
     const host = target as unknown as Record<string, unknown>;
     for (const name of list) {
       const property = defaultEventProperty(name);

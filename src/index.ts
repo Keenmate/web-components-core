@@ -108,10 +108,8 @@ export { isRtl } from './dom/direction.js';
 
 // ── 5. Theme, motion, CSS timing ──────────────────────────────────────────────────────────────────
 // Theme context (SPEC §12.10): dark/light detected once per page (or per `theme-source` element) and
-// mirrored onto every BlissElement host as `data-context-theme`; `setThemeMode()` forces it globally.
+// mirrored onto every BlissElement host as `data-context-theme`; `window.components.theme` forces it globally.
 export {
-  setThemeMode,
-  getThemeMode,
   getThemeContext,
   observeThemeContext,
   readThemeSignal,

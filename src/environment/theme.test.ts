@@ -1,17 +1,19 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   getThemeContext,
-  getThemeMode,
   observeThemeContext,
   readThemeSignal,
   resolveThemeSource,
-  setThemeMode,
   type ColorScheme,
 } from './theme.js';
 import { BlissElement } from '../element/bliss-element.js';
 import { define } from '../element/define.js';
 import { captureConsole, cleanup, nextTask, resetPageState } from '../testing/index.js';
 
+/** The page setting (SPEC §12.10) — what an app writes. */
+function setPageTheme(mode: unknown): void {
+  (window.components as Record<string, unknown>).theme = mode;
+}
 
 const html = (): HTMLElement => document.documentElement;
 
@@ -148,18 +150,18 @@ describe('page detection', () => {
   });
 });
 
-describe('setThemeMode', () => {
+describe('window.components.theme', () => {
   it('forces every subscriber and pauses detection; auto re-detects', async () => {
     const { seen } = record(host());
-    setThemeMode('dark');
-    expect(getThemeMode()).toBe('dark');
+    setPageTheme('dark');
+    expect(window.components!.theme).toBe('dark');
     expect(seen).toEqual([null, 'dark']);
 
     html().classList.add('light'); // ignored while forced
     await nextTask(); // MutationObserver delivery
     expect(seen).toEqual([null, 'dark']);
 
-    setThemeMode('auto');
+    setPageTheme('auto');
     expect(seen).toEqual([null, 'dark', 'light']);
   });
 
@@ -167,8 +169,8 @@ describe('setThemeMode', () => {
     const observers = countObservers();
     const { seen } = record(host());
     for (let i = 0; i < 5; i++) {
-      setThemeMode('dark');
-      setThemeMode('auto');
+      setPageTheme('dark');
+      setPageTheme('auto');
     }
     expect(observers.count).toBe(1);
 
@@ -182,15 +184,30 @@ describe('setThemeMode', () => {
     panel.classList.add('panel', 'dark');
     document.body.appendChild(panel);
     const { seen } = record(host(panel), '.panel');
-    setThemeMode('light');
+    setPageTheme('light');
     expect(seen).toEqual(['dark', 'light']);
   });
 
-  it('warns and ignores an unknown mode', () => {
+  it('warns and ignores an unknown mode; reads back; null = auto; non-enumerable', () => {
     const warn = captureConsole(['warn']);
-    setThemeMode('sepia' as never);
-    expect(getThemeMode()).toBe('auto');
+    setPageTheme('sepia');
+    expect(window.components!.theme).toBe('auto');
     expect(warn.records.length).toBeGreaterThan(0);
+    setPageTheme('light');
+    expect(window.components!.theme).toBe('light');
+    setPageTheme(null);
+    expect(window.components!.theme).toBe('auto');
+    expect(Object.keys(window.components!)).not.toContain('theme');
+  });
+
+  it('a value the page set before core published the accessor is adopted', async () => {
+    const components = window.components as Record<string, unknown>;
+    delete components.theme; // as if core hadn't loaded yet
+    components.theme = 'dark';
+    vi.resetModules();
+    const other = await import('./theme.js'); // a fresh copy of core publishes at load
+    expect(other.getThemeContext()).toBe('dark');
+    expect(Object.getOwnPropertyDescriptor(components, 'theme')?.get).toBeTypeOf('function');
   });
 });
 
@@ -284,11 +301,11 @@ describe('theme-source', () => {
       const section = document.createElement('section');
       document.body.appendChild(section);
       const { seen, unsub } = record(host(section), 'closest');
-      setThemeMode('light');
+      setPageTheme('light');
       section.setAttribute('data-theme', 'dark'); // changed while paused
       await nextTask(); // MutationObserver delivery
       expect(seen.at(-1)).toBe('light');
-      setThemeMode('auto');
+      setPageTheme('auto');
       expect(seen.at(-1)).toBe('dark');
 
       unsub();
@@ -357,7 +374,7 @@ describe('theme-source', () => {
 
 describe('shared state', () => {
   it('lives on globalThis so separate copies of core share it', () => {
-    setThemeMode('dark');
+    setPageTheme('dark');
     const key = Symbol.for('@keenmate/web-components-core/theme@1');
     const shared = (globalThis as unknown as Record<symbol, { mode: string }>)[key];
     expect(shared?.mode).toBe('dark');

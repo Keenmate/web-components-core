@@ -1,5 +1,5 @@
 <meta name="kmwc:title" content="Theme context">
-<meta name="kmwc:subtitle" content="Dark / light detected <strong>once per page</strong> and mirrored onto every <code>BlissElement</code> host as <code>data-context-theme</code> — so component CSS uses plain <code>:host([data-context-theme=&quot;dark&quot;])</code> instead of <code>:host-context(.dark)</code>, which Firefox doesn't support and Safari only partly. Force it globally with <code>setThemeMode()</code>, per component with <code>data-theme</code>, or point a component at a section with <code>theme-source</code>. See <strong>SPEC §12.10</strong>.">
+<meta name="kmwc:subtitle" content="Dark / light detected <strong>once per page</strong> and mirrored onto every <code>BlissElement</code> host as <code>data-context-theme</code> — so component CSS uses plain <code>:host([data-context-theme=&quot;dark&quot;])</code> instead of <code>:host-context(.dark)</code>, which Firefox doesn't support and Safari only partly. Force it globally with <code>window.components.theme</code>, per component with <code>data-theme</code>, or point a component at a section with <code>theme-source</code>. See <strong>SPEC §12.10</strong>.">
 <meta name="kmwc:entry" content="none">
 <!-- Count the theme context's MutationObservers (classic script → runs before the
      modules load core). Only observers watching the theme signal attributes count,
@@ -86,17 +86,18 @@
         <!-- TH02 · Global force                                           -->
         <!-- ============================================================= -->
         <div class="card">
-            <h2>TH02 · <code>setThemeMode()</code> — force every component</h2>
+            <h2>TH02 · <code>window.components.theme</code> — force every component</h2>
             <p>
                 A forced mode wins over detection everywhere (page and <code>theme-source</code>). While forced, the
                 observers <strong>pause</strong> — there is nothing to detect, so "observing now" drops to 0 and the
-                TH01 signal picker has no effect. <code>auto</code> re-detects once and resumes.
+                TH01 signal picker has no effect. <code>auto</code> re-detects once and resumes. A page setting like
+                <code>motion</code>: it can be assigned before the components load.
             </p>
             <div class="controls">
                 <label><input type="radio" name="mode" value="auto" checked> <code>auto</code></label>
                 <label><input type="radio" name="mode" value="dark"> <code>dark</code></label>
                 <label><input type="radio" name="mode" value="light"> <code>light</code></label>
-                <span class="pill">getThemeMode():&nbsp;<b id="mode-out">auto</b></span>
+                <span class="pill">window.components.theme:&nbsp;<b id="mode-out">auto</b></span>
             </div>
         </div>
 
@@ -108,7 +109,7 @@
             <p>
                 <code>data-theme</code> on the component itself is pure component CSS, declared after the
                 <code>data-context-theme</code> rules, so it beats the page <em>and</em> a global force. Try
-                <code>setThemeMode('dark')</code> above: the first card stays light.
+                <code>dark</code> above: the first card stays light.
             </p>
             <div class="demo-area">
                 <div class="card-grid" style="--grid-min: 11rem; --grid-gap: 0.8rem">
@@ -187,7 +188,7 @@
                 <strong>Try it.</strong> Press <em>Open the panel</em> on the card (again, or <kbd>Esc</kbd>, closes it): it reads <code>data-context-theme: light</code>, no
                 <code>data-theme</code>, and renders light next to the light card in the dark section. Then set the
                 card's own <code>data-theme</code> to <code>dark</code>: the card turns dark and the panel (reopened, as
-                the theme is copied when it opens) follows it. <code>setThemeMode()</code> in TH02 moves both together.
+                the theme is copied when it opens) follows it. <code>window.components.theme</code> in TH02 moves both together.
             </p>
             <div class="controls">
                 <label>The card's own <code>data-theme</code>:
@@ -234,8 +235,7 @@ const popover = createPopover({
             <table class="reference-table">
                 <thead><tr><th>API</th><th>What it does</th></tr></thead>
                 <tbody>
-                    <tr><td><code>setThemeMode(mode)</code></td><td>Force every component to <code>'dark'</code> or <code>'light'</code>; <code>'auto'</code> goes back to detection. While forced, the observers pause.</td></tr>
-                    <tr><td><code>getThemeMode()</code></td><td><code>'auto' | 'dark' | 'light'</code>.</td></tr>
+                    <tr><td><code>window.components.theme</code></td><td>Page setting: force every component to <code>'dark'</code> or <code>'light'</code>; <code>'auto'</code> (default, also <code>null</code>) goes back to detection. While forced, the observers pause. Reads back <code>'auto' | 'dark' | 'light'</code>; may be set before core loads.</td></tr>
                     <tr><td><code>getThemeContext(host?, source?)</code></td><td>The <strong>effective</strong> scheme right now: the forced mode, else the detected one (the <code>source</code> element's signal, else the page). <code>'dark' | 'light' | null</code>.</td></tr>
                     <tr><td><code>observeThemeContext(host, source, cb, { shouldFireImmediately? })</code></td><td>Calls <code>cb(scheme)</code> now (unless <code>shouldFireImmediately: false</code>), then only when the effective scheme changes. The source is resolved once. Returns the unsubscribe. <code>BlissElement</code> does this for you: hook <code>themeChanged(scheme)</code>.</td></tr>
                     <tr><td><code>readThemeSignal(el)</code></td><td>The signal on one element: <code>data-theme</code>, then <code>data-bs-theme</code>, then <code>.dark</code> / <code>.light</code>. Only <code>dark</code> / <code>light</code> count; else <code>null</code>.</td></tr>
@@ -245,10 +245,10 @@ const popover = createPopover({
                     <tr><td>Types</td><td><code>ColorScheme</code> (<code>'dark' | 'light'</code>), <code>ThemeMode</code> (<code>ColorScheme | 'auto'</code>), <code>ThemeSource</code> (<code>string | Element | null</code>), <code>ThemeListener</code>, <code>ObserveThemeContextOptions</code>.</td></tr>
                 </tbody>
             </table>
-            <div class="code-block" data-language="js"><pre><code>import { setThemeMode, getThemeMode, getThemeContext } from '@keenmate/web-components-core';
+            <div class="code-block" data-language="js"><pre><code>import { getThemeContext } from '@keenmate/web-components-core';
 
-setThemeMode('dark');   // force every component; 'light' | 'auto' (detect)
-getThemeMode();         // 'auto' | 'dark' | 'light'
+window.components.theme = 'dark';  // force every component; 'light' | 'auto' (detect)
+window.components.theme;           // 'auto' | 'dark' | 'light'
 getThemeContext();      // the effective page scheme: forced mode, else detected; 'dark' | 'light' | null
 
 // Per component (every BlissElement):
@@ -271,7 +271,7 @@ getThemeContext();      // the effective page scheme: forced mode, else detected
     <script type="module" src="examples-theme-card.ts"></script>
 
     <script type="module">
-        import { setThemeMode, getThemeMode, getThemeContext } from '/src/index.ts';
+        import { getThemeContext } from '/src/index.ts';
 
         const $ = (id) => document.getElementById(id);
         const html = document.documentElement;
@@ -281,7 +281,7 @@ getThemeContext();      // the effective page scheme: forced mode, else detected
             $('obs-live').textContent = window.__themeObservers.live;
             $('card-count').textContent = document.querySelectorAll('theme-card').length;
             $('page-context').textContent = String(getThemeContext());
-            $('mode-out').textContent = getThemeMode();
+            $('mode-out').textContent = window.components.theme;
         }
         window.__themeObservers.onChange(refreshStats);
 
@@ -313,7 +313,7 @@ getThemeContext();      // the effective page scheme: forced mode, else detected
         // TH02 — global mode
         document.querySelectorAll('input[name="mode"]').forEach((radio) =>
             radio.addEventListener('change', (e) => {
-                setThemeMode(e.target.value);
+                window.components.theme = e.target.value;
                 refreshStats();
             }));
 

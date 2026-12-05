@@ -4,7 +4,7 @@
 its own copies (pure DOM, **zero deps, no `vi.*`**). One adoption: `afterEach(() => { cleanup(); resetPageState(); })`
 (canonical snippet: docs/usage.md "Unit tests"). Files: `fixtures.ts` (`mount` async with attrs/props/parent,
 `cleanup`, `uniqueTag`, waits), `registry.ts` (`onCleanup` + the
-internal restore list every stub/capture/spy registers into), `event-spy.ts` (`listen` with `withTwins`),
+internal restore list every stub/capture/spy registers into), `event-spy.ts` (`listen` with `shouldRecordOnHandlers`),
 `console.ts` (`captureConsole` — captures at the logging engine via `setLogSink` in
 `logging/log-core.ts`), `stubs.ts` (matchMedia / viewport / ResizeObserver + `setElementSize` / rAF /
 clipboard / ElementInternals — each with the counts / hand delivery / `isAvailable: false` a core suite needed, so

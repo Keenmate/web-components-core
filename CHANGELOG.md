@@ -31,6 +31,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and is ignored; a value assigned before core loaded is adopted). `BREAKPOINTS_CHANGE_EVENT` is no longer exported —
   the `km-breakpoints-change` event itself stays (internal, rc29 and older copies of core still fire and hear it).
   Page-wide settings are `window.components.*` (`motion`, `locale`, `icons`, …), not `configure*()` functions.
+- `setThemeMode(mode)` / `getThemeMode()` → `window.components.theme = 'dark' | 'light' | 'auto'` (SPEC §12.10; reads
+  back the mode; `null` = `'auto'`; anything else warns and is ignored; a value assigned before core loaded is adopted;
+  reset by `resetPageState()`). Same behaviour: a forced mode beats detection everywhere and pauses the observers.
+- `/testing`: `listen(target, names, { withTwins })` → `{ shouldRecordOnHandlers }` (boolean prefix rule; it records
+  the `on<Name>` handler calls in the same log as the events).
+
+### Changed
+
+- `docs/usage.md` "Phone sheet session": a full-screen sheet runs through `startModalSession(panel,
+  { shouldFitToVisibleViewport: true })` (C-CA-19); `startSheetSession` is documented as the non-modal lower layer.
+
+### Internal
+
+- devkit `^1.0.0-rc19`.
 
 ## [1.0.0-rc29] - 2026-12-01
 

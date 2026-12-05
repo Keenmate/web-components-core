@@ -48,16 +48,14 @@ describe('V-19 #7 — SSR: no window / document', () => {
     expect(() => motion.adoptMotionStyles({} as Node)).not.toThrow();
   });
 
-  it('theme: null context, forced mode delivered once, no-op unsubscribe', async () => {
+  it('theme: null context, no-op unsubscribe, no page setting without a window', async () => {
     const theme = await import('./theme.js');
     expect(theme.getThemeContext()).toBeNull();
     const seen: unknown[] = [];
     theme.observeThemeContext({} as Element, undefined, (s) => seen.push(s))();
-    theme.setThemeMode('dark');
-    expect(theme.getThemeContext()).toBe('dark');
     theme.observeThemeContext({} as Element, '.x', (s) => seen.push(s))();
-    expect(seen).toEqual([null, 'dark']);
-    theme.setThemeMode('auto');
+    expect(seen).toEqual([null, null]);
+    expect(() => theme.publishThemeSetting()).not.toThrow();
   });
 
   it('global: registerComponent / instances / page settings without a window', async () => {

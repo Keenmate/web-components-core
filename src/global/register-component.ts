@@ -22,6 +22,7 @@ import { publishLoaderHook, type RenderLoadingCallback } from '../dom/render-loa
 import { publishIconHook, type RenderIconCallback } from '../dom/render-icon.js';
 import { publishMotionHook, type Motion } from '../environment/motion.js';
 import { publishEnvironmentSettings, type BreakpointMap, type PageOS } from '../environment/environment.js';
+import { publishThemeSetting, type ThemeMode } from '../environment/theme.js';
 import { publishLocaleHooks, type PageLocale, type PageSecurity } from '../locale/page-locale.js';
 import { getInstances } from './instances.js';
 import {
@@ -140,6 +141,11 @@ export type ComponentsRegistry = Record<string, RegisteredComponent | undefined>
    * largest). Wins over the `--base-breakpoint-*` tokens; `null` (default) = the tokens / the defaults. Non-enumerable.
    */
   breakpoints?: BreakpointMap | null;
+  /**
+   * Page-wide color scheme (SPEC §12.10): `'dark'` / `'light'` force every component (observers pause), `'auto'`
+   * (default) / `null` = detect from the page / `theme-source`. Non-enumerable.
+   */
+  theme?: ThemeMode | null;
   /** Page-wide motion level (SPEC §12.16) for every component whose own `motion` is `auto`. Non-enumerable. */
   motion?: Motion;
   /** Page-wide locale, settings, the flat `labels` dictionary and `translateCallback` (SPEC §12.24). Non-enumerable; assigning replaces it. */
@@ -239,6 +245,7 @@ export function registerComponent<T extends HTMLElement = HTMLElement>(
     publishIconHook();
     publishMotionHook();
     publishEnvironmentSettings();
+    publishThemeSetting();
     publishLocaleHooks();
     publishResponsiveHooks();
   } else {

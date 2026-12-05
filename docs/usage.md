@@ -22,7 +22,7 @@ Contents: [The two load-bearing ideas](#the-two-load-bearing-ideas) ·
 [Editor metadata](#editor-metadata-keenmateweb-components-corecem) · [API index](#api-index) ·
 [Commands](#commands)
 
-The theme context (`data-context-theme`, `setThemeMode()`) and menu theming are in
+The theme context (`data-context-theme`, `window.components.theme`) and menu theming are in
 [theming.md](theming.md).
 
 ## The two load-bearing ideas
@@ -237,35 +237,23 @@ protected override environmentChanged(env: EnvironmentSnapshot) {
 ```
 
 Rule of thumb: **class-only policy → `resolvePresentation(mode, env, map)`;
-width-aware → `classifyDevice(env)` + your own branch.** For the fullscreen tier,
-`lockBodyScroll()` and `fitToVisibleViewport(panel)` handle page-scroll locking
-and keeping the sheet above the soft keyboard. See [SPEC §12.9](SPEC.md) for
+width-aware → `classifyDevice(env)` + your own branch.** The fullscreen tier runs
+through `startModalSession(panel, { shouldFitToVisibleViewport: true })` (page-scroll
+lock, the sheet kept above the soft keyboard, Back). See [SPEC §12.9](SPEC.md) for
 the full rationale (why 600px, capability over width). The author-facing setting
 type is `Presentation` (`'auto' | 'floating' | 'modal' | 'fullscreen'`).
 
 ### Phone sheet session (scroll lock + keyboard inset + Back)
 
-The one way a full-screen sheet / modal runs while open — never a component's own `pushState()`
-(rulebook C-RO-6), never the three pieces wired by hand:
-
-```ts
-import { startSheetSession } from '@keenmate/web-components-core';
-
-// on open (fullscreen / modal tier), once the panel is mounted
-this.#sheet = startSheetSession(panel, {
-  backCallback: () => this.close('back'),          // phone Back closes it
-  // one level up instead: call this.#sheet.rearmBack() from inside backCallback
-});
-
-// on EVERY close (✕, Escape, a pick, Back, disconnect — ending twice is a no-op)
-this.#sheet?.end();
-```
-
-It locks page scroll (`lockBodyScroll`), tracks the virtual keyboard (`fitToVisibleViewport`), holds one
-history entry for the whole page (`claimBackEntry`; closing any other way gives it back one task later, and
-the page keeps its scroll position), and warns once when an ancestor with `transform` / `filter` / … traps
-the fixed panel in its own box. `shouldLockScroll` / `shouldFitToVisibleViewport` /
-`shouldCheckContainingBlock: false` switch a piece off; the three helpers stay exported for anything else.
+A phone **full-screen sheet** is modal: it runs through `startModalSession(panel, { shouldFitToVisibleViewport: true })`
+(next section, rulebook C-CA-19) — never a component's own `pushState()` (rulebook C-RO-6), never the pieces wired
+by hand. `startSheetSession(panel, { backCallback })` → `{ end(), rearmBack() }` is the lower layer
+`startModalSession` builds on, exported for a panel that must NOT be modal: it locks page scroll
+(`lockBodyScroll`), tracks the virtual keyboard (`fitToVisibleViewport`), holds one history entry for the whole page
+(`claimBackEntry`; closing any other way gives it back one task later, and the page keeps its scroll position), and
+warns once when an ancestor with `transform` / `filter` / … traps the fixed panel in its own box — but no `inert`
+page, no Tab trap, no backdrop. `shouldLockScroll` / `shouldFitToVisibleViewport` / `shouldCheckContainingBlock: false`
+switch a piece off; the three helpers stay exported for anything else.
 
 ### Modal session (dialog / centered picker / full-screen sheet)
 
@@ -1131,7 +1119,7 @@ logger; one without an element uses the `CORE` bundle
 ```
 [MULTISELECT:INIT] #country  rejected invalid value for attribute max-height="abc" (not a number); keeping previous value  300
 [CORE:ELEMENT] web-grid#main  rejected invalid value for property "pageSize"; keeping previous value  -5   ← tag has no logging bundle
-[CORE:THEME]  setThemeMode: unknown mode "sepia"; expected 'dark', 'light' or 'auto'
+[CORE:THEME]  window.components.theme: unknown mode "sepia"; expected 'dark', 'light' or 'auto' — ignored
 ```
 
 Input validation logs under `INIT`, actions / menus / event twins under `UI`
@@ -1558,7 +1546,7 @@ it('picks on tap, warns on a bad mode', async () => {
   stubMatchMedia({ '(pointer: coarse)': true, '(hover: hover)': false }); // before mounting
   const log = captureConsole(['warn']);
   const el = await mount('web-picker', { attrs: { mode: 'multi', labels: { 'button.ok': 'OK' } }, props: { onSelect: () => {} } });
-  const spy = listen(el, 'select', { withTwins: true });
+  const spy = listen(el, 'select', { shouldRecordOnHandlers: true });
   el.pick('a');
   expect(spy.log.map((e) => e.kind)).toEqual(['twin', 'event']);
   el.setAttribute('mode', 'nope');
@@ -1580,7 +1568,7 @@ it('picks on tap, warns on a bad mode', async () => {
   `isInstance`).
 - **Waits** — `nextTick(n = 1)` (microtasks), `nextTask()` (`setTimeout 0`), `wait(ms)`, `nextFrame()`,
   `afterRemovalCheck()` (past core's `removedCallback` check).
-- **`listen(target, names, { withTwins })`** → `count` / `events` / `details` / `last` / `lastDetail` / `log`
+- **`listen(target, names, { shouldRecordOnHandlers })`** → `count` / `events` / `details` / `last` / `lastDetail` / `log`
   (DOM events and `on<Name>` twin calls in one ordered log) / `stop()`.
 - **Stubs** (install before mounting; restored by `cleanup()`): `stubMatchMedia(queries, { isLegacy })` → `.set(query, matches)`
   fires `change`, `.fire(query)` notifies without a change, `.listenerCount(query?)`, `.calls` (per method; `isLegacy` =
@@ -1634,7 +1622,7 @@ The main index is in 13 sections (the comments in `src/index.ts`), one row each:
 | 2 Element, events, registration | `BlissElement`, `INPUT_REJECTED_EVENT` (`'input-rejected'`, a refused write), `define(tag, Class)` (define once), `dispatch(target, name, detail)` (the free event helper under `emit()`), `withComponentContext(detail, controller, element, extras?)` / `COMPONENT_CONTEXT_KEYS` (the non-enumerable `controller` / `element`), `runBeforeCallback` (async; `false` cancels, a value replaces), `runBeforeCallbackSync`, `runBeforeCallbackEager` (stays synchronous for a sync hook), `createControllerFacade(target, spec)` (the frozen public controller over a lazy engine), `runSafely(fn, log)` / `dispatchToListeners(listeners, value, log)` (call code core doesn't own: a throw is logged, not propagated), `registerComponent(tag, Class, opts)` (`window.components[tag]`), `getInstances(tag)`, `getConnectedTags()` — page-wide, across copies of core |
 | 3 Logging | `createLoggers(namespace, categories?)`, `getPageLogging()` (= `window.components.logging`), `getCoreLogging()` / `CORE_LOG_CATEGORIES` (core's own messages), `setLogPersistKeyPrefix` / `getLogPersistKeyPrefix`, `isLogLevel`, `LOG_LEVELS`, `DEFAULT_LOG_CATEGORIES`, `DEFAULT_LOG_LEVEL`, `DEFAULT_ENABLED_LOG_LEVEL`, `createPerfLogger(namespace, { thresholdMs, maxSpans })` (spans + item counts + metadata, `measureAsync`, `count`, `summarize`) |
 | 4 Environment | `getEnvironment`, `observeEnvironment`, `observeViewport`, `classifyDevice` / `TABLET_MIN_SHORT_SIDE`, `observeElementSize`, `createElementSizeObserver(listener)` (`observe` / `unobserve` / `disconnect` — one listener for a changing set of elements, shared observer), `CONTAINER_SIZES` / `CONTAINER_SIZE_TOKENS` / `DEFAULT_CONTAINER_LINES` / `readContainerLines` / `resolveContainerSize` (narrow / medium / wide), `isRtl(el)` (effective writing direction, across shadow roots) |
-| 5 Theme, motion, CSS timing | `getThemeContext`, `observeThemeContext`, `setThemeMode` / `getThemeMode` (force dark / light page-wide), `readThemeSignal(el)`, `resolveThemeSource(host, source)`, `THEME_CONTEXT_ATTRIBUTE`, `THEME_SOURCE_ATTRIBUTE`; `getPageMotion`, `observePageMotion`, `adoptMotionStyles(node)`, `MOTION_CSS`, `MOTION_PRESETS`, `MOTION_VALUES`, `MOTION_ATTRIBUTE`, `MOTION_DATA_ATTRIBUTE`; `isMotionOff` / `readScrollBehavior` / `readCssDurationMs` / `readCssLengthPx` / `parseCssTimeMs` (resolved CSS in JS), `animateOut` / `readAnimationMs` / `EXIT_HEIGHT_VAR` (exit animations) |
+| 5 Theme, motion, CSS timing | `getThemeContext`, `observeThemeContext`, `window.components.theme` (page setting: force dark / light page-wide), `readThemeSignal(el)`, `resolveThemeSource(host, source)`, `THEME_CONTEXT_ATTRIBUTE`, `THEME_SOURCE_ATTRIBUTE`; `getPageMotion`, `observePageMotion`, `adoptMotionStyles(node)`, `MOTION_CSS`, `MOTION_PRESETS`, `MOTION_VALUES`, `MOTION_ATTRIBUTE`, `MOTION_DATA_ATTRIBUTE`; `isMotionOff` / `readScrollBehavior` / `readCssDurationMs` / `readCssLengthPx` / `parseCssTimeMs` (resolved CSS in JS), `animateOut` / `readAnimationMs` / `EXIT_HEIGHT_VAR` (exit animations) |
 | 6 Styles & rendering | `adoptStyles(root, ...css)` / `createStyleElement(root)` (style injection), `createCustomStyles` (the `customStyles` input), `extractConsumedCssVars`, `extractDeclaredCssVars`, `lintCssVars` (read vs declared `--prefix-*` names), `suggestCssVars` (likely target of a typo), `renderSlot` / `renderSlotHtml` (a render callback's result: HTML / node / default / hidden, memoized; the string form for string-built rows), `renderIcon` / `ICON_CSS` / `BUILT_IN_ICON_NAMES` / `observeIconHook(listener)` (icon strings: markup / built-in name / page `renderIconCallback` / icon-font classes / text; the page hook's changes — a BlissElement gets them through `iconsChanged()`), `renderLoader(host, container, context, opts)` (loading states), `escapeHtml(text)` |
 | 7 Overlays (non-floating; floating panels → `/positioning`) | `Z_INDEX` (stacking tiers), `resolvePresentation` / `DEFAULT_PRESENTATION_MAP` / `createPresentationContext` (floating panel vs fullscreen sheet), `lockBodyScroll()` (shared ref-counted lock), `fitToVisibleViewport(panel)`, `claimBackEntry(onBack)` (phone Back closes the sheet), `startSheetSession(panel, { backCallback })` (scroll lock + keyboard inset + Back + containing-block check, one `end()`), `startModalSession` / `startPanelSession` (modal / non-modal panel; the trap alone is `/a11y` `createFocusTrap`), `guardGhostClick` (a tap's trailing click), `SHEET_CHROME_CSS` / `createSheetHeader()` (the sheet header + close button; `.km-sheet` full-screen frame, `.km-drawer` presets), `registerOverlay` / `dispatchOverlayActivated` / `observeOverlayActivation` / `dismissAllOverlays` / `OVERLAY_ACTIVATE_EVENT` / `ALL_OVERLAY_GROUPS` (one overlay open at a time, nesting, Escape routing) |
 | 8 Shadow-DOM tree & screen reader | `deepActiveElement()` (the focused element inside shadow roots), `deepElementFromPoint`, `deepClosest(el, selector)` / `isDeepInside(el, container)` (`closest` / containment across shadow roots), `announce(text)` (screen-reader live region) |
