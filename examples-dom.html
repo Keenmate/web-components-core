@@ -315,7 +315,7 @@ window.components.renderIconCallback = (name) =&gt; {
     const svg = BUNDLED[name];
     return mask(svg
         ? `data:image/svg+xml;base64,${btoa(svg)}`                // bundled: no request
-        : `https://unpkg.com/lucide-static@latest/icons/${name.slice(7)}.svg`);
+        : `https://unpkg.com/lucide-static@1.87.0/icons/${name.slice(7)}.svg`);
 };
 
 toolbar.icons = { delete: 'lucide-trash-2' };   // a map value goes through the hook too</code></pre></div>
@@ -516,7 +516,7 @@ protected override createController() {
         // DH03
         $('dh03-cover').addEventListener('click', () => {
             const css = `.cover { display: grid; place-items: center; border-radius: 12px; font: 600 1.1rem system-ui, sans-serif;
-                                  color: #fff; background: color-mix(in srgb, #2563eb 85%, transparent); }`;
+                                  color: var(--base-on-primary-text-color, #fff); background: color-mix(in srgb, var(--base-primary-color, #2563eb) 85%, transparent); }`;
             const layer = createLayer(drop, { css, className: 'cover' });
             layer.element.textContent = 'Drop files here';
             const r = drop.getBoundingClientRect();
@@ -613,7 +613,7 @@ protected override createController() {
         const lucideHook = (name) => {
             if (!/^lucide-[a-z0-9-]+$/.test(name)) return null;
             const svg = LUCIDE_BUNDLED[name];
-            return mask(svg ? `data:image/svg+xml;base64,${btoa(svg)}` : `https://unpkg.com/lucide-static@latest/icons/${name.slice(7)}.svg`);
+            return mask(svg ? `data:image/svg+xml;base64,${btoa(svg)}` : `https://unpkg.com/lucide-static@1.87.0/icons/${name.slice(7)}.svg`);
         };
         // One page, one hook: DH05's star (switchable) + DH12's Lucide names.
         const setIconHook = () => {

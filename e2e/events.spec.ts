@@ -1,4 +1,4 @@
-import { test, expect, loadFixture, getRecordedTimeline, getRecordedEvents, getRecordedCalls, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, expectConsoleErrors, getRecordedTimeline, getRecordedEvents, getRecordedCalls, clearRecordings } from './fixtures';
 import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -51,7 +51,7 @@ test.describe('emit()', () => {
     });
   });
 
-  test('a throwing twin is logged and the DOM event still fires', async ({ page }) => {
+  test('a throwing twin is logged and the DOM event still fires', async ({ page, consoleErrors }) => {
     await page.evaluate(() => {
       (window as any).fixture.shouldTwinThrow = true;
       (document.getElementById('emitter') as any).controller.fire('ping');
@@ -67,6 +67,7 @@ test.describe('emit()', () => {
     ]);
     const errors = await getRecordedCalls<[string]>(page, 'console.error');
     expect(errors[0].args[0]).toContain('fixture: onPing twin threw');
+    await expectConsoleErrors(consoleErrors, [/onPing handler threw/]);
   });
 
   test('a non-composed event stops at the outer shadow root; a composed one leaks out', async ({ page }) => {
@@ -122,7 +123,7 @@ test.describe('before-callbacks', () => {
     expect((await getRecordedCalls(page, 'beforeRenameCallback'))[0].args).toEqual([true]);
   });
 
-  test('async hooks are awaited; a throw rejects and is logged', async ({ page }) => {
+  test('async hooks are awaited; a throw rejects and is logged', async ({ page, consoleErrors }) => {
     expect(await rename(page, 'async-string')).toBe(true);
     await expect(label(page, 'alpha')).toHaveText('Checked name');
 
@@ -130,6 +131,7 @@ test.describe('before-callbacks', () => {
     expect(await steps(page)).toEqual(['rename()', 'beforeRenameCallback', 'console.error']);
     const errors = await getRecordedCalls<[string]>(page, 'console.error');
     expect(errors[0].args[0]).toContain('fixture: beforeRenameCallback threw');
+    await expectConsoleErrors(consoleErrors, [/beforeRenameCallback threw/]);
   });
 
   test('runBeforeCallbackEager: sync hook selects in the same tick, async one later', async ({ page }) => {

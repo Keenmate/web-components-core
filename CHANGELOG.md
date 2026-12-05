@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-03
+
 ### Fixed
 
 - The OS hint (`env.os` / `isApple`, SPEC §12.9) reads `navigator.platform` before the user-agent string. Playwright's
@@ -64,7 +66,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Internal
 
-- devkit `^1.0.0-rc19`.
+- devkit `^1.0.0-rc21`: e2e tests that provoke an error name it (`expectConsoleErrors` / `expectPageErrors`, rulebook
+  C-TE-17) instead of emptying the error list; `test:unit:watch` script; example-page colours follow dark mode; the DOM demo pins its `lucide-static` icon URLs (Safari refused the `@latest` redirect).
 
 ## [1.0.0-rc29] - 2026-12-01
 

@@ -1,4 +1,4 @@
-import { test, expect, loadFixture, getRecordedTimeline, getRecordedCalls, clearRecordings } from './fixtures';
+import { test, expect, loadFixture, expectConsoleErrors, getRecordedTimeline, getRecordedCalls, clearRecordings } from './fixtures';
 import type { RecordedTimelineEntry } from './fixtures';
 import type { Page } from '@playwright/test';
 
@@ -68,7 +68,7 @@ test('false cancels everything', async ({ page }) => {
   await expect(count(page)).toHaveText('0');
 });
 
-test('a throwing onClick or built-in is logged and the event still fires', async ({ page }) => {
+test('a throwing onClick or built-in is logged and the event still fires', async ({ page, consoleErrors }) => {
   await page.evaluate(() => ((window as any).fixture.shouldClickThrow = true));
   await btn(page, 'hello').click();
   await expect.poll(() => steps(page)).toEqual(['item onClick', 'console.error', 'bar.onAction', 'action event', 'resolved']);
@@ -77,6 +77,7 @@ test('a throwing onClick or built-in is logged and the event still fires', async
   await btn(page, 'fail').click();
   await expect.poll(() => steps(page)).toEqual(['built-in', 'console.error', 'bar.onAction', 'action event', 'resolved']);
   expect(await entry(page, 'console.error')).toContain('fixture: built-in "fail" threw');
+  await expectConsoleErrors(consoleErrors, [/action item onClick threw/, /built-in action "fail" threw/]);
 });
 
 test('busy: a second click while the async before-callback runs is ignored', async ({ page }) => {

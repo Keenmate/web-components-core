@@ -1,4 +1,4 @@
-import { test, expect, loadFixture } from './fixtures';
+import { test, expect, loadFixture, expectConsoleErrors } from './fixtures';
 
 // Real-browser regressions for core behaviour jsdom can't reproduce:
 //   - el.form on a non-form-associated BlissElement is null (no throw, no internals attached);
@@ -56,18 +56,12 @@ test('el.form is null on a BlissElement that is NOT form-associated (no throw, n
   expect(result.isAssociatedForm).toBe(true); // the form-associated path still works
 });
 
-test('a throwing environment listener does not stop the others (discrete + viewport channels)', async ({ page }) => {
+test('a throwing environment listener does not stop the others (discrete + viewport channels)', async ({ page, consoleErrors }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.evaluate(async () => {
     const { observeEnvironment, observeViewport } = (window as any).fixture.core;
-    const w = window as unknown as { seen: { discrete: string[]; viewport: number[] }; errors: string[] };
+    const w = window as unknown as { seen: { discrete: string[]; viewport: number[] } };
     w.seen = { discrete: [], viewport: [] };
-    w.errors = [];
-    const original = console.error;
-    console.error = (...args: unknown[]) => {
-      w.errors.push(args.map(String).join(' '));
-      original(...args);
-    };
     const opts = { shouldFireImmediately: false };
     observeEnvironment(() => {
       throw new Error('boom');
@@ -83,11 +77,10 @@ test('a throwing environment listener does not stop the others (discrete + viewp
 
   await expect.poll(() => page.evaluate(() => (window as any).seen.discrete)).toEqual(['mobile']);
   await expect.poll(() => page.evaluate(() => (window as any).seen.viewport.at(-1))).toBe(700);
-  const errors: string[] = await page.evaluate(() => (window as any).errors);
-  expect(errors.some((e) => e.includes('environment listener threw'))).toBe(true);
+  await expectConsoleErrors(consoleErrors, [/environment listener threw/]);
 });
 
-test('a throwing theme listener does not stop the others', async ({ page }) => {
+test('a throwing theme listener does not stop the others', async ({ page, consoleErrors }) => {
   await page.evaluate(async () => {
     const { observeThemeContext } = (window as any).fixture.core;
     const w = window as unknown as { themes: (string | null)[] };
@@ -103,6 +96,7 @@ test('a throwing theme listener does not stop the others', async ({ page }) => {
   });
   await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
   await expect.poll(() => page.evaluate(() => (window as any).themes.at(-1))).toBe('dark');
+  await expectConsoleErrors(consoleErrors, [/theme listener threw/]);
 });
 
 test('setProperties() warns about a key that is not an input instead of dropping it silently', async ({ page }) => {

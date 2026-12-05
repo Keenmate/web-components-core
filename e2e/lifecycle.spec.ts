@@ -1,4 +1,4 @@
-import { test, expect, loadFixture, expectUnchanged, getRecordedCalls, getRecordedEvents, getRecordedTimeline } from './fixtures';
+import { test, expect, loadFixture, expectUnchanged, expectPageErrors, getRecordedCalls, getRecordedEvents, getRecordedTimeline } from './fixtures';
 import type { Page } from './fixtures';
 
 // The BlissElement lifecycle (SPEC §6.3 / §6.5): first build reinit → connect →
@@ -204,8 +204,5 @@ test('a throwing reinit() is rethrown, owed, and retried; no connect() before a 
   await expect.poll(() => hooks(page)).toEqual(FIRST_BUILD);
 
   // The connectedCallback throw is reported as an uncaught error — expected here.
-  await expect.poll(() => pageErrors.some((e) => e.includes('fixture: reinit() failed'))).toBe(true);
-  const rest = pageErrors.filter((e) => !e.includes('fixture: reinit() failed'));
-  pageErrors.length = 0;
-  pageErrors.push(...rest);
+  await expectPageErrors(pageErrors, [/fixture: reinit\(\) failed/]);
 });

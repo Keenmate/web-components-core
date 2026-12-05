@@ -226,7 +226,7 @@ const CSS = `.my-sheet { z-index: ${Z_INDEX.modal}; }
             .panel { position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: ${Z_INDEX.modal};
                      box-sizing: border-box; width: min(26rem, calc(100vw - 2rem)); padding: 1rem;
                      background: var(--base-elevated-bg, light-dark(oklch(from var(--demo-main-bg) calc(l - 0.03) c h), oklch(from var(--demo-main-bg) calc(l + 0.06) c h))); color: var(--base-text-color-1, light-dark(#334155, #f1f5f9));
-                     border: 1px solid var(--demo-border-color); border-radius: 8px; box-shadow: 0 12px 40px rgb(0 0 0 / .25); }
+                     border: 1px solid var(--demo-border-color); border-radius: 8px; box-shadow: 0 12px 40px light-dark(rgb(0 0 0 / .25), rgb(0 0 0 / .6)); }
             .panel[hidden] { display: none; }
             .panel h3 { margin: 0 0 .75rem; font-size: 1.1rem; }
             .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; justify-content: flex-end; }
@@ -234,7 +234,7 @@ const CSS = `.my-sheet { z-index: ${Z_INDEX.modal}; }
             button { font: inherit; padding: .35rem .75rem; }
             .dropdown { display: none; z-index: ${Z_INDEX.dropdown}; min-width: 12rem; padding: .25rem;
                         background: var(--base-dropdown-bg, var(--demo-main-bg)); color: inherit;
-                        border: 1px solid var(--demo-border-color); border-radius: 6px; box-shadow: 0 6px 18px rgb(0 0 0 / .2); }
+                        border: 1px solid var(--demo-border-color); border-radius: 6px; box-shadow: 0 6px 18px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .5)); }
             .dropdown.is-open { display: block; }
             .dropdown button { display: block; width: 100%; text-align: start; padding: .4rem .6rem; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
             .dropdown button:hover, .dropdown button:focus-visible { background: var(--base-hover-bg, light-dark(color-mix(in oklch, oklch(from var(--demo-main-bg) calc(l - 0.45) c h) 14%, transparent), color-mix(in oklch, oklch(from var(--demo-main-bg) calc(l + 0.45) c h) 28%, transparent))); }

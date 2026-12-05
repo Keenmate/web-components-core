@@ -793,7 +793,8 @@ window.components.security = { shouldEscapeLabels: true };</code></pre></div>
         }));
         const TONE_BG = { neutral: '#f5f5f4', info: '#e0f2fe', success: '#dcfce7' };
         $('pg05-cb').addEventListener('click', () => act5('getCustomStylesCallback = (ctx) => `.pg { background: ${TONE_BG[ctx.tone]} }`', () => {
-            pgEntry.getCustomStylesCallback = (ctx) => `.pg { background: ${TONE_BG[ctx.tone]}; color: #1c1917; }`;
+            // Fixed pale tones in both themes, so the text is fixed dark on purpose.
+            pgEntry.getCustomStylesCallback = (ctx) => `/* kmwc-fixed-colors */ .pg { background: ${TONE_BG[ctx.tone]}; color: #1c1917; }`;
         }));
         $('pg05-cb-null').addEventListener('click', () => act5('getCustomStylesCallback = null', () => {
             pgEntry.getCustomStylesCallback = null;
