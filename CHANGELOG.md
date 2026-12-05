@@ -45,10 +45,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `/testing`: `listen(target, names, { withTwins })` → `{ shouldRecordOnHandlers }` (boolean prefix rule; it records
   the `on<Name>` handler calls in the same log as the events).
 
+- `/positioning`: `TOOLTIP_HIDING_CLASS` is no longer exported (internal state class of `TOOLTIP_CSS`; style the
+  tooltip through its CSS variables).
+
 ### Changed
+
+- Positional callback parameters follow the `*Callback` rule: `registerOverlay(dismissCallback, group, opts)`,
+  `claimBackEntry(backCallback)` (parameter names only — call sites are unchanged).
+
+### Documentation
 
 - `docs/usage.md` "Phone sheet session": a full-screen sheet runs through `startModalSession(panel,
   { shouldFitToVisibleViewport: true })` (C-CA-19); `startSheetSession` is documented as the non-modal lower layer.
+- `docs/usage.md` API index lists `parseKeyChord` / `matchesKeyChord`, `TOOLTIP_CLASS` / `TOOLTIP_CSS`, the
+  `/menu` presentation inputs (`createMenuPresentationInputs`, `getMenuPresentationOptions`, `MENU_PRESENTATIONS`,
+  `MENU_DRAWER_SIDES`) and `stabilizeManifest`. SPEC §10 / §12 are marked done (built, part of 1.0.0);
+  `window.components.defaults` is marked as not in 1.0.0.
 
 ### Internal
 

@@ -8,8 +8,8 @@ and reflected in the code.
 attribute/property/callback definitions) and the **`BlissElement` base
 class** (observed-attributes / `attributeChangedCallback` / property
 reactivity / batching / SSR stub / `define` / typed event dispatch).
-Additional shared functionality (logger, positioning, …) is tracked in
-§12 for discussion, not part of v1.
+The shared functionality beyond that (logger, positioning, overlays, locale, …) is
+§12 — all built and part of 1.0.0.
 
 Grounded in a survey of five shipping components (§1) — but the design
 is chosen on merit, not on what the repos happen to do today.
@@ -847,8 +847,8 @@ An attribute written on one element is never overridden by a page rule.
 - SSR-safe: without `window` the page layers are empty unless set on the shared state.
 
 **Not defaults.** Responsive rules ≠ defaults: per-user preferences (e.g. from a DB)
-are a separate, later feature (`window.components.defaults`, with `/locale`) that
-will feed the BASE config (instance > per-tag defaults > global defaults > built-in);
+would be a separate feature — not in 1.0.0, on the backlog (`window.components.defaults`, with `/locale`) — that
+would feed the BASE config (instance > per-tag defaults > global defaults > built-in);
 the rules above layer on top of whatever the base resolves to.
 
 Components export typed aliases over their config type, e.g.
@@ -915,7 +915,7 @@ consumer-facing attribute/event changes.
 
 ---
 
-## 10. BlissFramework guideline changes this implies (later)
+## 10. BlissFramework guideline changes this implies (done — the rulebook's core-adoption / naming checks)
 
 - **CLAUDE.md** — new invariant: web-components build on
   `@keenmate/web-components-core`; don't re-implement observed-attribute /
@@ -973,10 +973,10 @@ consumer-facing attribute/event changes.
 
 ---
 
-## 12. Common functionality roadmap (to discuss — beyond v1)
+## 12. Common functionality (built — shipped in 1.0.0)
 
-Candidates already duplicated across components, in rough priority order.
-Each becomes its own core module once we agree the shape.
+The functionality the components had each duplicated, one module per subsection; every one is built and adopted.
+A new shared module still needs its shape agreed first.
 
 **Entry points (naming review 2026-11-23 §1).** Every symbol has exactly ONE entry point. The main index
 (`src/index.ts`) is in 13 commented sections — 1 inputs & converters, 2 element / events / registration,
@@ -1826,7 +1826,7 @@ it; an incompatible shape change takes a new key with a version suffix (`…:nam
 **Overlay tree (since rc18, step 1).** Overlays nest: modal → dropdown → context menu →
 submenu, any depth. The `km-overlay-activate` detail gains an optional `ancestors` array
 (the opener's ancestor sources, parent first); a participant whose source is in it is not
-dismissed. Core computes it: `registerOverlay(onDismiss, group, { getElement })` names the
+dismissed. Core computes it: `registerOverlay(dismissCallback, group, { getElement })` names the
 overlay's panel, and `activate({ trigger })` finds the parent — the nearest OPEN overlay
 whose panel contains the trigger (composed walk, across shadow roots), from a page-wide
 registry (`sharedState('open-overlays')`) every copy of core shares; `activate({ parent })`
@@ -1838,7 +1838,7 @@ overrides it. The rules:
 4. an activation without `ancestors` (older code, pure-css) behaves exactly as before.
 `/menu` registers its root level and passes its opener.
 
-**Step 2 — routing (since rc20 work, opt-in).** `registerOverlay(onDismiss, group, {
+**Step 2 — routing (since rc20 work, opt-in).** `registerOverlay(dismissCallback, group, {
 getElement, shouldCloseOnEscape, shouldCloseOnOutsideClick })`: one page-wide `keydown` /
 `pointerdown` / `pointerup` capture + `window` `click` (capture and bubble) listener set (installed once, by whichever copy needs
 it first; the routing key is versioned, see below) routes
@@ -1861,7 +1861,7 @@ it first; the routing key is versioned, see below) routes
   Mixed core copies: the click-time rule is stored as `outsideClickRule`, so an older copy's
   `pointerdown` router ignores it; this copy honours an older entry's `shouldCloseOnOutsideClick`
   at click time.
-`onDismiss(reason)` gets an `OverlayDismissReason`: `'overlay'` (another activation,
+`dismissCallback(reason)` gets an `OverlayDismissReason`: `'overlay'` (another activation,
 `dismissAllOverlays`), `'parent'` (the overlay it was opened from closed), `'escape'`,
 `'outside-click'`. `registerOverlay()` options: `shouldCloseOnEscape` / `shouldCloseOnOutsideClick`
 (a boolean or a function asked at each key / press), `getInsideElements` (more elements a press
@@ -1880,10 +1880,10 @@ components move their own dropdown dismissal onto the stack when they next touch
 devices, or under `scrollbar-gutter: stable`; never `innerWidth - clientWidth`, which on a zoomed-out
 phone page wider than the screen is the horizontal overflow.
 
-**Phone Back (`claimBackEntry(onBack)`, decided 2026-11-13).** A sheet / modal that the phone Back
+**Phone Back (`claimBackEntry(backCallback)`, decided 2026-11-13).** A sheet / modal that the phone Back
 gesture should close holds ONE history entry (same URL, `history.state = { kmBackEntry: true }`)
 while open: `const release = claimBackEntry(() => close('back'))` on open, `release()` on every
-other close. Back pops the entry and runs the newest claim's `onBack` (call `claimBackEntry` again
+other close. Back pops the entry and runs the newest claim's `backCallback` (call `claimBackEntry` again
 from it to re-arm — one level up, the sheet stays open); a release gives the entry back with
 `history.back()` one task later, so a sheet opening right after adopts it instead. Page-wide
 (shared state, every copy of core), one entry for the page. While held, the page's entry uses

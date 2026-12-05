@@ -21,7 +21,8 @@ vi.mock('@floating-ui/dom', () => ({
 }));
 
 import * as fui from '@floating-ui/dom';
-import { createTooltip, TOOLTIP_CLASS, TOOLTIP_CSS, TOOLTIP_HIDING_CLASS } from './index.js';
+import { createTooltip, TOOLTIP_CLASS, TOOLTIP_CSS } from './index.js';
+import { TOOLTIP_HIDING_CLASS } from './tooltip.js';
 import { cleanup, nextTick, resetPageState } from '../testing/index.js';
 
 
