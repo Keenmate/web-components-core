@@ -88,7 +88,7 @@ export const PAGE_STATE: readonly PageStateSlot[] = [
   },
   { name: 'phone Back entry', sharedKeys: [core('back-entry')], hooks: ['__resetBackEntry'], reset: __resetBackEntry },
   { name: 'body scroll lock', sharedKeys: ['km-scroll-lock'], hooks: ['__resetScrollLock'], reset: __resetScrollLock },
-  { name: 'environment + breakpoints', sharedKeys: [core('breakpoints')], hooks: ['__resetEnvironment'], reset: __resetEnvironment },
+  { name: 'environment + breakpoints', sharedKeys: [core('breakpoints'), core('os')], hooks: ['__resetEnvironment'], reset: __resetEnvironment },
   { name: 'element-size observers', hooks: ['__resetElementSizeObservers'], reset: __resetElementSizeObservers },
   { name: 'theme watchers', sharedKeys: ['@keenmate/web-components-core/theme@1'], hooks: ['__resetTheme'], reset: __resetTheme },
   {

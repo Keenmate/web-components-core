@@ -88,6 +88,7 @@ Bugs and friction found while writing the tests go in [`NOTES.md`](NOTES.md).
 | getEnvironment()/classifyDevice(): mouse = desktop at any width, breakpoint follows width | ✓ | `responsive.spec.ts` | `environment.html` |
 | observeEnvironment (discrete, category flip only) vs observeViewport (every size change) | ✓ | `responsive.spec.ts` | `environment.html` |
 | classifyDevice on simulated snapshots (touch short side, mouse = desktop) | ✓ | `responsive.spec.ts` | `environment.html` |
+| OS from navigator.platform before the UA (WebKit on Windows = windows, `Mod+K` → `Ctrl+K`); configureOS() override + back | ✓ | `responsive.spec.ts` | `environment.html` |
 | configureBreakpoints moves lines globally; restoring defaults restores the bucket | ✓ | `responsive.spec.ts` | `environment.html` |
 | resolvePresentation: map per class, defaults, forced mode | ✓ | `responsive.spec.ts` | `environment.html` |
 | Touch emulation: iPad portrait = tablet device / mobile bucket; iPhone 13 = mobile / mobile | ✓ | `responsive.spec.ts` | `responsive.html` |

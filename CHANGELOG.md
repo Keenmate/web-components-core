@@ -7,6 +7,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The OS hint (`env.os` / `isApple`, SPEC §12.9) reads `navigator.platform` before the user-agent string. Playwright's
+  WebKit on Windows / Linux keeps a "Macintosh … Safari" user agent but reports `Win32` / `Linux …` there, so it was
+  detected as macOS: `Mod` shortcuts meant ⌘ (a test pressing Control didn't run them) and shortcut labels came out
+  Mac-style (`⌃K`, `⇧⌘Z`) in every component's WebKit runs. A `Linux …` platform still reads as Android when the UA says
+  so; the iPad correction (`maxTouchPoints`) applies to `MacIntel` as before.
+
+### Added
+
+- `configureOS(os | null)` (main index): sets the page's OS family instead of detecting it — `os`, `isApple`,
+  `isAndroid`, so how `Mod` resolves and how shortcuts are labelled — for an embedded browser or a test run that knows
+  better; `null` detects again. Page-wide across every copy of core (shared on `globalThis`, `OS_CHANGE_EVENT` =
+  `km-os-change` reaches the other copies); a change re-notifies `environmentChanged()` (`os` is now part of the
+  discrete equality). Reset by `resetPageState()`.
+
 ## [1.0.0-rc29] - 2026-12-01
 
 ### Fixed

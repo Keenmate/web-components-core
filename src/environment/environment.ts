@@ -46,7 +46,7 @@ export type Orientation = 'portrait' | 'landscape';
  * for "is this Apple". Treat it as a *hint* for genuine OS-specific quirks (an
  * iOS-Safari-only bug), NOT as a behavior gate where a capability query exists
  * (use {@link EnvironmentSnapshot.isTouchPrimary} for "phone/tablet" decisions).
- * Constant for the session.
+ * Constant for the session unless the page sets it with {@link configureOS}.
  */
 export type OS = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'unknown';
 
@@ -82,8 +82,8 @@ export interface EnvironmentSnapshot {
   /** The resolved breakpoint name for {@link viewportWidth} (see {@link configureBreakpoints}). */
   readonly breakpoint: string;
   /**
-   * Best-effort OS family (UA/Client-Hints hint, not feature detection). Constant
-   * for the session. See {@link OS} — prefer {@link isTouchPrimary} for behavior.
+   * Best-effort OS family (UA/Client-Hints hint, not feature detection), or the one the
+   * page set with {@link configureOS}. See {@link OS} — prefer {@link isTouchPrimary} for behavior.
    */
   readonly os: OS;
   /** Convenience: `os` is `ios` or `macos`. A UA hint — see {@link os}. */
@@ -161,7 +161,25 @@ export const BREAKPOINTS_CHANGE_EVENT = 'km-breakpoints-change';
 /** This copy of core's identity, so it ignores its own {@link BREAKPOINTS_CHANGE_EVENT}. */
 const COPY_ID = {};
 
-function onBreakpointsChange(e: Event): void {
+/**
+ * `document` event fired by {@link configureOS}, so the other copies of core recompute
+ * their cached snapshot. `detail.source` is the sending copy.
+ */
+export const OS_CHANGE_EVENT = 'km-os-change';
+
+/** Page-wide OS override ({@link configureOS}), shared on `globalThis` like the breakpoints. */
+interface OSState {
+  /** The OS the page set; `null` = detect. */
+  os: OS | null;
+}
+
+const OS_STATE_KEY = '@keenmate/web-components-core:os';
+
+function osState(): OSState {
+  return sharedState(OS_STATE_KEY, () => ({ os: null }));
+}
+
+function onSharedConfigChange(e: Event): void {
   if ((e as CustomEvent<{ source?: unknown }>).detail?.source !== COPY_ID) recompute();
 }
 
@@ -280,12 +298,17 @@ function looksLikeIpad(): boolean {
 
 /**
  * Best-effort OS family. Prefers `navigator.userAgentData.platform` (Client
- * Hints), falls back to the UA string for Safari/Firefox, and corrects the
- * iPad-as-Mac masquerade via `maxTouchPoints`. Constant for the session — no
- * media query can report this, so it is UA-derived by nature.
+ * Hints), then `navigator.platform`, then the UA string, and corrects the
+ * iPad-as-Mac masquerade via `maxTouchPoints`. `navigator.platform` comes before the
+ * UA string because a browser engine running on another OS reports that OS there but
+ * keeps its home UA: Playwright's WebKit on Windows says "Macintosh … Safari" in the UA
+ * and `Win32` in `platform`. Android reports `Linux …` in `platform`, so a Linux
+ * platform asks the UA whether it's Android. Constant for the session — no media
+ * query can report this, so it is UA-derived by nature.
  */
 function detectOS(): OS {
   if (typeof navigator === 'undefined') return 'unknown';
+  const ua = navigator.userAgent ?? '';
 
   const uaData = (navigator as Navigator & { userAgentData?: UADataLike }).userAgentData;
   const platform = uaData?.platform?.toLowerCase();
@@ -297,7 +320,12 @@ function detectOS(): OS {
     if (platform.includes('linux')) return 'linux';
   }
 
-  const ua = navigator.userAgent ?? '';
+  const navPlatform = (navigator.platform ?? '').toLowerCase();
+  if (/iphone|ipad|ipod/.test(navPlatform)) return 'ios';
+  if (navPlatform.startsWith('mac')) return looksLikeIpad() ? 'ios' : 'macos';
+  if (navPlatform.startsWith('win')) return 'windows';
+  if (/linux|android/.test(navPlatform)) return /android/i.test(ua) ? 'android' : 'linux';
+
   if (/android/i.test(ua)) return 'android';
   if (/iphone|ipod|ipad/i.test(ua)) return 'ios';
   // iPadOS 13+ reports a desktop "Macintosh" UA; a touchscreen gives it away.
@@ -307,10 +335,11 @@ function detectOS(): OS {
   return 'unknown';
 }
 
-/** Memoized OS — it never changes within a session. */
+/** Memoized detected OS — it never changes within a session. */
 let osCache: OS | undefined;
+/** The page's {@link configureOS} choice, else the detected OS. */
 function getOS(): OS {
-  return (osCache ??= detectOS());
+  return osState().os ?? (osCache ??= detectOS());
 }
 
 function matches(query: string): boolean {
@@ -372,6 +401,7 @@ function environmentEqual(a: EnvironmentSnapshot, b: EnvironmentSnapshot): boole
     a.isTouchPrimary === b.isTouchPrimary &&
     a.orientation === b.orientation &&
     a.breakpoint === b.breakpoint &&
+    a.os === b.os && // only configureOS() changes it
     // The device class is derived from the short side too (a foldable opening
     // 390 → 720 px stays in the `mobile` width bucket but becomes a tablet).
     classifyDevice(a) === classifyDevice(b)
@@ -461,7 +491,10 @@ function start(): void {
   ];
   for (const mql of mqls) addMqlListener(mql);
   if (typeof window.addEventListener === 'function') window.addEventListener('resize', onResize);
-  if (typeof document !== 'undefined') document.addEventListener(BREAKPOINTS_CHANGE_EVENT, onBreakpointsChange);
+  if (typeof document !== 'undefined') {
+    document.addEventListener(BREAKPOINTS_CHANGE_EVENT, onSharedConfigChange);
+    document.addEventListener(OS_CHANGE_EVENT, onSharedConfigChange);
+  }
   isListening = true;
   current = computeSnapshot();
 }
@@ -474,7 +507,10 @@ function stop(): void {
   if (isListening && typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
     window.removeEventListener('resize', onResize);
   }
-  if (isListening && typeof document !== 'undefined') document.removeEventListener(BREAKPOINTS_CHANGE_EVENT, onBreakpointsChange);
+  if (isListening && typeof document !== 'undefined') {
+    document.removeEventListener(BREAKPOINTS_CHANGE_EVENT, onSharedConfigChange);
+    document.removeEventListener(OS_CHANGE_EVENT, onSharedConfigChange);
+  }
   isListening = false;
   resizeFrame.cancel(); // a queued frame would re-cache a snapshot nobody observes
   viewportThrottle.cancel();
@@ -563,6 +599,23 @@ export function configureBreakpoints(map: BreakpointMap): void {
   }
 }
 
+/**
+ * Set the page's OS family (`os`, `isApple`, `isAndroid` in every snapshot) instead of
+ * detecting it — for an app or a test run that knows better than the UA hint (an
+ * embedded browser, a WebKit test run on Windows). It decides how `Mod` shortcuts resolve
+ * and how shortcuts are labelled (`⌘K` vs `Ctrl+K`). `null` goes back to detection.
+ * Page-wide across every copy of core (shared on `globalThis`; the other copies hear
+ * {@link OS_CHANGE_EVENT}); active subscribers are re-notified when the OS changes. Call it
+ * before the components render: a shortcut label already on screen updates on its next render.
+ */
+export function configureOS(os: OS | null): void {
+  osState().os = os;
+  if (subscriberCount() > 0) recompute();
+  if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+    document.dispatchEvent(new CustomEvent(OS_CHANGE_EVENT, { detail: { source: COPY_ID } }));
+  }
+}
+
 // ── device classification (capability, not width) ──────────────────────────
 
 /**
@@ -631,4 +684,5 @@ export function __resetEnvironment(): void {
   state.breakpoints = sortBreakpoints(DEFAULT_BREAKPOINTS);
   state.isSettled = false;
   osCache = undefined;
+  osState().os = null;
 }

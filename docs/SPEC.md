@@ -1639,8 +1639,15 @@ all), `canHover` (`(hover: hover)`), **`isTouchPrimary`** (`coarse && !hover` �
 (`ios`/`android`/`macos`/`windows`/`linux`/`unknown`) plus `isApple`/`isAndroid`
 are **best-effort UA/Client-Hints** — there is no media query for "is this Apple",
 so this is identity, not capability: constant per session (memoized), derived from
-`navigator.userAgentData.platform` when present, else the UA string, with the
-iPadOS-13+-masquerades-as-desktop-macOS correction via `maxTouchPoints > 1`. It is
+`navigator.userAgentData.platform` when present, else `navigator.platform`, else the UA string, with the
+iPadOS-13+-masquerades-as-desktop-macOS correction via `maxTouchPoints > 1`. `navigator.platform` comes
+before the UA because an engine running on another OS keeps its home UA but reports the real OS there
+(Playwright's WebKit on Windows: a "Macintosh … Safari" UA, `Win32` platform — it used to read as macOS, so
+`Mod` meant ⌘ and labels came out `⌃K` / `⌘K` in WebKit test runs); a `Linux …` platform asks the UA whether
+it's Android. **`configureOS(os | null)`** sets it page-wide instead (an embedded browser, a test run that
+knows better; `null` = detect again): shared on `globalThis` (`…:os`), `km-os-change` (`OS_CHANGE_EVENT`)
+reaches the other copies, and a change re-notifies `environmentChanged` (`os` is part of the discrete
+equality). It decides `Mod` and the shortcut labels (`/actions`). It is
 documented as a **hint for genuine OS-specific quirks** (an iOS-Safari-only bug),
 NOT a behavior gate where a capability query exists — `isTouchPrimary` stays the
 decision signal (gating on `os === 'android'` would miss touch-Windows tablets and
@@ -1793,7 +1800,9 @@ overlay state can't live in module variables:
 - the breakpoint table (`configureBreakpoints()`, the tokens settled by page load) lives on
   `globalThis[Symbol.for('@keenmate/web-components-core:breakpoints')]`, and
   `configureBreakpoints()` fires `km-breakpoints-change` (`BREAKPOINTS_CHANGE_EVENT`) on
-  `document` so the other copies recompute their cached snapshot.
+  `document` so the other copies recompute their cached snapshot;
+- the OS override (`configureOS()`) lives on `globalThis[Symbol.for('@keenmate/web-components-core:os')]`
+  (`{ os: OS | null }`), announced with `km-os-change` (`OS_CHANGE_EVENT`).
 
 Rule for new page-wide state in core: never a module variable — `sharedState(key, init)`
 (`src/global/shared-state.ts`: a `Symbol.for` key on `globalThis`), plus a `document`

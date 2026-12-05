@@ -2,6 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   classifyDevice,
   configureBreakpoints,
+  configureOS,
+  __resetEnvironment,
   getEnvironment,
   observeEnvironment,
   observeViewport,
@@ -488,6 +490,67 @@ describe('OS detection (UA hint)', () => {
     });
     stubMatchMedia({ ...PHONE });
     expect(getEnvironment().os).toBe('ios');
+  });
+
+  it('reads navigator.platform before the UA: WebKit on Windows (Mac UA, Win32 platform) is windows', () => {
+    stubNavigator({
+      maxTouchPoints: 0,
+      platform: 'Win32',
+      userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15',
+    });
+    stubMatchMedia({ ...DESKTOP });
+    expect(getEnvironment().os).toBe('windows');
+    expect(getEnvironment().isApple).toBe(false);
+  });
+
+  it('a Linux platform with an Android UA is android; MacIntel with touch is an iPad', () => {
+    stubNavigator({ maxTouchPoints: 5, platform: 'Linux armv8l', userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel 8)' });
+    stubMatchMedia({ ...PHONE });
+    expect(getEnvironment().os).toBe('android');
+    __resetEnvironment();
+    stubNavigator({ maxTouchPoints: 5, platform: 'MacIntel', userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)' });
+    expect(getEnvironment().os).toBe('ios');
+    __resetEnvironment();
+    stubNavigator({ maxTouchPoints: 0, platform: 'Linux x86_64', userAgent: 'Mozilla/5.0 (X11; Linux x86_64)' });
+    expect(getEnvironment().os).toBe('linux');
+  });
+});
+
+describe('configureOS()', () => {
+  it('overrides detection page-wide; null goes back to detection', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    configureOS('macos');
+    expect(getEnvironment()).toMatchObject({ os: 'macos', isApple: true, isAndroid: false });
+    configureOS(null);
+    expect(getEnvironment()).toMatchObject({ os: 'windows', isApple: false });
+  });
+
+  it('re-notifies discrete subscribers when the OS changes, not when it stays', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    const seen = vi.fn();
+    const drop = observeEnvironment(seen, { shouldFireImmediately: false });
+    configureOS('windows');
+    expect(seen).not.toHaveBeenCalled();
+    configureOS('ios');
+    expect(seen).toHaveBeenCalledTimes(1);
+    expect(seen.mock.calls[0]![0]).toMatchObject({ os: 'ios', isApple: true });
+    drop();
+  });
+
+  it('through another copy of core moves this copy too', async () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    const seen = vi.fn();
+    const drop = observeEnvironment(seen, { shouldFireImmediately: false });
+    vi.resetModules();
+    const other = await import('./environment.js');
+    expect(other.configureOS).not.toBe(configureOS);
+    other.configureOS('macos');
+    expect(getEnvironment().isApple).toBe(true);
+    expect(seen).toHaveBeenCalledTimes(1);
+    drop();
   });
 });
 

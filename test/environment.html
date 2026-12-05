@@ -17,8 +17,9 @@
 
     <script type="module">
         import {
-            getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints, resolvePresentation,
+            getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints, configureOS, resolvePresentation,
         } from '/src/index.ts';
+        import { formatShortcut } from '/src/actions/index.ts';
         import { ensureFixtureHooks, markFixtureReady, createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
 
         ensureFixtureHooks();
@@ -58,7 +59,7 @@
         const resetBreakpoints = () => configureBreakpoints({ mobile: 768, tablet: 1024, desktop: Infinity });
 
         paint();
-        window.fixture.fx = { snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints };
+        window.fixture.fx = { snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints, configureOS, formatShortcut };
         markFixtureReady();
     </script>
 </body>

@@ -386,3 +386,22 @@ test.describe('container axis (own width)', () => {
     await expect.poll(() => cfg(page)).toEqual({ layout: 'grid', columns: 1, presentation: 'floating' });
   });
 });
+
+test('OS: navigator.platform beats the UA (WebKit on Windows is not a Mac); configureOS() overrides it', async ({ page }) => {
+  await open(page, ENV);
+  const read = () =>
+    page.evaluate(() => {
+      const fx = (window as any).fixture.fx;
+      return { os: fx.getEnvironment().os, label: fx.formatShortcut('Mod+K'), platform: navigator.platform };
+    });
+  const host = await read();
+  // Every engine reports the host OS in navigator.platform (Playwright's WebKit keeps a Mac UA everywhere).
+  const isMacHost = host.platform.startsWith('Mac');
+  expect(host.label).toBe(isMacHost ? '⌘K' : 'Ctrl+K');
+  if (host.platform.startsWith('Win')) expect(host.os).toBe('windows');
+
+  await page.evaluate((os) => (window as any).fixture.fx.configureOS(os), isMacHost ? 'windows' : 'macos');
+  expect((await read()).label).toBe(isMacHost ? 'Ctrl+K' : '⌘K');
+  await page.evaluate(() => (window as any).fixture.fx.configureOS(null));
+  expect(await read()).toEqual(host);
+});
