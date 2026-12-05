@@ -1632,7 +1632,7 @@ moved), then settled — nothing is read after load (rc19, review V-13: CSS inje
 in Vite dev, used to lock in the defaults). The page setting **`window.components.breakpoints = map`**
 (non-enumerable accessor like `motion`; a value assigned before core loaded is adopted) redefines the buckets
 globally and always wins over the tokens; `null` goes back to them (reads back the page's map, `null` when unset; a
-map that isn't names → positive numbers warns and is ignored). It replaced `configureBreakpoints()` in rc30 (page-wide
+map that isn't names → positive numbers warns and is ignored). It replaced `configureBreakpoints()` in 1.0.0 (page-wide
 settings are `window.components.*`, not `configure*()` functions). Overriding the tokens (or the setting) at runtime moves
 components' `env.breakpoint` only — pure-css's compiled `@media` lines stay put. For the page
 and the components to agree, change the breakpoints at compile time (SCSS
@@ -1966,7 +1966,7 @@ not per component:
    non-enumerable accessor like `motion`; a value assigned before core loaded is adopted;
    `null` = `'auto'`; anything else warns and is ignored). Observers pause while forced
    (nothing to detect); `'auto'` re-detects once and resumes. It replaced
-   `setThemeMode()` / `getThemeMode()` in rc30 (page-wide settings are
+   `setThemeMode()` / `getThemeMode()` in 1.0.0 (page-wide settings are
    `window.components.*`, not setter functions).
 3. **`theme-source`** — a per-component source instead of the page: a CSS selector
    (nearest matching ancestor, crossing shadow roots; else the first match in the

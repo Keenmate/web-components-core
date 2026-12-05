@@ -149,7 +149,7 @@ interface BreakpointState {
    * (defaults kept), or the page set `window.components.breakpoints` — which always wins.
    */
   isSettled: boolean;
-  // Added in rc30 (optional: the state may have been created by an older copy of core).
+  // Added in 1.0.0 (optional: the state may have been created by an older copy of core).
   /** The map the page set in `window.components.breakpoints` (`null` / absent = tokens or defaults). */
   pageMap?: BreakpointMap | null;
 }
