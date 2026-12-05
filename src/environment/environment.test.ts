@@ -1,8 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   classifyDevice,
-  configureBreakpoints,
-  configureOS,
   __resetEnvironment,
   getEnvironment,
   observeEnvironment,
@@ -20,6 +18,11 @@ import {
   type AnimationFramesStub,
   type ViewportStub,
 } from '../testing/index.js';
+
+/** The page settings (SPEC §12.9) — what an app writes. */
+function setBreakpoints(map: Record<string, number> | null): void {
+  window.components!.breakpoints = map;
+}
 
 // jsdom has no matchMedia and no layout — drive both with /testing's stubs.
 type MediaState = Record<string, boolean>;
@@ -116,7 +119,7 @@ describe('breakpoints', () => {
 
   it('honors a custom breakpoint map', () => {
     stubMatchMedia({ ...DESKTOP });
-    configureBreakpoints({ compact: 480, wide: Infinity });
+    setBreakpoints({ compact: 480, wide: Infinity });
     setWidth(400);
     expect(getEnvironment().breakpoint).toBe('compact');
     setWidth(1000);
@@ -213,10 +216,10 @@ describe('breakpoints', () => {
       });
     });
 
-    it('configureBreakpoints() wins over the tokens', () => {
+    it('setBreakpoints() wins over the tokens', () => {
       root().setProperty('--base-breakpoint-mobile', '600px');
       stubMatchMedia({ ...DESKTOP }); // first: installing resets the environment, breakpoints included
-      configureBreakpoints({ mobile: 900, desktop: Infinity });
+      setBreakpoints({ mobile: 900, desktop: Infinity });
       setWidth(700);
       expect(getEnvironment().breakpoint).toBe('mobile');
     });
@@ -286,29 +289,47 @@ describe('observeEnvironment', () => {
     const seen: string[] = [];
     const unsub = observeEnvironment((env) => seen.push(env.breakpoint));
     expect(seen).toEqual(['tablet']);
-    configureBreakpoints({ mobile: 900, desktop: Infinity });
+    setBreakpoints({ mobile: 900, desktop: Infinity });
     expect(seen).toEqual(['tablet', 'mobile']);
     unsub();
   });
 
-  it('configureBreakpoints() through another copy of core moves this copy too', async () => {
+  it('window.components.breakpoints (owned by one copy of core) moves another copy too', async () => {
     stubMatchMedia({ ...DESKTOP });
     setWidth(800);
-    const seen: string[] = [];
-    const unsub = observeEnvironment((env) => seen.push(env.breakpoint));
     vi.resetModules();
     const other = await import('./environment.js'); // a second module instance = another bundle
-    expect(other.configureBreakpoints).not.toBe(configureBreakpoints);
-    other.configureBreakpoints({ mobile: 900, desktop: Infinity });
+    expect(other.getEnvironment).not.toBe(getEnvironment);
+    const seen: string[] = [];
+    const unsub = other.observeEnvironment((env) => seen.push(env.breakpoint));
+    setBreakpoints({ mobile: 900, desktop: Infinity }); // the accessor this copy published
     expect(seen).toEqual(['tablet', 'mobile']); // heard km-breakpoints-change
-    expect(getEnvironment().breakpoint).toBe('mobile');
+    expect(other.getEnvironment().breakpoint).toBe('mobile');
     unsub();
+  });
+
+  it('window.components.breakpoints reads back the page map; null goes back to the defaults; junk warns and is ignored', () => {
+    stubMatchMedia({ ...DESKTOP });
+    setWidth(800);
+    expect(window.components!.breakpoints).toBeNull();
+    setBreakpoints({ mobile: 900, desktop: Infinity });
+    expect(window.components!.breakpoints).toEqual({ mobile: 900, desktop: Infinity });
+    expect(getEnvironment().breakpoint).toBe('mobile');
+    const log = captureConsole(['warn']);
+    (window.components as Record<string, unknown>).breakpoints = { mobile: '900px' };
+    expect(log.lines().join(' ')).toContain('window.components.breakpoints');
+    log.restore();
+    expect(getEnvironment().breakpoint).toBe('mobile'); // kept
+    setBreakpoints(null);
+    expect(window.components!.breakpoints).toBeNull();
+    expect(getEnvironment().breakpoint).toBe('tablet');
+    expect(Object.keys(window.components!)).not.toContain('breakpoints'); // non-enumerable
   });
 
   it('a copy that subscribes later uses the page-wide table', async () => {
     stubMatchMedia({ ...DESKTOP });
     setWidth(800);
-    configureBreakpoints({ mobile: 900, desktop: Infinity });
+    setBreakpoints({ mobile: 900, desktop: Infinity });
     vi.resetModules();
     const other = await import('./environment.js');
     expect(other.getEnvironment().breakpoint).toBe('mobile');
@@ -319,7 +340,7 @@ describe('observeEnvironment', () => {
     setWidth(800);
     const unsub = observeViewport(() => {});
     expect(getEnvironment().breakpoint).toBe('tablet');
-    configureBreakpoints({ mobile: 900, desktop: Infinity });
+    setBreakpoints({ mobile: 900, desktop: Infinity });
     expect(getEnvironment().breakpoint).toBe('mobile');
     unsub();
   });
@@ -516,14 +537,39 @@ describe('OS detection (UA hint)', () => {
   });
 });
 
-describe('configureOS()', () => {
-  it('overrides detection page-wide; null goes back to detection', () => {
+describe('window.components.os', () => {
+  const setOS = (os: unknown): void => {
+    (window.components as Record<string, unknown>).os = os;
+  };
+
+  it('overrides detection page-wide; auto / null go back to detection; junk warns and is ignored', () => {
     vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
     stubMatchMedia({ ...DESKTOP });
-    configureOS('macos');
+    expect(window.components!.os).toBe('auto');
+    setOS('macos');
+    expect(window.components!.os).toBe('macos');
     expect(getEnvironment()).toMatchObject({ os: 'macos', isApple: true, isAndroid: false });
-    configureOS(null);
+    const log = captureConsole(['warn']);
+    setOS('mac');
+    expect(log.lines().join(' ')).toContain('window.components.os');
+    log.restore();
+    expect(getEnvironment().os).toBe('macos'); // kept
+    setOS('auto');
     expect(getEnvironment()).toMatchObject({ os: 'windows', isApple: false });
+    setOS('android');
+    setOS(null);
+    expect(window.components!.os).toBe('auto');
+    expect(getEnvironment().os).toBe('windows');
+  });
+
+  it('a value the page set before core published the accessor is adopted', () => {
+    vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
+    stubMatchMedia({ ...DESKTOP });
+    const components = window.components as Record<string, unknown>;
+    delete components.os; // as if core hadn't loaded yet
+    components.os = 'ios';
+    expect(getEnvironment()).toMatchObject({ os: 'ios', isApple: true }); // the snapshot publishes + adopts
+    expect(Object.getOwnPropertyDescriptor(components, 'os')?.get).toBeTypeOf('function');
   });
 
   it('re-notifies discrete subscribers when the OS changes, not when it stays', () => {
@@ -531,25 +577,24 @@ describe('configureOS()', () => {
     stubMatchMedia({ ...DESKTOP });
     const seen = vi.fn();
     const drop = observeEnvironment(seen, { shouldFireImmediately: false });
-    configureOS('windows');
+    setOS('windows');
     expect(seen).not.toHaveBeenCalled();
-    configureOS('ios');
+    setOS('ios');
     expect(seen).toHaveBeenCalledTimes(1);
     expect(seen.mock.calls[0]![0]).toMatchObject({ os: 'ios', isApple: true });
     drop();
   });
 
-  it('through another copy of core moves this copy too', async () => {
+  it('moves another copy of core too', async () => {
     vi.stubGlobal('navigator', { maxTouchPoints: 0, platform: 'Win32', userAgent: '' });
     stubMatchMedia({ ...DESKTOP });
-    const seen = vi.fn();
-    const drop = observeEnvironment(seen, { shouldFireImmediately: false });
     vi.resetModules();
     const other = await import('./environment.js');
-    expect(other.configureOS).not.toBe(configureOS);
-    other.configureOS('macos');
-    expect(getEnvironment().isApple).toBe(true);
-    expect(seen).toHaveBeenCalledTimes(1);
+    const seen = vi.fn();
+    const drop = other.observeEnvironment(seen, { shouldFireImmediately: false });
+    setOS('macos'); // the accessor this copy published
+    expect(other.getEnvironment().isApple).toBe(true);
+    expect(seen).toHaveBeenCalledTimes(1); // heard km-os-change
     drop();
   });
 });

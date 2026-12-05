@@ -745,7 +745,7 @@ type ResponsiveMap<C> = {
   mouse / trackpad device is `desktop` at **any** width; only a touch-primary device
   is `mobile` (short side < 600) or `tablet`.
 - `breakpoint` is keyed by the width bucket (`env.breakpoint`, the
-  `--base-breakpoint-*` lines / `configureBreakpoints()`): a narrowed desktop window
+  `--base-breakpoint-*` lines / `window.components.breakpoints`): a narrowed desktop window
   is `mobile` below 768 px.
 - `container` (decided 2026-11-16) is keyed by the component's own border-box width: `narrow` <
   `--base-container-narrow` (480px) ≤ `medium` < `--base-container-medium` (768px) ≤ `wide`. The lines are
@@ -1621,8 +1621,11 @@ rc15). On the first browser snapshot the base tokens `--base-breakpoint-mobile` 
 settled once found; while absent and the page is still loading they are re-read on each
 snapshot and one final time on the window `load` event (subscribers notified if the bucket
 moved), then settled — nothing is read after load (rc19, review V-13: CSS injected by JS, as
-in Vite dev, used to lock in the defaults). `configureBreakpoints(map)` redefines the buckets globally and always wins
-over the tokens. Overriding the tokens (or calling `configureBreakpoints`) at runtime moves
+in Vite dev, used to lock in the defaults). The page setting **`window.components.breakpoints = map`**
+(non-enumerable accessor like `motion`; a value assigned before core loaded is adopted) redefines the buckets
+globally and always wins over the tokens; `null` goes back to them (reads back the page's map, `null` when unset; a
+map that isn't names → positive numbers warns and is ignored). It replaced `configureBreakpoints()` in rc30 (page-wide
+settings are `window.components.*`, not `configure*()` functions). Overriding the tokens (or the setting) at runtime moves
 components' `env.breakpoint` only — pure-css's compiled `@media` lines stay put. For the page
 and the components to agree, change the breakpoints at compile time (SCSS
 `$base-breakpoint-*`), which emits the matching tokens. SSR-safe: no `window`/`matchMedia` → a
@@ -1644,10 +1647,12 @@ iPadOS-13+-masquerades-as-desktop-macOS correction via `maxTouchPoints > 1`. `na
 before the UA because an engine running on another OS keeps its home UA but reports the real OS there
 (Playwright's WebKit on Windows: a "Macintosh … Safari" UA, `Win32` platform — it used to read as macOS, so
 `Mod` meant ⌘ and labels came out `⌃K` / `⌘K` in WebKit test runs); a `Linux …` platform asks the UA whether
-it's Android. **`configureOS(os | null)`** sets it page-wide instead (an embedded browser, a test run that
-knows better; `null` = detect again): shared on `globalThis` (`…:os`), `km-os-change` (`OS_CHANGE_EVENT`)
-reaches the other copies, and a change re-notifies `environmentChanged` (`os` is part of the discrete
-equality). It decides `Mod` and the shortcut labels (`/actions`). It is
+it's Android. The page setting **`window.components.os = 'windows' | 'macos' | 'linux' | 'ios' | 'android' |
+'auto'`** (`'auto'` / `null` = detect, the default; anything else warns and is ignored) sets it page-wide instead —
+an embedded browser, a test run that knows better. A change re-notifies `environmentChanged` (`os` is part of the
+discrete equality). It decides `Mod` and the shortcut labels (`/actions`). Third-party code that reads
+`navigator.platform` itself doesn't follow it (ProseMirror's keymaps — web-editor maps `Mod` from core's `isApple`
+before handing its keys over). It is
 documented as a **hint for genuine OS-specific quirks** (an iOS-Safari-only bug),
 NOT a behavior gate where a capability query exists — `isTouchPrimary` stays the
 decision signal (gating on `os === 'android'` would miss touch-Windows tablets and
@@ -1797,12 +1802,13 @@ overlay state can't live in module variables:
 - `ALL_OVERLAY_GROUPS` (the `dismissAllOverlays()` wildcard of `km-overlay-activate`) is
   `Symbol.for('km-overlay-all-groups')`, so a dismiss from one component's copy
   reaches every other copy and outside listeners can compare against it;
-- the breakpoint table (`configureBreakpoints()`, the tokens settled by page load) lives on
-  `globalThis[Symbol.for('@keenmate/web-components-core:breakpoints')]`, and
-  `configureBreakpoints()` fires `km-breakpoints-change` (`BREAKPOINTS_CHANGE_EVENT`) on
-  `document` so the other copies recompute their cached snapshot;
-- the OS override (`configureOS()`) lives on `globalThis[Symbol.for('@keenmate/web-components-core:os')]`
-  (`{ os: OS | null }`), announced with `km-os-change` (`OS_CHANGE_EVENT`).
+- the breakpoint table (`window.components.breakpoints`, the tokens settled by page load) lives on
+  `globalThis[Symbol.for('@keenmate/web-components-core:breakpoints')]`
+  (`{ breakpoints, isSettled, pageMap? }`), and a change fires `km-breakpoints-change` on
+  `document` so the other copies recompute their cached snapshot (the event name is a contract
+  with rc29 and older copies, whose `configureBreakpoints()` fires it too);
+- the page OS (`window.components.os`) lives on `globalThis[Symbol.for('@keenmate/web-components-core:os')]`
+  (`{ os: OS | null }`), announced with `km-os-change`.
 
 Rule for new page-wide state in core: never a module variable — `sharedState(key, init)`
 (`src/global/shared-state.ts`: a `Symbol.for` key on `globalThis`), plus a `document`

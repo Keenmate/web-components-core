@@ -17,11 +17,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `configureOS(os | null)` (main index): sets the page's OS family instead of detecting it — `os`, `isApple`,
-  `isAndroid`, so how `Mod` resolves and how shortcuts are labelled — for an embedded browser or a test run that knows
-  better; `null` detects again. Page-wide across every copy of core (shared on `globalThis`, `OS_CHANGE_EVENT` =
-  `km-os-change` reaches the other copies); a change re-notifies `environmentChanged()` (`os` is now part of the
-  discrete equality). Reset by `resetPageState()`.
+- `window.components.os` (page setting, SPEC §12.9): `'windows' | 'macos' | 'linux' | 'ios' | 'android'` sets the
+  page's OS family instead of detecting it — `os`, `isApple`, `isAndroid`, so how `Mod` resolves and how shortcuts are
+  labelled — for an embedded browser or a test run that knows better; `'auto'` (default) / `null` detects; anything
+  else warns and is ignored. Non-enumerable, like `motion`; a value assigned before core loaded is adopted. Every copy
+  of core follows it (`km-os-change`); a change re-notifies `environmentChanged()` (`os` is now part of the discrete
+  equality). Reset by `resetPageState()`.
+
+### Changed — BREAKING (page settings are `window.components.*`, no aliases)
+
+- `configureBreakpoints(map)` → `window.components.breakpoints = map` (`null` = back to the `--base-breakpoint-*`
+  tokens / the defaults; reads back the page's map, `null` when unset; a map that isn't names → positive numbers warns
+  and is ignored; a value assigned before core loaded is adopted). `BREAKPOINTS_CHANGE_EVENT` is no longer exported —
+  the `km-breakpoints-change` event itself stays (internal, rc29 and older copies of core still fire and hear it).
+  Page-wide settings are `window.components.*` (`motion`, `locale`, `icons`, …), not `configure*()` functions.
 
 ## [1.0.0-rc29] - 2026-12-01
 

@@ -64,7 +64,7 @@ export interface ResponsiveContext<C = Record<string, unknown>> {
   env: EnvironmentSnapshot;
   /** `classifyDevice(env)` — the key the maps use. */
   deviceClass: DeviceClass;
-  /** `env.breakpoint` — the window-width bucket (from `--base-breakpoint-*` / `configureBreakpoints`). */
+  /** `env.breakpoint` — the window-width bucket (from `--base-breakpoint-*` / `window.components.breakpoints`). */
   breakpoint: string;
   /** The component's own width bucket (`--base-container-*` lines at the element). */
   container: ContainerSize;

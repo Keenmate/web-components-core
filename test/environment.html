@@ -17,7 +17,7 @@
 
     <script type="module">
         import {
-            getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints, configureOS, resolvePresentation,
+            getEnvironment, observeEnvironment, observeViewport, classifyDevice, resolvePresentation,
         } from '/src/index.ts';
         import { formatShortcut } from '/src/actions/index.ts';
         import { ensureFixtureHooks, markFixtureReady, createCallRecorder } from '@keenmate/web-components-devkit/fixtures';
@@ -56,10 +56,9 @@
             const [w, h, cap, screenShortSide = Math.min(w, h)] = SIMS[name];
             return { ...getEnvironment(), ...cap, viewportWidth: w, viewportHeight: h, screenShortSide, orientation: h >= w ? 'portrait' : 'landscape' };
         };
-        const resetBreakpoints = () => configureBreakpoints({ mobile: 768, tablet: 1024, desktop: Infinity });
 
         paint();
-        window.fixture.fx = { snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, configureBreakpoints, resetBreakpoints, configureOS, formatShortcut };
+        window.fixture.fx = { snapshot, sim, classifyDevice, resolvePresentation, getEnvironment, formatShortcut };
         markFixtureReady();
     </script>
 </body>

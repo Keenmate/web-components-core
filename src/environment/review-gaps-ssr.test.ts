@@ -24,7 +24,7 @@ describe('V-19 #7 — SSR: no window / document', () => {
     const off = env.observeEnvironment((s) => seen.push(s.breakpoint));
     const offViewport = env.observeViewport((s) => seen.push(`vp:${s.viewportWidth}`));
     expect(seen).toEqual(['desktop', 'vp:1024']);
-    expect(() => env.configureBreakpoints({ small: 500, large: Infinity })).not.toThrow();
+    expect(() => env.publishEnvironmentSettings()).not.toThrow(); // no window: no page settings
     off();
     offViewport();
     env.__resetEnvironment();

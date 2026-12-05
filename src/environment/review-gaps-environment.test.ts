@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   classifyDevice,
-  configureBreakpoints,
   getEnvironment,
   observeEnvironment,
   observeViewport,
@@ -82,8 +81,12 @@ describe('V-19 #1 — an immediate-fire throw (V-01)', () => {
   // 'a throwing first environmentChanged() still announces ready, and remove() unsubscribes it'.
 });
 
-describe('V-19 #1 — configureBreakpoints() inside a listener (re-entrant recompute)', () => {
-  // FIXED (V-19 #1): recompute() is not re-entrant. A listener calling configureBreakpoints() runs a nested
+function setBreakpoints(map: Record<string, number>): void {
+  window.components!.breakpoints = map;
+}
+
+describe('V-19 #1 — window.components.breakpoints set inside a listener (re-entrant recompute)', () => {
+  // FIXED (V-19 #1): recompute() is not re-entrant. A listener setting the breakpoints runs a nested
   // recompute that notifies everyone with the new snapshot, then the OUTER dispatchToListeners loop keeps going and
   // hands the remaining listeners the stale outer snapshot ('desktop') as their last notification, while
   // getEnvironment() says 'mobile'.
@@ -98,14 +101,14 @@ describe('V-19 #1 — configureBreakpoints() inside a listener (re-entrant recom
         first.push(env.breakpoint);
         if (!hasReconfigured) {
           hasReconfigured = true;
-          configureBreakpoints({ mobile: 900, desktop: Infinity }); // 800 → mobile
+          setBreakpoints({ mobile: 900, desktop: Infinity }); // 800 → mobile
         }
       },
       { shouldFireImmediately: false },
     );
     const unsubB = observeEnvironment((env) => second.push(env.breakpoint), { shouldFireImmediately: false });
 
-    configureBreakpoints({ mobile: 500, desktop: Infinity }); // 800 → desktop — notifies A, which reconfigures
+    setBreakpoints({ mobile: 500, desktop: Infinity }); // 800 → desktop — notifies A, which reconfigures
     expect(getEnvironment().breakpoint).toBe('mobile');
     expect(first.at(-1)).toBe('mobile');
     expect(second.at(-1)).toBe('mobile');
@@ -114,16 +117,16 @@ describe('V-19 #1 — configureBreakpoints() inside a listener (re-entrant recom
   });
 });
 
-describe('V-19 #1 — observeViewport only + configureBreakpoints across copies', () => {
-  it('a copy with only a viewport subscriber re-resolves when another copy reconfigures', async () => {
+describe('V-19 #1 — observeViewport only + window.components.breakpoints across copies', () => {
+  it('a copy with only a viewport subscriber re-resolves when another copy owns the accessor', async () => {
     stubMatchMedia({ ...DESKTOP });
     setSize(800);
-    const unsub = observeViewport(() => {});
-    expect(getEnvironment().breakpoint).toBe('tablet');
     vi.resetModules();
-    const other = await import('./environment.js'); // another bundle
-    other.configureBreakpoints({ mobile: 900, desktop: Infinity });
-    expect(getEnvironment().breakpoint).toBe('mobile'); // heard km-breakpoints-change
+    const other = await import('./environment.js'); // another bundle; the accessor stays this copy's
+    const unsub = other.observeViewport(() => {});
+    expect(other.getEnvironment().breakpoint).toBe('tablet');
+    setBreakpoints({ mobile: 900, desktop: Infinity });
+    expect(other.getEnvironment().breakpoint).toBe('mobile'); // heard km-breakpoints-change
     unsub();
     other.__resetEnvironment();
   });

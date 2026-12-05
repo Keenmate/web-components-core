@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { BlissElement } from './bliss-element.js';
 import { toInt, toText } from '../inputs/converters.js';
 import type { InputDef } from '../inputs/types.js';
-import { configureBreakpoints } from '../environment/environment.js';
 import { captureConsole, cleanup, mount, resetPageState, stubMatchMedia, stubViewport, uniqueTag } from '../testing/index.js';
 
 /** Hooks throw while `shouldThrow*` is set — a component bug, not a core one. */
@@ -192,11 +191,11 @@ describe('a hook that throws — activation and recovery', () => {
     const el = makeTrouble((e) => (e.shouldThrow = 'env'));
     appendQuietly(el);
     await el.whenReady();
-    configureBreakpoints({ mobile: 5000, desktop: Infinity }); // a breakpoint flip notifies subscribers
+    window.components!.breakpoints = { mobile: 5000, desktop: Infinity }; // a breakpoint flip notifies subscribers
     expect(el.envCalls).toBe(2);
     expect(media.listenerCount()).toBeGreaterThan(0);
     el.remove();
-    configureBreakpoints({ mobile: 768, tablet: 1024, desktop: Infinity });
+    window.components!.breakpoints = null;
     expect(el.envCalls).toBe(2); // no leaked listener
     expect(media.listenerCount()).toBe(0); // the shared media-query listeners were torn down
   });

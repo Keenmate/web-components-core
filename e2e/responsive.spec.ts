@@ -8,7 +8,7 @@ import type { Page } from './fixtures';
  *   - getEnvironment()/classifyDevice(): mouse = desktop at any width, breakpoint follows width;
  *     touch emulation (iPad portrait = tablet device in the mobile bucket, iPhone 13 = mobile/mobile)
  *   - observeEnvironment (discrete, only on a category flip) vs observeViewport (every size change)
- *   - configureBreakpoints moves the lines globally; restoring the defaults restores the bucket
+ *   - window.components.breakpoints moves the lines globally; null restores the bucket
  *   - resolvePresentation: map per device class, defaults, forced mode
  *   - instance responsive map: breakpoint axis, device entry beats breakpoint entry, base shows
  *     through when no entry applies, reinit on an on:'reinit' key
@@ -39,8 +39,6 @@ type Fx = {
   classifyDevice(env: unknown): string;
   resolvePresentation(mode: string, env: unknown, map?: Record<string, string>): string;
   getEnvironment(): unknown;
-  configureBreakpoints(map: Record<string, number>): void;
-  resetBreakpoints(): void;
   probe: { base: Record<string, unknown> | null };
   widthCallback: unknown;
 };
@@ -117,12 +115,20 @@ test.describe('desktop (mouse)', () => {
     expect(classes).toEqual(['mobile', 'mobile', 'tablet', 'desktop', 'desktop', 'tablet']);
   });
 
-  test('RS01: configureBreakpoints moves the lines globally; restoring the defaults restores the bucket', async ({ page }) => {
+  test('RS01: window.components.breakpoints moves the lines globally; null restores the bucket', async ({ page }) => {
     await open(page, ENV);
-    await page.evaluate(() => (window as any).fixture.fx.configureBreakpoints({ mobile: 1300, tablet: 1600, desktop: Infinity }));
+    await page.evaluate(() => (window.components!.breakpoints = { mobile: 1300, tablet: 1600, desktop: Infinity }));
     expect((await snapshot(page)).breakpoint).toBe('mobile');
-    await page.evaluate(() => (window as any).fixture.fx.resetBreakpoints());
+    await page.evaluate(() => (window.components!.breakpoints = null));
     expect((await snapshot(page)).breakpoint).toBe('desktop');
+  });
+
+  test('RS01b: window.components.breakpoints set before core loads is adopted', async ({ page }) => {
+    await page.addInitScript(() => {
+      (window as any).components = { breakpoints: { mobile: 1300, tablet: 1600, desktop: Infinity } };
+    });
+    await open(page, ENV);
+    expect((await snapshot(page)).breakpoint).toBe('mobile');
   });
 
   test('RS02: resolvePresentation — map per class, defaults, forced mode', async ({ page }) => {
@@ -387,7 +393,7 @@ test.describe('container axis (own width)', () => {
   });
 });
 
-test('OS: navigator.platform beats the UA (WebKit on Windows is not a Mac); configureOS() overrides it', async ({ page }) => {
+test('OS: navigator.platform beats the UA (WebKit on Windows is not a Mac); window.components.os overrides it', async ({ page }) => {
   await open(page, ENV);
   const read = () =>
     page.evaluate(() => {
@@ -400,8 +406,17 @@ test('OS: navigator.platform beats the UA (WebKit on Windows is not a Mac); conf
   expect(host.label).toBe(isMacHost ? '⌘K' : 'Ctrl+K');
   if (host.platform.startsWith('Win')) expect(host.os).toBe('windows');
 
-  await page.evaluate((os) => (window as any).fixture.fx.configureOS(os), isMacHost ? 'windows' : 'macos');
+  await page.evaluate((os) => ((window.components as any).os = os), isMacHost ? 'windows' : 'macos');
   expect((await read()).label).toBe(isMacHost ? 'Ctrl+K' : '⌘K');
-  await page.evaluate(() => (window as any).fixture.fx.configureOS(null));
+  await page.evaluate(() => ((window.components as any).os = 'auto'));
   expect(await read()).toEqual(host);
+});
+
+test('OS: window.components.os set before core loads is adopted', async ({ page }) => {
+  await page.addInitScript(() => {
+    (window as any).components = { os: 'macos' };
+  });
+  await open(page, ENV);
+  const label = await page.evaluate(() => (window as any).fixture.fx.formatShortcut('Mod+K'));
+  expect(label).toBe('⌘K');
 });

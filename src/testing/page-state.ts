@@ -88,7 +88,7 @@ export const PAGE_STATE: readonly PageStateSlot[] = [
   },
   { name: 'phone Back entry', sharedKeys: [core('back-entry')], hooks: ['__resetBackEntry'], reset: __resetBackEntry },
   { name: 'body scroll lock', sharedKeys: ['km-scroll-lock'], hooks: ['__resetScrollLock'], reset: __resetScrollLock },
-  { name: 'environment + breakpoints', sharedKeys: [core('breakpoints'), core('os')], hooks: ['__resetEnvironment'], reset: __resetEnvironment },
+  { name: 'environment + breakpoints', sharedKeys: [core('breakpoints'), core('os')], pageSettings: ['os', 'breakpoints'], hooks: ['__resetEnvironment'], reset: __resetEnvironment },
   { name: 'element-size observers', hooks: ['__resetElementSizeObservers'], reset: __resetElementSizeObservers },
   { name: 'theme watchers', sharedKeys: ['@keenmate/web-components-core/theme@1'], hooks: ['__resetTheme'], reset: __resetTheme },
   {
@@ -141,7 +141,7 @@ export const NOT_PAGE_STATE: Readonly<Record<string, string>> = {
  * breakpoints, element-size observers, theme watchers, the responsive page rules, every logging
  * level (page, component type, persisted `km-log:*`), adopted-style caches, the custom-styles page
  * switch + hoisted `@import`s, the page `renderLoadingCallback` / `renderIconCallback` / `icons` /
- * `motion` / `locale` / `security`, persisted UI state (`km-state:*`), the page drag watch, running
+ * `motion` / `locale` / `security` / `os` / `breakpoints`, persisted UI state (`km-state:*`), the page drag watch, running
  * actions, and every `window.components[tag]` setting (`responsive*`, `customStyles`,
  * `getCustomStylesCallback`, `shouldHoistImports`, the type's logging levels). Silent — nobody
  * is notified (call it after `cleanup()`, when the elements are gone). Every slot runs even if one

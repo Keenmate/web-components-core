@@ -33,6 +33,8 @@ import { once } from '../dom/once.js';
 import { createThrottle } from '../dom/throttle.js';
 import { runSafely, dispatchToListeners } from '../logging/safe-call.js';
 import { sharedState } from '../global/shared-state.js';
+import { publishPageSetting } from '../global/page-setting.js';
+import { coreLog } from '../logging/element-logger.js';
 
 /** The accuracy of the primary pointing device (the CSS `pointer` media feature): `coarse` = touch/stylus, `fine` = mouse/trackpad. */
 export type PointerAccuracy = 'coarse' | 'fine' | 'none';
@@ -46,9 +48,12 @@ export type Orientation = 'portrait' | 'landscape';
  * for "is this Apple". Treat it as a *hint* for genuine OS-specific quirks (an
  * iOS-Safari-only bug), NOT as a behavior gate where a capability query exists
  * (use {@link EnvironmentSnapshot.isTouchPrimary} for "phone/tablet" decisions).
- * Constant for the session unless the page sets it with {@link configureOS}.
+ * Constant for the session unless the page sets `window.components.os`.
  */
 export type OS = 'ios' | 'android' | 'macos' | 'windows' | 'linux' | 'unknown';
+
+/** `window.components.os`: an OS family the page sets instead of detection, or `'auto'` (detect — the default). */
+export type PageOS = Exclude<OS, 'unknown'> | 'auto';
 
 /** A named breakpoint → its inclusive max viewport width in px (`Infinity` for the largest). */
 export type BreakpointMap = Record<string, number>;
@@ -79,11 +84,11 @@ export interface EnvironmentSnapshot {
    * browser reports no screen size (SSR, jsdom).
    */
   readonly screenShortSide?: number;
-  /** The resolved breakpoint name for {@link viewportWidth} (see {@link configureBreakpoints}). */
+  /** The resolved breakpoint name for {@link viewportWidth} (lines: the `--base-breakpoint-*` tokens / `window.components.breakpoints`). */
   readonly breakpoint: string;
   /**
    * Best-effort OS family (UA/Client-Hints hint, not feature detection), or the one the
-   * page set with {@link configureOS}. See {@link OS} — prefer {@link isTouchPrimary} for behavior.
+   * page set in `window.components.os`. See {@link OS} — prefer {@link isTouchPrimary} for behavior.
    */
   readonly os: OS;
   /** Convenience: `os` is `ios` or `macos`. A UA hint — see {@link os}. */
@@ -133,17 +138,20 @@ export const BREAKPOINT_TOKENS = {
 
 /**
  * Page-wide breakpoint table. It lives on `globalThis` (not in this module) because every
- * component bundles its own copy of core: `configureBreakpoints()` through one copy must
- * move every component's buckets.
+ * component bundles its own copy of core: `window.components.breakpoints` set through one
+ * copy's accessor must move every component's buckets.
  */
 interface BreakpointState {
   /** Breakpoints as `[name, maxWidth]` sorted ascending by width; last entry is the catch-all. */
   breakpoints: Array<[string, number]>;
   /**
    * The lines are settled: the base tokens were found, the page finished loading without them
-   * (defaults kept), or {@link configureBreakpoints} set them explicitly — which always wins.
+   * (defaults kept), or the page set `window.components.breakpoints` — which always wins.
    */
   isSettled: boolean;
+  // Added in rc30 (optional: the state may have been created by an older copy of core).
+  /** The map the page set in `window.components.breakpoints` (`null` / absent = tokens or defaults). */
+  pageMap?: BreakpointMap | null;
 }
 
 const BREAKPOINT_STATE_KEY = '@keenmate/web-components-core:breakpoints';
@@ -153,21 +161,17 @@ function breakpointState(): BreakpointState {
 }
 
 /**
- * `document` event fired by {@link configureBreakpoints}, so the other copies of core
- * (each caching its own snapshot) recompute. `detail.source` is the sending copy.
+ * `document` events fired when the breakpoint lines / the page OS change, so the other copies
+ * of core (each caching its own snapshot) recompute. `detail.source` is the sending copy. The
+ * breakpoint event name is a contract with older copies (rc29 and before fire and hear it).
  */
-export const BREAKPOINTS_CHANGE_EVENT = 'km-breakpoints-change';
+const BREAKPOINTS_CHANGE_EVENT = 'km-breakpoints-change';
+const OS_CHANGE_EVENT = 'km-os-change';
 
-/** This copy of core's identity, so it ignores its own {@link BREAKPOINTS_CHANGE_EVENT}. */
+/** This copy of core's identity, so it ignores its own change events. */
 const COPY_ID = {};
 
-/**
- * `document` event fired by {@link configureOS}, so the other copies of core recompute
- * their cached snapshot. `detail.source` is the sending copy.
- */
-export const OS_CHANGE_EVENT = 'km-os-change';
-
-/** Page-wide OS override ({@link configureOS}), shared on `globalThis` like the breakpoints. */
+/** Page-wide OS (`window.components.os`), shared on `globalThis` like the breakpoints. */
 interface OSState {
   /** The OS the page set; `null` = detect. */
   os: OS | null;
@@ -203,7 +207,7 @@ let isWaitingForLoad = false;
  * injected by JS or still downloading used to lock in the defaults for good). Not found
  * after load → defaults, settled. Bounded: nothing is read after the page has loaded.
  * Absent or unparsable tokens keep the {@link DEFAULT_BREAKPOINTS}; an explicit
- * {@link configureBreakpoints} call is never overridden.
+ * `window.components.breakpoints` map is never overridden.
  */
 function readBreakpointTokens(): void {
   const state = breakpointState();
@@ -337,7 +341,7 @@ function detectOS(): OS {
 
 /** Memoized detected OS — it never changes within a session. */
 let osCache: OS | undefined;
-/** The page's {@link configureOS} choice, else the detected OS. */
+/** The page's `window.components.os`, else the detected OS. */
 function getOS(): OS {
   return osState().os ?? (osCache ??= detectOS());
 }
@@ -356,6 +360,7 @@ function readScreenShortSide(): number | undefined {
 
 function computeSnapshot(): EnvironmentSnapshot {
   if (!canMatchMedia()) return { ...SSR_DEFAULT };
+  publishEnvironmentSettings(); // adopt a value the page assigned before the accessors existed
   readBreakpointTokens();
 
   const hasCoarsePointer = matches('(any-pointer: coarse)');
@@ -401,7 +406,7 @@ function environmentEqual(a: EnvironmentSnapshot, b: EnvironmentSnapshot): boole
     a.isTouchPrimary === b.isTouchPrimary &&
     a.orientation === b.orientation &&
     a.breakpoint === b.breakpoint &&
-    a.os === b.os && // only configureOS() changes it
+    a.os === b.os && // only window.components.os changes it
     // The device class is derived from the short side too (a foldable opening
     // 390 → 720 px stays in the `mobile` width bucket but becomes a tablet).
     classifyDevice(a) === classifyDevice(b)
@@ -437,7 +442,7 @@ function recompute(): void {
  * from hearing the change.
  */
 function dispatchToChannel(channel: Set<EnvironmentListener>, snapshot: EnvironmentSnapshot): void {
-  // A listener that calls configureBreakpoints() runs a nested recompute, which notifies the
+  // A listener that sets window.components.breakpoints runs a nested recompute, which notifies the
   // newer snapshot itself: stop here so no one is handed the stale one after it (review V-19 #1).
   dispatchToListeners(channel, snapshot, LISTENER_LOG, () => current !== snapshot);
 }
@@ -578,43 +583,89 @@ function subscribe(channel: Set<EnvironmentListener>, listener: EnvironmentListe
   return unsubscribe;
 }
 
-/**
- * Redefine the breakpoint buckets used to resolve {@link EnvironmentSnapshot.breakpoint}.
- * Keys are names, values are inclusive max widths in px (use `Infinity` for the
- * largest bucket). Applies globally and immediately re-notifies active
- * subscribers if the resolved breakpoint changed. Defaults:
- * `{ mobile: 768, tablet: 1024, desktop: Infinity }`, with the `mobile` / `tablet`
- * lines taken from the `--base-breakpoint-mobile` / `--base-breakpoint-tablet`
- * tokens when the page defines them. An explicit call here always wins over the
- * tokens. Page-wide across every copy of core: the table is shared on `globalThis` and
- * the other copies hear {@link BREAKPOINTS_CHANGE_EVENT}.
- */
-export function configureBreakpoints(map: BreakpointMap): void {
-  const state = breakpointState();
-  state.isSettled = true;
-  state.breakpoints = sortBreakpoints(map);
+// ── page settings: window.components.os / .breakpoints ───────────────────────
+
+const OS_VALUES: readonly PageOS[] = ['auto', 'windows', 'macos', 'linux', 'ios', 'android'];
+
+/** Recompute here and tell the other copies of core (they cache their own snapshot). */
+function announce(eventName: string): void {
   if (subscriberCount() > 0) recompute();
   if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
-    document.dispatchEvent(new CustomEvent(BREAKPOINTS_CHANGE_EVENT, { detail: { source: COPY_ID } }));
+    document.dispatchEvent(new CustomEvent(eventName, { detail: { source: COPY_ID } }));
   }
 }
 
 /**
- * Set the page's OS family (`os`, `isApple`, `isAndroid` in every snapshot) instead of
- * detecting it — for an app or a test run that knows better than the UA hint (an
- * embedded browser, a WebKit test run on Windows). It decides how `Mod` shortcuts resolve
- * and how shortcuts are labelled (`⌘K` vs `Ctrl+K`). `null` goes back to detection.
- * Page-wide across every copy of core (shared on `globalThis`; the other copies hear
- * {@link OS_CHANGE_EVENT}); active subscribers are re-notified when the OS changes. Call it
- * before the components render: a shortcut label already on screen updates on its next render.
+ * `window.components.os = 'windows' | 'macos' | 'linux' | 'ios' | 'android' | 'auto'`: the page's
+ * OS family (`os`, `isApple`, `isAndroid` in every snapshot) instead of detection — how `Mod`
+ * shortcuts resolve and how shortcuts are labelled (`⌘K` vs `Ctrl+K`). `'auto'` / `null` = detect.
  */
-export function configureOS(os: OS | null): void {
-  osState().os = os;
-  if (subscriberCount() > 0) recompute();
-  if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
-    document.dispatchEvent(new CustomEvent(OS_CHANGE_EVENT, { detail: { source: COPY_ID } }));
+function setPageOS(value: unknown): void {
+  const next = value == null ? 'auto' : value;
+  if (!OS_VALUES.includes(next as PageOS)) {
+    coreLog(null, 'INIT', 'ELEMENT').warn(`window.components.os must be one of ${OS_VALUES.join(' | ')} — ignored`, value);
+    return;
+  }
+  const os = next === 'auto' ? null : (next as OS);
+  const state = osState();
+  if (state.os === os) return;
+  state.os = os;
+  announce(OS_CHANGE_EVENT);
+}
+
+/** A breakpoint map: named lines, each a positive width in px or `Infinity`. */
+function isBreakpointMap(value: unknown): value is BreakpointMap {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const widths = Object.values(value);
+  return widths.length > 0 && widths.every((w) => typeof w === 'number' && w > 0 && !Number.isNaN(w));
+}
+
+/**
+ * `window.components.breakpoints = { mobile: 640, tablet: 1100, desktop: Infinity }`: the width
+ * buckets of {@link EnvironmentSnapshot.breakpoint} (inclusive max widths in px, `Infinity` for
+ * the largest). Always wins over the `--base-breakpoint-*` tokens; `null` goes back to them (or
+ * to the defaults `{ mobile: 768, tablet: 1024, desktop: Infinity }`).
+ */
+function setPageBreakpoints(value: unknown): void {
+  const state = breakpointState();
+  if (value == null) {
+    if (state.pageMap == null) return;
+    state.pageMap = null;
+    state.breakpoints = sortBreakpoints(DEFAULT_BREAKPOINTS);
+    state.isSettled = false; // the next snapshot reads the tokens again
+  } else if (isBreakpointMap(value)) {
+    state.pageMap = { ...value };
+    state.breakpoints = sortBreakpoints(value);
+    state.isSettled = true;
+  } else {
+    coreLog(null, 'INIT', 'ELEMENT').warn(
+      'window.components.breakpoints must map names to max widths in px ({ mobile: 768, tablet: 1024, desktop: Infinity }) or be null — ignored',
+      value,
+    );
+    return;
+  }
+  announce(BREAKPOINTS_CHANGE_EVENT);
+}
+
+/** Adopting a pre-set value runs the setter, which recomputes, which publishes again. */
+let isPublishing = false;
+
+/**
+ * Publish `window.components.os` and `window.components.breakpoints` (non-enumerable accessors,
+ * SPEC §12.9). A value the page assigned before core loaded is adopted. Idempotent; SSR-safe.
+ */
+export function publishEnvironmentSettings(): void {
+  if (isPublishing) return;
+  isPublishing = true;
+  try {
+    publishPageSetting('os', { get: () => osState().os ?? 'auto', set: setPageOS });
+    publishPageSetting('breakpoints', { get: () => breakpointState().pageMap ?? null, set: setPageBreakpoints });
+  } finally {
+    isPublishing = false;
   }
 }
+
+publishEnvironmentSettings();
 
 // ── device classification (capability, not width) ──────────────────────────
 
@@ -683,6 +734,7 @@ export function __resetEnvironment(): void {
   const state = breakpointState();
   state.breakpoints = sortBreakpoints(DEFAULT_BREAKPOINTS);
   state.isSettled = false;
+  state.pageMap = null;
   osCache = undefined;
   osState().os = null;
 }

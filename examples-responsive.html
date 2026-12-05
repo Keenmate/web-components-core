@@ -22,7 +22,7 @@
                 <code>env.breakpoint</code> is the plain window-width bucket: <code>mobile ≤ 768</code>,
                 <code>tablet ≤ 1024</code>, then <code>desktop</code> — lines taken once from the
                 <code>--base-breakpoint-mobile</code> / <code>--base-breakpoint-tablet</code> tokens when the page defines
-                them, and <code>configureBreakpoints()</code> always wins over the tokens.
+                them, and <code>window.components.breakpoints</code> always wins over the tokens.
                 Two channels deliver changes: <code>observeEnvironment</code> (<strong>discrete</strong> — fires only when
                 a category flips: breakpoint, orientation, pointer / hover, device class) and <code>observeViewport</code>
                 (<strong>continuous</strong> — raw size changes, throttled to about one call per 30&nbsp;ms). Drag the
@@ -45,7 +45,7 @@
                         </div>
                     </div>
                 </div>
-                <label class="demo-label mt-1">Breakpoint lines (<code>configureBreakpoints</code> — global, affects every section)</label>
+                <label class="demo-label mt-1">Breakpoint lines (<code>window.components.breakpoints</code> — global, affects every section)</label>
                 <div class="controls">
                     <label>mobile ≤ <input type="number" id="bp-mobile"> px</label>
                     <label>tablet ≤ <input type="number" id="bp-tablet"> px</label>
@@ -66,14 +66,15 @@
                     A desktop window narrowed to 700 px is the opposite: <code>desktop</code> device, <code>mobile</code> bucket.
                 </div>
             </div>
-            <div class="code-block" data-language="js"><pre><code>import { getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints } from '@keenmate/web-components-core';
+            <div class="code-block" data-language="js"><pre><code>import { getEnvironment, observeEnvironment, observeViewport, classifyDevice } from '@keenmate/web-components-core';
 
 const env = getEnvironment();          // { pointer, canHover, isTouchPrimary, orientation, viewportWidth, screenShortSide, breakpoint, os, … }
 classifyDevice(env);                   // 'mobile' | 'tablet' | 'desktop'
 
 const offDiscrete   = observeEnvironment((env) =&gt; …, { shouldFireImmediately: false }); // category flips only
 const offContinuous = observeViewport((env) =&gt; …,    { shouldFireImmediately: false }); // every size change, ≈30 ms throttle
-configureBreakpoints({ mobile: 640, tablet: 1100, desktop: Infinity });                  // global, beats the tokens</code></pre></div>
+window.components.breakpoints = { mobile: 640, tablet: 1100, desktop: Infinity };        // global, beats the tokens (null = back to them)
+window.components.os = 'windows';                                                        // instead of detection ('auto' = detect)</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -431,7 +432,8 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
                     <tr><td><code>observeEnvironment(cb, { shouldFireImmediately? })</code></td><td>Discrete channel — category flips only. Returns the unsubscribe. <code>BlissElement</code> hook: <code>environmentChanged(env)</code>.</td></tr>
                     <tr><td><code>observeViewport(cb, opts)</code></td><td>Continuous channel — size changes, throttled ≈30 ms (leading + trailing). Hook: <code>viewportChanged(env)</code>.</td></tr>
                     <tr><td><code>sizeChanged(size)</code> · <code>observeElementSize(el, cb, opts)</code></td><td>The element's border-box <strong>layout</strong> size (transforms not applied), via one shared <code>ResizeObserver</code>; deduped. <code>opts</code>: <code>shouldFireImmediately</code> (default <code>true</code>), <code>throttleMs</code> (default 30, <code>0</code> = off). The hook is override-gated (RS06).</td></tr>
-                    <tr><td><code>configureBreakpoints(map)</code></td><td>Redefine the width buckets globally (beats the <code>--base-breakpoint-*</code> tokens). Default <code>{ mobile: 768, tablet: 1024, desktop: Infinity }</code>. Page-wide across every bundled copy of core: it fires <code>BREAKPOINTS_CHANGE_EVENT</code> (<code>'km-breakpoints-change'</code>) on <code>document</code> so the other copies recompute.</td></tr>
+                    <tr><td><code>window.components.breakpoints</code></td><td>Page setting: the width buckets for every component (beats the <code>--base-breakpoint-*</code> tokens; <code>null</code> = back to them). Default <code>{ mobile: 768, tablet: 1024, desktop: Infinity }</code>. Every bundled copy of core follows it.</td></tr>
+                    <tr><td><code>window.components.os</code></td><td>Page setting: <code>'windows' | 'macos' | 'linux' | 'ios' | 'android'</code> instead of detection (<code>'auto'</code>, the default). Decides <code>os</code> / <code>isApple</code> / <code>isAndroid</code>, so how <code>Mod</code> shortcuts resolve and how they're labelled.</td></tr>
                     <tr><td><code>classifyDevice(env)</code></td><td><code>'mobile' | 'tablet' | 'desktop'</code> — not touch-primary → desktop; else <code>min(viewportWidth, screenShortSide)</code> &lt; <code>TABLET_MIN_SHORT_SIDE</code> (600) → mobile, else tablet. Without a screen size it uses the shorter viewport side.</td></tr>
                     <tr><td><code>resolvePresentation(mode, env, map?)</code></td><td>Forced mode as-is; <code>auto</code> → <code>map[deviceClass] ?? DEFAULT_PRESENTATION_MAP[deviceClass]</code>.</td></tr>
                     <tr><td><code>createPresentationContext(presentation)</code></td><td>Builds a <code>PresentationContext</code> — <code>{ presentation, isFullscreen, isModal }</code> — to spread into a render callback's context, so a custom renderer can adapt to how the panel is shown.</td></tr>
@@ -458,7 +460,7 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
 
     <script type="module">
         import {
-            getEnvironment, observeEnvironment, observeViewport, classifyDevice, configureBreakpoints,
+            getEnvironment, observeEnvironment, observeViewport, classifyDevice,
             TABLET_MIN_SHORT_SIDE, resolvePresentation, escapeHtml, resolveContainerSize, createElementSizeObserver,
         } from '/src/index.ts';
         import '/examples-responsive-card.ts';
@@ -589,7 +591,7 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
             lines = next;
             $('bp-mobile').value = lines.mobile;
             $('bp-tablet').value = lines.tablet;
-            configureBreakpoints({ mobile: lines.mobile, tablet: lines.tablet, desktop: Infinity });
+            window.components.breakpoints = { mobile: lines.mobile, tablet: lines.tablet, desktop: Infinity };
             renderEnv(); renderSim(); renderPresentation(); renderMapReadout();
         };
         $('bp-apply').addEventListener('click', () => applyLines({ mobile: Number($('bp-mobile').value), tablet: Number($('bp-tablet').value) }));

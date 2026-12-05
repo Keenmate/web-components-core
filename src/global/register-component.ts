@@ -21,6 +21,7 @@ import { publishPageLogging, type PageLoggingControls } from '../logging/global-
 import { publishLoaderHook, type RenderLoadingCallback } from '../dom/render-loader.js';
 import { publishIconHook, type RenderIconCallback } from '../dom/render-icon.js';
 import { publishMotionHook, type Motion } from '../environment/motion.js';
+import { publishEnvironmentSettings, type BreakpointMap, type PageOS } from '../environment/environment.js';
 import { publishLocaleHooks, type PageLocale, type PageSecurity } from '../locale/page-locale.js';
 import { getInstances } from './instances.js';
 import {
@@ -129,6 +130,16 @@ export type ComponentsRegistry = Record<string, RegisteredComponent | undefined>
    * Assigning replaces it. Non-enumerable.
    */
   icons?: Readonly<Record<string, string>>;
+  /**
+   * Page-wide OS family (SPEC §12.9) instead of detection: how `Mod` shortcuts resolve and how shortcuts are
+   * labelled (`⌘K` vs `Ctrl+K`). `'auto'` (default) / `null` = detect. Non-enumerable.
+   */
+  os?: PageOS | null;
+  /**
+   * Page-wide width buckets of `env.breakpoint` (SPEC §12.9): names → inclusive max widths in px (`Infinity` for the
+   * largest). Wins over the `--base-breakpoint-*` tokens; `null` (default) = the tokens / the defaults. Non-enumerable.
+   */
+  breakpoints?: BreakpointMap | null;
   /** Page-wide motion level (SPEC §12.16) for every component whose own `motion` is `auto`. Non-enumerable. */
   motion?: Motion;
   /** Page-wide locale, settings, the flat `labels` dictionary and `translateCallback` (SPEC §12.24). Non-enumerable; assigning replaces it. */
@@ -227,6 +238,7 @@ export function registerComponent<T extends HTMLElement = HTMLElement>(
     publishLoaderHook();
     publishIconHook();
     publishMotionHook();
+    publishEnvironmentSettings();
     publishLocaleHooks();
     publishResponsiveHooks();
   } else {
