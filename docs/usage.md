@@ -932,6 +932,16 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
 #trip          { --base-container-narrow: 600px; }   /* one component */
 ```
 
+A line of your own, without moving the shared ones: a key `'<N'` applies while the component is narrower than
+N px, `'>=N'` from N px up (the CSS container-query comparisons).
+
+```html
+<web-multiselect responsive='{"container":{"<360":{"badgesDisplayMode":"count"}}}'>
+```
+
+Every matching key applies: the named bucket first, then the `<` keys from the largest N to the smallest, then
+the `>=` keys from the smallest to the largest — the tightest wins. Any other key warns and is ignored.
+
 It switches live when the box crosses a line (the window doesn't have to change). A callback gets
 `ctx.container` and `ctx.width`. Use it for structural changes (the month count, a panel shown or not);
 restyling stays in CSS `@container`. No component has its own width-threshold input.

@@ -9,6 +9,7 @@
  * window.components.responsiveCallback = (ctx) => (ctx.env.orientation === 'landscape' ? { … } : undefined);
  * window.components['web-multiselect'].responsive = { breakpoint: { tablet: { presentation: 'modal' } } };
  * window.components['web-daterangepicker'].responsive = { container: { narrow: { months: 1 } } };   // its own width
+ * window.components['web-multiselect'].responsive = { container: { '<360': { badgesDisplayMode: 'count' } } };   // own width, any line
  * el.responsive = { device: { tablet: { presentation: 'floating' } } };   // also <x responsive='{"device":{"tablet":{…}}}'>
  * el.responsiveCallback = (ctx) => ({ … });
  * ```
@@ -30,8 +31,11 @@ import type { InputDef } from '../inputs/types.js';
 /**
  * The declarative form of a responsive rule — partial configs on three explicit axes:
  * - `breakpoint` — keyed by `env.breakpoint` (WINDOW-width buckets, 768 / 1024 lines);
- * - `container` — keyed by the component's OWN width (`narrow` / `medium` / `wide`, lines from
- *   `--base-container-narrow` / `-medium` read at the element, 480 / 768 by default);
+ * - `container` — keyed by the component's OWN width: a named bucket (`narrow` / `medium` / `wide`, lines from
+ *   `--base-container-narrow` / `-medium` read at the element, 480 / 768 by default) or a width in px —
+ *   `'<N'` while narrower than N, `'>=N'` from N up (CSS container-query comparisons). Every matching key
+ *   applies: the named bucket first, then the `<` keys from the largest N to the smallest, then the `>=` keys
+ *   from the smallest to the largest (so the tightest wins);
  * - `device` — keyed by `classifyDevice(env)` (capability first, then the short side).
  *
  * Within one map the `breakpoint` entry applies first, then `container`, then `device`
@@ -41,8 +45,57 @@ import type { InputDef } from '../inputs/types.js';
 export type ResponsiveMap<C = Record<string, unknown>> = {
   device?: Partial<Record<DeviceClass, Partial<C> | null>>;
   breakpoint?: Partial<Record<string, Partial<C> | null>>;
-  container?: Partial<Record<ContainerSize, Partial<C> | null>>;
+  container?: Partial<Record<ContainerKey, Partial<C> | null>>;
 };
+
+/** A `container` key: a named bucket, or the element's own width against N px (`'<360'`, `'>=900'`). */
+export type ContainerKey = ContainerSize | `<${number}` | `>=${number}`;
+
+/** A parsed px `container` key. */
+interface ContainerWidthKey {
+  op: '<' | '>=';
+  px: number;
+}
+
+const CONTAINER_NAMES: ReadonlySet<string> = new Set(['narrow', 'medium', 'wide']);
+const CONTAINER_WIDTH_KEY = /^(<|>=)\s*(\d+(?:\.\d+)?)(?:px)?$/;
+
+/** `'<360'` → `{ op: '<', px: 360 }`; a named bucket or anything else → `null`. */
+export function parseContainerWidthKey(key: string): ContainerWidthKey | null {
+  const m = CONTAINER_WIDTH_KEY.exec(key.trim());
+  if (!m) return null;
+  const px = Number(m[2]);
+  return px > 0 ? { op: m[1] as ContainerWidthKey['op'], px } : null;
+}
+
+/** Does `width` match a px key? */
+function matchesWidthKey(key: ContainerWidthKey, width: number): boolean {
+  return key.op === '<' ? width < key.px : width >= key.px;
+}
+
+/**
+ * The px lines the `container` entries of these maps use, sorted. The element re-runs its rules when its width
+ * crosses one ({@link containerBand}); `<N` and `>=N` flip at the same N.
+ */
+export function collectContainerLines(...maps: (ResponsiveMap | null | undefined)[]): number[] {
+  const lines = new Set<number>();
+  for (const map of maps) {
+    const entries = map && typeof map === 'object' ? map.container : undefined;
+    if (!isResponsiveMap(entries)) continue;
+    for (const key of Object.keys(entries)) {
+      const parsed = parseContainerWidthKey(key);
+      if (parsed) lines.add(parsed.px);
+    }
+  }
+  return [...lines].sort((a, b) => a - b);
+}
+
+/** How many of `lines` `width` has reached — with the named bucket, what the `container` keys depend on. */
+export function containerBand(width: number, lines: readonly number[]): number {
+  let band = 0;
+  for (const line of lines) if (width >= line) band++;
+  return band;
+}
 
 /** The top-level keys of a {@link ResponsiveMap}. */
 export type ResponsiveMapAxis = 'device' | 'breakpoint' | 'container';
@@ -50,8 +103,8 @@ export type ResponsiveMapAxis = 'device' | 'breakpoint' | 'container';
 /** Allowed top-level keys of a {@link ResponsiveMap}, in merge order (later wins). */
 export const RESPONSIVE_MAP_AXES: readonly ResponsiveMapAxis[] = ['breakpoint', 'container', 'device'];
 
-/** The key per axis for one evaluation (what the element is right now). */
-export type ResponsiveKeys = Record<ResponsiveMapAxis, string>;
+/** The key per axis for one evaluation (what the element is right now), plus its own width for the px `container` keys. */
+export type ResponsiveKeys = Record<ResponsiveMapAxis, string> & { width?: number };
 
 /** Does any of these maps use the `container` axis (so the element has to watch its own width)? */
 export function usesContainerAxis(...maps: (ResponsiveMap | null | undefined)[]): boolean {
@@ -66,7 +119,7 @@ export interface ResponsiveContext<C = Record<string, unknown>> {
   deviceClass: DeviceClass;
   /** `env.breakpoint` — the window-width bucket (from `--base-breakpoint-*` / `window.components.breakpoints`). */
   breakpoint: string;
-  /** The component's own width bucket (`--base-container-*` lines at the element). */
+  /** The component's own width bucket (`--base-container-*` lines at the element); the px keys match against `width`. */
   container: ContainerSize;
   /** The component's own border-box width, in px. */
   width: number;
@@ -420,7 +473,7 @@ export function mergeResponsiveMap(
   const unknown = Object.keys(map).filter((key) => !(RESPONSIVE_MAP_AXES as readonly string[]).includes(key));
   if (unknown.length > 0) {
     ctx.warn(
-      `${label}: unknown top-level key(s) ${unknown.map((k) => `"${k}"`).join(', ')} ignored — a responsive map is { device?: { <deviceClass>: {…} }, breakpoint?: { <breakpoint>: {…} }, container?: { narrow | medium | wide: {…} } }`,
+      `${label}: unknown top-level key(s) ${unknown.map((k) => `"${k}"`).join(', ')} ignored — a responsive map is { device?: { <deviceClass>: {…} }, breakpoint?: { <breakpoint>: {…} }, container?: { narrow | medium | wide | '<N' | '>=N': {…} } }`,
     );
   }
   let isNull = false;
@@ -432,7 +485,46 @@ export function mergeResponsiveMap(
       ctx.warn(`${label}.${axis} must be an object; ignored`, entries);
       continue;
     }
+    if (axis === 'container') {
+      if (mergeContainerEntries(ctx, entries as Record<string, unknown>, key, keys.width, label, out, isGlobal)) isNull = true;
+      continue;
+    }
     if (mergeResponsiveRule(ctx, (entries as Record<string, unknown>)[key], `${label}.${axis}.${key}`, out, isGlobal)) isNull = true;
+  }
+  return isNull;
+}
+
+/**
+ * {@link mergeResponsiveMap}, the `container` axis: the named bucket's entry, then every matching px key — `<N` from
+ * the largest N to the smallest, then `>=N` from the smallest to the largest (the tightest wins). A key that is
+ * neither warns and is ignored.
+ */
+function mergeContainerEntries(
+  ctx: ResponsiveMergeContext,
+  entries: Record<string, unknown>,
+  bucket: string,
+  width: number | undefined,
+  label: string,
+  out: Record<string, unknown>,
+  isGlobal: boolean,
+): boolean {
+  let isNull = mergeResponsiveRule(ctx, entries[bucket], `${label}.container.${bucket}`, out, isGlobal);
+  const below: [string, ContainerWidthKey][] = [];
+  const above: [string, ContainerWidthKey][] = [];
+  for (const key of Object.keys(entries)) {
+    if (CONTAINER_NAMES.has(key)) continue;
+    const parsed = parseContainerWidthKey(key);
+    if (!parsed) {
+      ctx.warn(`${label}.container: unknown key "${key}" ignored — use narrow | medium | wide, '<N' or '>=N' (px)`);
+      continue;
+    }
+    if (width === undefined || !matchesWidthKey(parsed, width)) continue;
+    (parsed.op === '<' ? below : above).push([key, parsed]);
+  }
+  below.sort((a, b) => b[1].px - a[1].px);
+  above.sort((a, b) => a[1].px - b[1].px);
+  for (const [key] of [...below, ...above]) {
+    if (mergeResponsiveRule(ctx, entries[key], `${label}.container.${key}`, out, isGlobal)) isNull = true;
   }
   return isNull;
 }

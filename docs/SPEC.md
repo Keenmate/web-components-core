@@ -737,7 +737,7 @@ Types (main entry): `ResponsiveMap<C>`, `ResponsiveMapAxis` (`'device' | 'breakp
 type ResponsiveMap<C> = {
   device?:     Partial<Record<DeviceClass, Partial<C> | null>>;  // classifyDevice: capability first, then short side
   breakpoint?: Partial<Record<string, Partial<C> | null>>;       // env.breakpoint: window-width buckets (768 / 1024 lines)
-  container?:  Partial<Record<ContainerSize, Partial<C> | null>>; // the component's OWN width: narrow | medium | wide
+  container?:  Partial<Record<ContainerKey, Partial<C> | null>>;  // the component's OWN width: narrow | medium | wide | '<N' | '>=N'
 };
 ```
 
@@ -753,7 +753,15 @@ type ResponsiveMap<C> = {
   section, one element; no JS configuration. The element watches its own size (`observeElementSize`, shared
   observer) only while a rule uses the axis or a callback layer applies; a map re-runs when the bucket
   changes, a callback on every (throttled) width change (`ctx.width`). Structural changes only — restyling
-  stays in CSS `@container`. Replaces per-component width thresholds (web-daterangepicker `compact-below`).
+  stays in CSS `@container`. Replaces per-component width thresholds (web-daterangepicker `compact-below`,
+  web-multiselect `collapse-badges-below`).
+- **px keys (decided 2026-12-01):** next to the named buckets, a `container` key may be a width of its own —
+  `'<N'` (own width < N px) or `'>=N'` (≥ N px), the CSS container-query comparisons (`px` suffix and spaces
+  allowed: `'>= 900px'`). It doesn't move the shared lines, so other rules on the element are unaffected. Every
+  matching key applies: the named bucket's entry first, then the `<` keys from the largest N to the smallest,
+  then the `>=` keys from the smallest to the largest (the tightest wins). A map re-runs when the width crosses
+  one of the N its maps use (`collectContainerLines` / `containerBand`). Any other key (`'<=360'`, `'<0'`,
+  `'wider'`) warns and is ignored. Type `ContainerKey`.
 - Within one map the **breakpoint entry applies first, then container, then the device entry** —
   a later axis wins on the same key. Then that level's callback over the map (the
   precedence order below is unchanged).

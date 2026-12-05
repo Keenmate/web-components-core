@@ -345,6 +345,20 @@ el.responsiveCallback = (ctx) =&gt; { show(ctx.config); return undefined; };  //
             <div class="code-block" data-language="css"><pre><code>:root          { --base-container-narrow: 400px; }   /* the whole page */
 aside.filters  { --base-container-narrow: 360px; }   /* components in this sidebar */
 #trip          { --base-container-narrow: 600px; }   /* one component */</code></pre></div>
+            <p>
+                A line of your own, without moving the shared ones: a key <code>'&lt;N'</code> applies while the component
+                is narrower than N px, <code>'&gt;=N'</code> from N px up. This picker drops its Today button under 360px
+                and shows 3 months from 700px — drag the corner:
+            </p>
+            <div id="rs07-px-box" class="resize-frame" style="--kmwc-resize-frame-width: 420px">
+                <core-demo-rs-picker id="rs07-d"
+                    responsive='{"container":{"&lt;360":{"isTodayButtonVisible":false},"&gt;=700":{"months":3}}}'></core-demo-rs-picker>
+            </div>
+            <div class="code-block" data-language="html"><pre><code>&lt;picker responsive='{"container":{"&lt;360":{"isTodayButtonVisible":false},"&gt;=700":{"months":3}}}'&gt;</code></pre></div>
+            <p class="muted">
+                Every matching key applies: the named bucket first, then the <code>&lt;</code> keys from the largest N
+                to the smallest, then the <code>&gt;=</code> keys from the smallest to the largest — the tightest wins.
+            </p>
             <p class="muted">
                 Order inside one map: <code>breakpoint</code> (the window) → <code>container</code> (its own width) →
                 <code>device</code> — a later axis wins on the same key. A <code>responsiveCallback</code> gets

@@ -4,8 +4,11 @@ import type { InputDef } from '../inputs/types.js';
 import {
   isResponsiveCallbackSetting,
   isResponsiveMapSetting,
+  collectContainerLines,
+  containerBand,
   mergeResponsiveMap,
   mergeResponsiveRule,
+  parseContainerWidthKey,
   type ResponsiveMergeContext,
 } from './responsive.js';
 
@@ -109,6 +112,46 @@ describe('mergeResponsiveMap', () => {
       out,
     );
     expect(out).toEqual({ layout: 'grid', columns: 4 });
+  });
+
+  it("container px keys: '<N' / '>=N' against the own width; named first, then < largest→smallest, then >= smallest→largest", () => {
+    const { ctx, warnings } = context();
+    const map = {
+      container: {
+        '>=200': { label: 'ge200' },
+        '<600': { layout: 'list', columns: 6, label: 'lt600' },
+        '<360': { columns: 1 },
+        narrow: { layout: 'grid', columns: 9, label: 'narrow' },
+        '>=100px': { label: 'ge100' },
+        '<0': { columns: 2 },
+        wider: { columns: 3 },
+      },
+    } as never;
+    const at = (width: number, container: string) => {
+      const out: Record<string, unknown> = {};
+      mergeResponsiveMap(ctx, map, { device: 'desktop', breakpoint: 'desktop', container, width }, 'map', out);
+      return out;
+    };
+    // 300: narrow, then <600, then <360 (tightest), then >=100, then >=200 (tightest).
+    expect(at(300, 'narrow')).toEqual({ layout: 'list', columns: 1, label: 'ge200' });
+    // 400: narrow, <600 only, >=100, >=200.
+    expect(at(400, 'narrow')).toEqual({ layout: 'list', columns: 6, label: 'ge200' });
+    // 700: medium (no entry), no < key matches.
+    expect(at(700, 'medium')).toEqual({ label: 'ge200' });
+    expect(warnings.filter((w) => w.includes('unknown key'))).toEqual(
+      expect.arrayContaining([expect.stringContaining('"<0"'), expect.stringContaining('"wider"')]),
+    );
+  });
+
+  it('container px key helpers: parse, the lines a map uses, the band a width reached', () => {
+    expect(parseContainerWidthKey('<360')).toEqual({ op: '<', px: 360 });
+    expect(parseContainerWidthKey('>= 900px')).toEqual({ op: '>=', px: 900 });
+    expect(parseContainerWidthKey('narrow')).toBeNull();
+    expect(parseContainerWidthKey('<=360')).toBeNull();
+    expect(parseContainerWidthKey('<0')).toBeNull();
+    const lines = collectContainerLines({ container: { '<360': {}, '>=900': {}, narrow: {} } }, null, { container: { '>=360': {} } });
+    expect(lines).toEqual([360, 900]);
+    expect([containerBand(359, lines), containerBand(360, lines), containerBand(899, lines), containerBand(900, lines)]).toEqual([0, 1, 1, 2]);
   });
 
   it('warns about unknown top-level keys and a non-object axis; a null entry opts out', () => {

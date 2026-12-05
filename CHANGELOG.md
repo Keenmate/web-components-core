@@ -24,6 +24,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   of core follows it (`km-os-change`); a change re-notifies `environmentChanged()` (`os` is now part of the discrete
   equality). Reset by `resetPageState()`.
 
+- Responsive rules (SPEC §6.7): a `container` key may be a width of its own — `'<N'` (the element's own width is
+  under N px) or `'>=N'` (N px and up), next to `narrow` / `medium` / `wide` and without moving the shared
+  `--base-container-*` lines: `responsive='{"container":{"<360":{"badgesDisplayMode":"count"}}}'`. Every matching
+  key applies — the named bucket first, then the `<` keys from the largest N to the smallest, then the `>=` keys
+  from the smallest to the largest (the tightest wins); the element re-runs its rules when its width crosses one of
+  the lines its maps use. Any other key warns and is ignored. New type `ContainerKey`. A component's own width
+  threshold (web-multiselect `collapse-badges-below`, web-daterangepicker `compact-below`) is one key now.
+
 ### Changed — BREAKING (page settings are `window.components.*`, no aliases)
 
 - `configureBreakpoints(map)` → `window.components.breakpoints = map` (`null` = back to the `--base-breakpoint-*`

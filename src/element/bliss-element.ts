@@ -92,6 +92,8 @@ import {
   isResponsiveMapSetting,
   mergeResponsiveMap,
   usesContainerAxis,
+  collectContainerLines,
+  containerBand,
   mergeResponsiveRule,
   onResponsiveChange,
   readPageRules,
@@ -304,6 +306,9 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
   #containerWidth = Number.NaN;
   /** The container bucket the rules were last evaluated with. */
   #containerSize?: ContainerSize;
+  /** The px `container` lines the rules use, and how many of them the width had reached at that evaluation. */
+  #containerLines: number[] = [];
+  #containerBand = 0;
   /** Responsive warnings already logged (each once per element). */
   #responsiveWarned?: Set<string>;
   readonly #byConfigKey = new Map<string, InputDef>();
@@ -2511,7 +2516,9 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
       const width = this.#containerWidth;
       const container = resolveContainerSize(this, width);
       this.#containerSize = container;
-      const keys = { breakpoint: env.breakpoint, container, device: deviceClass };
+      this.#containerLines = collectContainerLines(this.#responsiveMap, page.globalMap, page.tagMap);
+      this.#containerBand = containerBand(width, this.#containerLines);
+      const keys = { breakpoint: env.breakpoint, container, device: deviceClass, width };
       const ctx: ResponsiveContext = {
         env,
         deviceClass,
@@ -2577,15 +2584,21 @@ export abstract class BlissElement<TEvents extends EventMap = EventMap, TControl
    */
   #reconcileResponsiveEnv(hasAny: boolean, hasCallback: boolean, usesWidth: boolean): void {
     const isLive = this.isConnected && !this.#isDestroyed;
-    // Own width (the `container` axis, and a callback's ctx.width): re-run when the bucket changes,
-    // or on every (throttled) width change while a callback layer applies.
+    // Own width (the `container` axis, and a callback's ctx.width): re-run when the bucket changes or the width
+    // crosses a px `container` line, or on every (throttled) width change while a callback layer applies.
     if (usesWidth && hasAny && isLive) {
       this.#responsiveSizeUnsub ??= observeElementSize(
         this,
         (size) => {
           this.#containerWidth = size.width;
           const hasCallbackNow = !!this.#responsiveCallback || !!readPageRules(this.localName).globalCallback || !!readPageRules(this.localName).tagCallback;
-          if (hasCallbackNow || resolveContainerSize(this, size.width) !== this.#containerSize) this.#refreshResponsive();
+          if (
+            hasCallbackNow ||
+            resolveContainerSize(this, size.width) !== this.#containerSize ||
+            containerBand(size.width, this.#containerLines) !== this.#containerBand
+          ) {
+            this.#refreshResponsive();
+          }
         },
         { shouldFireImmediately: false },
       );

@@ -369,6 +369,20 @@ test.describe('container axis (own width)', () => {
     await expect.poll(() => cfg(page)).toEqual({ layout: 'stack', columns: 4, presentation: 'modal' });
   });
 
+  test("px keys '<N' / '>=N': any line on the element's own width, re-run live when the box crosses one", async ({ page }) => {
+    await page.setViewportSize({ width: 1400, height: 900 });
+    await open(page, RESP);
+    // 360 and 600 sit inside the named buckets (narrow < 480 ≤ medium < 768): only a px line can flip them.
+    await boxed(page, { container: { '<360': { layout: 'stack', columns: 1 }, '>=600': { columns: 5 } } }, 300);
+    await expect.poll(() => cfg(page)).toEqual({ layout: 'stack', columns: 1, presentation: 'floating' });
+    await resize(page, 400); // still narrow — the <360 key stops matching
+    await expect.poll(() => cfg(page)).toEqual({ layout: 'grid', columns: 3, presentation: 'floating' });
+    await resize(page, 650); // still medium — the >=600 key starts matching
+    await expect.poll(() => cfg(page)).toEqual({ layout: 'grid', columns: 5, presentation: 'floating' });
+    await resize(page, 350);
+    await expect.poll(() => cfg(page)).toEqual({ layout: 'stack', columns: 1, presentation: 'floating' });
+  });
+
   test('the lines are CSS variables read at the element: a section moves them', async ({ page }) => {
     await page.setViewportSize({ width: 1400, height: 900 });
     await open(page, RESP);
