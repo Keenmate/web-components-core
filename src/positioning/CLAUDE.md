@@ -32,7 +32,7 @@ it via that hatch). Tests mock `@floating-ui/dom` (jsdom has no layout).
 
 `createMessage(host, opts)` (`message.ts`, SPEC §12.36): one transient message per component, `inline` (in the
 component's layout, ✕) or `floating` (`anchor()` + freeze, or `--pinned` by `isPinnedCallback`, tap dismisses); a
-string = text, an element = rich; `isDismissible: false` (per show) = no ✕ / no tap; `actions` → `actionCallback` (the component's `runAction`); `announce()`;
+string = text, an element = rich; `isDismissible: false` (per show) = no ✕ / no tap; floating `matchWidth` + width capped to the screen (`maxWidth` cap = the `--<prefix>-message-max-width` var); size vars = the tooltip trio; `actions` → `actionCallback` (the component's `runAction`); `announce()`;
 `animateOut`. Core ships no message CSS — classes `<prefix>__message…` only. Unit `message.test.ts` (anchor mocked).
 
 `createLayer(host, opts)` (`layer.ts`, SPEC §12.29): fixed `div.km-layer` + open shadow root (`LAYER_CSS` in

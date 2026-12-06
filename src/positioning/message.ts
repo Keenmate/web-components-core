@@ -9,6 +9,8 @@
  * - `floating` — anchored to `anchor` (`placement`, default `bottom`; flips once, then pins), or pinned by
  *   CSS (`--pinned`) while `isPinnedCallback()` answers true (a phone sheet covering the page); a tap
  *   dismisses it; auto-hides after 3 s by default.
+ * - Size: the component's CSS (`--<prefix>-message-width` / `-min-width` / `-max-width`, the tooltip trio);
+ *   floating adds `matchWidth` (against the anchor) and a cap to the space on screen. No height option.
  * - `show(…, { isDismissible: false })` — no ✕ / no tap: it leaves only through `hide()`, `autoHideMs` or an action.
  *
  * Content: a string is PLAIN TEXT (escaped); rich content is an `HTMLElement`. Buttons go in `actions`
@@ -25,7 +27,7 @@ import { announce } from '../dom/announce.js';
 import { renderIcon } from '../dom/render-icon.js';
 import { resolveActionItem } from '../actions/resolve.js';
 import type { ActionItem } from '../actions/types.js';
-import type { AnchorHandle, Placement } from './types.js';
+import type { AnchorHandle, MatchWidth, Placement } from './types.js';
 
 /** Every message variant — the status roles of the `--base-*` contract (rulebook C-NC-13). */
 export const MESSAGE_VARIANTS = ['info', 'success', 'warning', 'danger'] as const;
@@ -61,6 +63,14 @@ export interface CreateMessageOptions {
   container?: Element | ShadowRoot | null;
   /** `floating`: the element the message is anchored to (required for `floating`). */
   anchor?: Element | null;
+  /**
+   * `floating`: size the toast against the anchor — `'min'` at least as wide, `'exact'` as wide, `'max'` at most
+   * as wide (`anchor()` `matchWidth`). Default `false` (its own width: `--<prefix>-message-width` / `-min-width` /
+   * `-max-width` in the component's CSS). Either way the width is capped to the space on screen
+   * (`min(var(--<prefix>-message-max-width, 100vw), available)`), so a toast never runs off the viewport. The
+   * max-width var must be a length there (`100vw` = no limit of its own): `none` makes the `min()` invalid.
+   */
+  matchWidth?: MatchWidth;
   /** `floating`: true → pinned by the component's CSS (`--pinned`) instead of anchored. Asked at each show. */
   isPinnedCallback?(): boolean;
   /** `inline`: render a ✕ close button (`<prefix>__message-close`). Label + icon markup asked at each show. */
@@ -195,6 +205,9 @@ export function createMessage(host: HTMLElement, options: CreateMessageOptions):
           shift: 8,
           // Flip once to a side that fits, then pin: a placement with no stable fit would oscillate.
           lockPlacement: 'freeze',
+          matchWidth: options.matchWidth ?? false,
+          // Never wider than the screen allows; the component's max-width var stays the author limit.
+          maxWidth: { padding: 8, cap: `var(--${prefix}-message-max-width, 100vw)` },
         });
       }
       // Next frame: the element is in the DOM and placed, so the opacity transition runs.

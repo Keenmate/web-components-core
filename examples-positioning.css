@@ -91,6 +91,11 @@ tooltip-card:focus-visible {
     background: var(--demo-msg-bg);
     color: var(--kmwc-text-color-1);
     font-size: 0.875rem;
+    box-sizing: border-box;
+    /* The size trio a component declares (--<prefix>-message-width / -min-width / -max-width). */
+    width: var(--demo-message-width);
+    min-width: var(--demo-message-min-width);
+    max-width: var(--demo-message-max-width);
     --demo-msg-color: var(--base-info-color, #1c7ed6);
     --demo-msg-bg: var(--base-info-bg-subtle, #e7f5ff);
 }
@@ -115,6 +120,13 @@ tooltip-card:focus-visible {
 .demo__message-action--danger { border-color: var(--base-danger-color, #e03131); color: var(--base-danger-color, #e03131); }
 .demo__message-close { border: none; background: none; padding: 0 0.25rem; font-size: 1rem; }
 /* Floating: fixed, fades in on --visible, out on --closing (animateOut). */
+/* The size trio's defaults, where the component would declare them on its host. */
+.demo-msg-layer, #ms1-slot {
+    --demo-message-width: auto;
+    --demo-message-min-width: 0;
+    --demo-message-max-width: 28rem;
+}
+#ms1-slot { --demo-message-max-width: 100%; }
 /* The floating demo passes `container: #demo-msg-layer`, so its toasts live there. */
 .demo-msg-layer .demo__message {
     z-index: 1000;

@@ -132,7 +132,12 @@ describe('createMessage', () => {
     message.show('Removed 3 items', { placement: 'top-start' });
     const el = message.element!;
     expect(el.parentElement).toBe(host);
-    expect(anchor).toHaveBeenCalledWith(el, field, expect.objectContaining({ placement: 'top-start', lockPlacement: 'freeze' }));
+    expect(anchor).toHaveBeenCalledWith(el, field, expect.objectContaining({
+      placement: 'top-start',
+      lockPlacement: 'freeze',
+      matchWidth: false,
+      maxWidth: { padding: 8, cap: 'var(--ms-message-max-width, 100vw)' },
+    }));
     await nextFrame();
     expect(el.classList).toContain('ms__message--visible');
     el.click();
@@ -142,6 +147,12 @@ describe('createMessage', () => {
     message.show('Again');
     vi.advanceTimersByTime(3000);
     expect(message.isShown).toBe(false);
+  });
+
+  it('floating matchWidth is passed to anchor()', () => {
+    const message = createMessage(host, { prefix: 'ms', mode: 'floating', anchor: host, container: host, matchWidth: 'min' });
+    message.show('Wide');
+    expect(anchor).toHaveBeenCalledWith(message.element, host, expect.objectContaining({ matchWidth: 'min' }));
   });
 
   it('floating + isPinnedCallback true: pinned class, not anchored', () => {

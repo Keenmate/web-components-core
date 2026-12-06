@@ -67,6 +67,16 @@
                 <code>isPinnedCallback()</code> answers true — web-multiselect's phone sheet is open — it gets
                 <code>--pinned</code> instead, which the component's CSS puts at the bottom of the viewport.
             </p>
+            <div class="note">
+                <div class="note-title">Size</div>
+                The width is the component's CSS — the tooltip trio <code>--&lt;prefix&gt;-message-width</code> /
+                <code>-min-width</code> / <code>-max-width</code> (here <code>--demo-message-*</code>, max 28rem; a length —
+                <code>100vw</code> for no limit of its own, not <code>none</code>, which would switch the screen cap off).
+                <code>matchWidth</code> sizes it against the control (<code>min</code> = at least as wide,
+                <code>exact</code>, <code>max</code> = at most as wide), and a floating toast is always capped to the space
+                on screen — narrow the window with <strong>Show long text</strong> open. No height option: it grows with
+                its text.
+            </div>
             <div class="controls">
                 <label>variant
                     <select id="ms2-variant">
@@ -76,17 +86,27 @@
                 <label>placement <select id="ms2-placement"></select></label>
                 <label>autoHideMs <input type="number" id="ms2-autohide" value="3000" min="0" step="500" size="6"></label>
                 <label><input type="checkbox" id="ms2-dismissible" checked> <code>isDismissible</code> (tap)</label>
+            </div>
+            <div class="controls">
+                <label><code>matchWidth</code>
+                    <select id="ms2-match"><option value="">false</option><option>min</option><option>exact</option><option>max</option></select>
+                </label>
+                <label>field width <input type="range" id="ms2-field-width" min="120" max="600" step="10" value="220"></label>
+                <label><code>--demo-message-width</code> <input type="text" id="ms2-var-width" value="auto" size="6"></label>
+                <label><code>-min-width</code> <input type="text" id="ms2-var-min" value="0" size="6"></label>
+                <label><code>-max-width</code> <input type="text" id="ms2-var-max" value="28rem" size="6"></label>
                 <label><input type="checkbox" id="ms2-pinned"> sheet open (<code>isPinnedCallback</code> → true)</label>
             </div>
             <div class="controls">
                 <button id="ms2-text">Show text</button>
                 <button id="ms2-undo">Show "3 items removed" + Undo</button>
+                <button id="ms2-long">Show long text</button>
                 <button id="ms2-hide" class="btn-outline">hide()</button>
             </div>
             <div class="grid-2 mt-1">
                 <div class="demo-area">
                     <label class="demo-label" for="ms2-field">The control the toast belongs to:</label>
-                    <input id="ms2-field" type="text" value="Apple, Banana, Cherry" readonly>
+                    <input id="ms2-field" type="text" value="Apple, Banana, Cherry" readonly style="inline-size: 220px">
                 </div>
                 <div class="output">
                     <div class="output-label">actionCallback / state log:</div>
@@ -120,6 +140,8 @@ this.#message.show('Some days in your range are unavailable.', {
   placement: 'bottom',                  // floating only
   isDismissible: true,                  // false: no ✕ / no tap — only hide(), autoHideMs or an action
 });
+// Floating size: createMessage(…, { matchWidth: 'min' | 'exact' | 'max' | false }) + always capped to the screen;
+// the rest is CSS: --&lt;prefix&gt;-message-width / -min-width / -max-width (no height option).
 this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#message.destroy();
 
 // Classes: &lt;prefix&gt;__message, --info|success|warning|danger, --visible, --pinned, --closing;
@@ -181,14 +203,31 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
         const placement = document.getElementById('ms2-placement');
         for (const p of PLACEMENTS) placement.add(new Option(p, p, p === 'bottom', p === 'bottom'));
         const field = document.getElementById('ms2-field');
-        const floating = createMessage(field, {
-            prefix: 'demo',
-            mode: 'floating',
-            anchor: field,
-            container: document.getElementById('ms2-layer'),
-            isPinnedCallback: () => document.getElementById('ms2-pinned').checked,
-            actionCallback: (trigger, _event, item) => log2(`actionCallback: data-id="${trigger.dataset.id}" item=${item ? item.text : 'null'}`),
-        });
+        const layer = document.getElementById('ms2-layer');
+        // matchWidth is a createMessage option (per component), so a change re-creates the helper.
+        let floating;
+        const buildFloating = () => {
+            floating?.destroy();
+            floating = createMessage(field, {
+                prefix: 'demo',
+                mode: 'floating',
+                anchor: field,
+                container: layer,
+                matchWidth: value('ms2-match') || false,
+                isPinnedCallback: () => checked('ms2-pinned'),
+                actionCallback: (trigger, _event, item) => log2(`actionCallback: data-id="${trigger.dataset.id}" item=${item ? item.text : 'null'}`),
+            });
+        };
+        buildFloating();
+        document.getElementById('ms2-match').onchange = () => { buildFloating(); log2(`matchWidth: ${value('ms2-match') || 'false'} (show again)`); };
+        document.getElementById('ms2-field-width').oninput = (e) => { field.style.inlineSize = `${e.target.value}px`; };
+        for (const [id, name] of [['ms2-var-width', 'width'], ['ms2-var-min', 'min-width'], ['ms2-var-max', 'max-width']]) {
+            document.getElementById(id).onchange = (e) => { layer.style.setProperty(`--demo-message-${name}`, e.target.value.trim() || 'initial'); log2(`--demo-message-${name}: ${e.target.value} (show again)`); };
+        }
+        const sizeOf = () => {
+            const el = floating.element;
+            return el ? `${Math.round(el.getBoundingClientRect().width)}px wide (field ${Math.round(field.getBoundingClientRect().width)}px)` : '';
+        };
         const opts2 = (extra = {}) => ({
             variant: value('ms2-variant'),
             placement: value('ms2-placement'),
@@ -198,7 +237,12 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
         });
         document.getElementById('ms2-text').onclick = () => {
             floating.show('Only 3 items can be selected.', opts2());
-            log2(`show(text) → pinned: ${floating.element?.classList.contains('demo__message--pinned')}`);
+            requestAnimationFrame(() => requestAnimationFrame(() =>
+                log2(`show(text) → ${sizeOf()}, pinned: ${floating.element?.classList.contains('demo__message--pinned')}`)));
+        };
+        document.getElementById('ms2-long').onclick = () => {
+            floating.show('Only 3 items can be selected in this field. Remove one of the selected fruits first, or ask an administrator to raise the limit for your account — the limit applies to every form that uses this list.', opts2());
+            requestAnimationFrame(() => requestAnimationFrame(() => log2(`show(long text) → ${sizeOf()}`)));
         };
         document.getElementById('ms2-undo').onclick = () => {
             floating.show('3 items removed.', opts2({ actions: [{ id: 'undo', text: 'Undo' }] }));

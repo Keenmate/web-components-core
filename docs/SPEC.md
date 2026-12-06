@@ -3155,6 +3155,11 @@ and all CSS:
 - **announcement** — `announce()`, assertive for `danger` / `warning`;
 - **placement** — inline: appended to `container`; floating: `anchor()` (`placement` default `bottom`,
   `lockPlacement: 'freeze'`), or `--pinned` (the component's CSS) while `isPinnedCallback()` is true;
+- **size** — the component's CSS, the tooltip trio: `--<prefix>-message-width` (default `auto`), `-min-width`,
+  `-max-width`; no height option (a theme may add `-max-height` + `overflow: auto`). Floating adds `matchWidth`
+  (`'min' | 'exact' | 'max' | false` against the anchor, default `false`) and always caps the width to the space on
+  screen: `anchor()` `maxWidth: { padding: 8, cap: 'var(--<prefix>-message-max-width, 100vw)' }` — so that var is a
+  length (`100vw` = no limit of its own), never `none`;
 - **classes** — `<prefix>__message`, `--<variant>`, `--visible` (inline at once, floating the next frame),
   `--pinned`, `--closing` (exit through `animateOut`), parts `-text`, `-actions`, `-action` (`--danger`), `-close`.
 
