@@ -11,7 +11,10 @@
  *   itself invalid (`setFormatError`) and emits `value-format-error`.
  */
 
-export type FormValueFormat = 'json' | 'text' | 'array';
+export type FormValueFormat = (typeof VALUE_FORMATS)[number];
+
+/** Every {@link FormValueFormat}: the value list of a `value-format` input (`toEnum(VALUE_FORMATS, …)`). */
+export const VALUE_FORMATS = ['json', 'text', 'array'] as const;
 
 export interface FormInputs {
   /**

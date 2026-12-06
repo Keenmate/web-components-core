@@ -16,7 +16,14 @@
 import { classifyDevice, type DeviceClass, type EnvironmentSnapshot } from '../environment/environment.js';
 
 /** The author-facing `presentation` attribute values (`auto` = decide from the device). */
-export type Presentation = 'auto' | ResolvedPresentation;
+export type Presentation = (typeof PRESENTATIONS)[number];
+
+/**
+ * Every {@link Presentation}: the value list of a `presentation` input (`toEnum(PRESENTATIONS, …)`).
+ * A component without one of the modes lists its subset typed against it:
+ * `['auto', 'floating', 'fullscreen'] as const satisfies readonly Presentation[]`.
+ */
+export const PRESENTATIONS = ['auto', 'floating', 'modal', 'fullscreen'] as const satisfies readonly ('auto' | ResolvedPresentation)[];
 
 /** A concrete presentation a component renders (what its `setPresentation()` accepts). */
 export type ResolvedPresentation = 'floating' | 'modal' | 'fullscreen';

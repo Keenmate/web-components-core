@@ -12,7 +12,10 @@
  * - `case-insensitive` — ignores case only: `čes` matches `Český`, `ces` does not
  * - `exact` — case- and diacritic-sensitive
  */
-export type SearchBehavior = 'normalized' | 'case-insensitive' | 'exact';
+export type SearchBehavior = (typeof SEARCH_BEHAVIORS)[number];
+
+/** Every {@link SearchBehavior}: the value list of a `search-behavior` input (`toEnum(SEARCH_BEHAVIORS, …)`). */
+export const SEARCH_BEHAVIORS = ['normalized', 'case-insensitive', 'exact'] as const;
 
 /**
  * Where in an item's search value built-in search looks for the term.
@@ -26,14 +29,12 @@ export type SearchBehavior = 'normalized' | 'case-insensitive' | 'exact';
  * - `regex` — the term is a regular expression, tested against the RAW search value
  *   (`SearchBehavior` does not apply)
  */
-export type SearchMatch =
-  | 'contains'
-  | 'equals'
-  | 'starts-with'
-  | 'word-starts-with'
-  | 'ends-with'
-  | 'word-ends-with'
-  | 'regex';
+export type SearchMatch = (typeof SEARCH_MATCHES)[number];
+
+/** Every {@link SearchMatch}: the value list of a `search-match` input (`toEnum(SEARCH_MATCHES, …)`). */
+export const SEARCH_MATCHES = [
+  'contains', 'equals', 'starts-with', 'word-starts-with', 'ends-with', 'word-ends-with', 'regex',
+] as const;
 
 /** Context passed to a component's `getSearchTermCallback`. */
 export interface SearchTermContext {

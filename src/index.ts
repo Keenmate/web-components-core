@@ -164,7 +164,7 @@ export type { ZIndexTier } from './dom/z-index.js';
 // Overlay / fullscreen presentation primitives (SPEC §12.9) — shared by any component that swaps a
 // floating panel for a full-viewport sheet on phones. classifyDevice() owns the shared device
 // classification; resolvePresentation() owns the (per-component overridable) class→presentation policy.
-export { resolvePresentation, DEFAULT_PRESENTATION_MAP, createPresentationContext } from './overlay/presentation.js';
+export { resolvePresentation, DEFAULT_PRESENTATION_MAP, PRESENTATIONS, createPresentationContext } from './overlay/presentation.js';
 export type { Presentation, ResolvedPresentation, PresentationMap, PresentationContext } from './overlay/presentation.js';
 export { lockBodyScroll } from './overlay/scroll-lock.js';
 export { fitToVisibleViewport } from './overlay/keyboard-inset.js';
@@ -214,7 +214,7 @@ export type { ReadPasteOptions } from './dom/clipboard.js';
 
 // ── 10. Forms, async, persistence ─────────────────────────────────────────────────────────────────
 // Form submission through light-DOM hidden inputs (SPEC §12.21).
-export { createFormInputs, formatFormValue } from './dom/form-inputs.js';
+export { createFormInputs, formatFormValue, VALUE_FORMATS } from './dom/form-inputs.js';
 export type { FormInputs, FormValueFormat, FormatFormValueOptions, FormattedFormValue } from './dom/form-inputs.js';
 // Latest-request-wins async runner: debounce, abort, stale drop, delayed loader (SPEC §12.22).
 export { createAsyncRunner } from './dom/async-runner.js';

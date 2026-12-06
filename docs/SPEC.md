@@ -1143,6 +1143,10 @@ Ships the proposed shape below: `anchor()` + `createTooltip()` +
   `top | right | bottom | left`, centred or `-start` / `-end`), never a side + align pair. The list is
   core's `PLACEMENTS` (`/positioning`): `toEnum(PLACEMENTS, { default: … })`, no per-component copy.
   Following the pointer is a separate boolean next to it (`*-follow-cursor` → `shouldFollowCursor`).
+  The same rule holds for every input whose values core defines: the list comes from core, typed with
+  the values core handles — `PLACEMENTS`, `PRESENTATIONS` (§12.9), `VALUE_FORMATS` (§12.21),
+  `SEARCH_BEHAVIORS` / `SEARCH_MATCHES` (§12.11). A component offering a subset types it against core's
+  (`['auto', 'floating', 'fullscreen'] as const satisfies readonly Presentation[]`).
 
 Tests mock `@floating-ui/dom` (jsdom has no layout / `ResizeObserver`) and cover
 the wrapper contract: middleware order/selection, `matchWidth`→`size`,

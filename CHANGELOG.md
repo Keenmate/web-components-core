@@ -9,10 +9,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `PLACEMENTS` (`/positioning`): the 12 floating-ui placement values (`top` | `right` | `bottom` | `left`, each
-  centred or `-start` / `-end`) as one shared list. A component's `*-placement` input is
-  `toEnum(PLACEMENTS, { default: 'top-start' })`; web-multiselect, web-daterangepicker, web-treeview and web-dropzone each kept a
-  copy of their own (SPEC §12.2).
+- Value lists for the enum inputs whose values core defines, so a component writes `toEnum(LIST, { default })`
+  instead of retyping the values (SPEC §12.2):
+  - `PLACEMENTS` (`/positioning`): the 12 floating-ui placements (`top` | `right` | `bottom` | `left`, each centred or
+    `-start` / `-end`) for a `*-placement` input. web-multiselect, web-daterangepicker, web-treeview and web-dropzone
+    each kept a copy.
+  - `SEARCH_MATCHES` / `SEARCH_BEHAVIORS` (`/search`) for `search-match` / `search-behavior` (web-multiselect,
+    web-commandpalette). `SearchMatch` / `SearchBehavior` are now derived from them.
+  - `VALUE_FORMATS` (main index) for `value-format` (web-multiselect, web-daterangepicker); `FormValueFormat` derived.
+  - `PRESENTATIONS` (main index) for `presentation`: `auto` | `floating` | `modal` | `fullscreen` (`Presentation`
+    derived). A component without `modal` lists its subset typed against `Presentation`.
 
 ## [1.0.0] - 2026-12-03
 

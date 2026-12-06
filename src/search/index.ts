@@ -11,6 +11,8 @@ export { NO_SEARCH_TERM, createRegexCompiler, prepareSearchTerm, matchesSearchTe
 export type { RegexCompiler, PrepareSearchTermOptions } from './term.js';
 export { findHighlightRanges, highlightHtml, wrapRanges } from './highlight.js';
 export type { WrapRangesOptions } from './highlight.js';
+// The value lists of the `search-behavior` / `search-match` inputs (`toEnum(SEARCH_MATCHES, …)`).
+export { SEARCH_BEHAVIORS, SEARCH_MATCHES } from './types.js';
 export type {
   SearchBehavior,
   SearchMatch,
