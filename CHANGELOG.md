@@ -25,7 +25,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   component — `inline` (a strip in the component's layout with a ✕) or `floating` (a toast anchored to the control,
   pinned while a phone sheet is open, tap dismisses). A string is plain text, an element rich content; buttons go in
   `show(…, { actions })` (core action items → the component's `actionCallback` / `runAction`, `source: 'message'`);
-  announced (assertive for `danger` / `warning`); one at a time; auto-hide 3 s floating / off inline; exit through
+  announced (assertive for `danger` / `warning`); `isDismissible: false` per show = no ✕ / no tap (like `openDialog`); one at a time; auto-hide 3 s floating / off inline; exit through
   `animateOut`. Core ships no CSS: the component styles `<prefix>__message…`. Replaces web-multiselect's and
   web-daterangepicker's own `showMessage()` internals (a string was text in one, HTML in the other).
 - `isLabels` (`/locale`): the `labels` row's validator, `toObject({ validate: isLabels })` — a plain object of strings,

@@ -13,7 +13,7 @@
                 calendar panel, where web-daterangepicker shows it under the months. It has a ✕
                 (<code>closeButton</code>) and stays until closed, unless <code>autoHideMs</code> is set. A click on an
                 action button calls <code>actionCallback</code> (where a component runs its action pipeline, the
-                <code>action</code> event with <code>source: 'message'</code>), then the message hides.
+                <code>action</code> event with <code>source: 'message'</code>), then the message hides. <code>isDismissible: false</code> drops the ✕ (a tap, for a floating one): it leaves only through <code>hide()</code>, <code>autoHideMs</code> or an action.
             </p>
             <div class="note">
                 <div class="note-title">Strings are text</div>
@@ -28,6 +28,7 @@
                     </select>
                 </label>
                 <label>autoHideMs <input type="number" id="ms1-autohide" value="0" min="0" step="500" size="6"></label>
+                <label><input type="checkbox" id="ms1-dismissible" checked> <code>isDismissible</code> (the ✕)</label>
             </div>
             <div class="controls">
                 <button id="ms1-text">Show text</button>
@@ -74,6 +75,7 @@
                 </label>
                 <label>placement <select id="ms2-placement"></select></label>
                 <label>autoHideMs <input type="number" id="ms2-autohide" value="3000" min="0" step="500" size="6"></label>
+                <label><input type="checkbox" id="ms2-dismissible" checked> <code>isDismissible</code> (tap)</label>
                 <label><input type="checkbox" id="ms2-pinned"> sheet open (<code>isPinnedCallback</code> → true)</label>
             </div>
             <div class="controls">
@@ -116,6 +118,7 @@ this.#message.show('Some days in your range are unavailable.', {
   autoHideMs: 0,                        // default: 3000 floating, 0 inline
   actions: [{ id: 'select-available', text: 'Select available dates' }],
   placement: 'bottom',                  // floating only
+  isDismissible: true,                  // false: no ✕ / no tap — only hide(), autoHideMs or an action
 });
 this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#message.destroy();
 
@@ -144,7 +147,13 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
             actionCallback: (trigger, _event, item) =>
                 log1(`actionCallback: data-action="${trigger.dataset.action}" data-id="${trigger.dataset.id ?? ''}" item=${item ? JSON.stringify({ id: item.id, text: item.text }) : 'null'}`),
         });
-        const opts1 = (extra = {}) => ({ variant: value('ms1-variant'), autoHideMs: Number(value('ms1-autohide')) || 0, ...extra });
+        const checked = (id) => document.getElementById(id).checked;
+        const opts1 = (extra = {}) => ({
+            variant: value('ms1-variant'),
+            autoHideMs: Number(value('ms1-autohide')) || 0,
+            isDismissible: checked('ms1-dismissible'),
+            ...extra,
+        });
         const shown1 = (what) => log1(`show(${what}) → isShown: ${inline.isShown}`);
 
         document.getElementById('ms1-text').onclick = () => { inline.show('Maximum 7 nights allowed.', opts1()); shown1('text'); };
@@ -184,6 +193,7 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
             variant: value('ms2-variant'),
             placement: value('ms2-placement'),
             autoHideMs: Number(value('ms2-autohide')) || 0,
+            isDismissible: checked('ms2-dismissible'),
             ...extra,
         });
         document.getElementById('ms2-text').onclick = () => {

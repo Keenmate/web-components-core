@@ -151,6 +151,24 @@ describe('createMessage', () => {
     expect(anchor).not.toHaveBeenCalled();
   });
 
+  it('isDismissible false: no close button inline, a tap does not dismiss a floating one; actions still hide', () => {
+    const inline = createMessage(host, {
+      prefix: 'drp', mode: 'inline', container: slot, actionCallback: () => {},
+      closeButton: { getLabelCallback: () => 'Close' },
+    });
+    inline.show('Stay', { isDismissible: false, actions: [{ id: 'ok', text: 'OK' }] });
+    expect(slot.querySelector('.drp__message-close')).toBeNull();
+    slot.querySelector<HTMLElement>('[data-id="ok"]')!.click();
+    expect(inline.isShown).toBe(false);
+
+    const floating = createMessage(host, { prefix: 'ms', mode: 'floating', anchor: host, container: host });
+    floating.show('Stay', { isDismissible: false, autoHideMs: 0 });
+    floating.element!.click();
+    expect(floating.isShown).toBe(true);
+    floating.hide();
+    expect(floating.isShown).toBe(false);
+  });
+
   it('destroy removes the message at once', () => {
     const message = createMessage(host, { prefix: 'drp', mode: 'inline', container: slot });
     message.show('x');

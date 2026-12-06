@@ -9,6 +9,7 @@
  * - `floating` — anchored to `anchor` (`placement`, default `bottom`; flips once, then pins), or pinned by
  *   CSS (`--pinned`) while `isPinnedCallback()` answers true (a phone sheet covering the page); a tap
  *   dismisses it; auto-hides after 3 s by default.
+ * - `show(…, { isDismissible: false })` — no ✕ / no tap: it leaves only through `hide()`, `autoHideMs` or an action.
  *
  * Content: a string is PLAIN TEXT (escaped); rich content is an `HTMLElement`. Buttons go in `actions`
  * (core `ActionItem`s, labels escaped); a click on one — or on any `[data-action]` inside element content —
@@ -41,6 +42,11 @@ export interface MessageShowOptions {
   actions?: readonly ActionItem<any, any>[] | null;
   /** `floating` only: where the message sits next to the anchor. Default `'bottom'`. */
   placement?: Placement;
+  /**
+   * The user can dismiss it — inline: the ✕ (when `closeButton` is configured), floating: a tap. `false` = it
+   * leaves only through `hide()`, `autoHideMs` or an action (like `openDialog`'s `isDismissible`). Default `true`.
+   */
+  isDismissible?: boolean;
 }
 
 export interface CreateMessageOptions {
@@ -151,7 +157,8 @@ export function createMessage(host: HTMLElement, options: CreateMessageOptions):
     }
 
     const isPinned = mode === 'floating' && !!options.isPinnedCallback?.();
-    if (mode === 'inline' && options.closeButton) {
+    const isDismissible = opts.isDismissible ?? true;
+    if (mode === 'inline' && options.closeButton && isDismissible) {
       const close = document.createElement('button');
       close.type = 'button';
       close.className = cls('-close');
@@ -168,7 +175,7 @@ export function createMessage(host: HTMLElement, options: CreateMessageOptions):
         if (options.shouldHideOnAction !== false) hide();
         return;
       }
-      if (mode === 'floating') hide();
+      if (mode === 'floating' && isDismissible) hide();
     });
 
     if (mode === 'inline') {

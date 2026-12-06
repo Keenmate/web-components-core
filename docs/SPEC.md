@@ -3150,6 +3150,8 @@ and all CSS:
   event, item | null)`, where the component runs its `runAction` pipeline (`source: 'message'`); then it hides
   (`shouldHideOnAction`, default true);
 - **dismissal** — inline: the ✕ (`closeButton`, label + icon markup asked per show); floating: a tap anywhere;
+  `show(…, { isDismissible: false })` turns both off (it leaves through `hide()`, `autoHideMs` or an action) —
+  the same name and meaning as `openDialog`'s;
 - **announcement** — `announce()`, assertive for `danger` / `warning`;
 - **placement** — inline: appended to `container`; floating: `anchor()` (`placement` default `bottom`,
   `lockPlacement: 'freeze'`), or `--pinned` (the component's CSS) while `isPinnedCallback()` is true;
