@@ -256,7 +256,7 @@ Form submission goes through `createFormInputs` + `formatFormValue`, async loadi
 List / tree / grid / toolbar keys go through core `/a11y` (`src/a11y/`, SPEC §12.25): `createActiveDescendant`
 (input keeps focus) or `createRovingFocus` (one tab stop); roles + `aria-selected` stay the component's.
 
-UI strings + locale go through core `/locale` (`src/locale/`, SPEC §12.24): `createLabels(host, DEFAULT_LABELS,
+UI strings + locale go through core `/locale` (`src/locale/`, SPEC §12.24; the `labels` row validates with `isLabels`): `createLabels(host, DEFAULT_LABELS,
 () => this.config.labels, { tag: '<component>' })` (`.text` / `.html`; flat keys `<elementType>.<name>`, page-wide one flat
 dictionary `'<component>.<elementType>.<name>'`, `translateCallback` for an app's own i18n — the element's own first, then the page-wide one), `resolveLocaleSettings` / `resolveLocale`, `formatNumber` /
 `parseNumber`; page-wide `window.components.locale` / `.security`; the opt-in `localeChanged()` hook re-renders.

@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `VALUE_FORMATS` (main index) for `value-format` (web-multiselect, web-daterangepicker); `FormValueFormat` derived.
   - `PRESENTATIONS` (main index) for `presentation`: `auto` | `floating` | `modal` | `fullscreen` (`Presentation`
     derived). A component without `modal` lists its subset typed against `Presentation`.
+  - `OPEN_TRIGGERS` (main index, type `OpenTrigger`) for `open-trigger`: `focus` | `typing` | `manual` (web-multiselect,
+    web-daterangepicker, web-grid's dropdown cells).
+- `isLabels` (`/locale`): the `labels` row's validator, `toObject({ validate: isLabels })` — a plain object of strings,
+  like `isIconMap` for `icons`. web-multiselect, web-editor and web-dropzone each had a copy; web-commandpalette accepted
+  any object and web-daterangepicker, web-treeview and web-grid didn't validate, so `labels='{"x":5}'` got through.
 
 ## [1.0.0] - 2026-12-03
 

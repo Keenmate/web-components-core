@@ -165,6 +165,8 @@ export type { ZIndexTier } from './dom/z-index.js';
 // floating panel for a full-viewport sheet on phones. classifyDevice() owns the shared device
 // classification; resolvePresentation() owns the (per-component overridable) class→presentation policy.
 export { resolvePresentation, DEFAULT_PRESENTATION_MAP, PRESENTATIONS, createPresentationContext } from './overlay/presentation.js';
+export { OPEN_TRIGGERS } from './overlay/open-trigger.js';
+export type { OpenTrigger } from './overlay/open-trigger.js';
 export type { Presentation, ResolvedPresentation, PresentationMap, PresentationContext } from './overlay/presentation.js';
 export { lockBodyScroll } from './overlay/scroll-lock.js';
 export { fitToVisibleViewport } from './overlay/keyboard-inset.js';

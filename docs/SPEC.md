@@ -1145,7 +1145,9 @@ Ships the proposed shape below: `anchor()` + `createTooltip()` +
   Following the pointer is a separate boolean next to it (`*-follow-cursor` → `shouldFollowCursor`).
   The same rule holds for every input whose values core defines: the list comes from core, typed with
   the values core handles — `PLACEMENTS`, `PRESENTATIONS` (§12.9), `VALUE_FORMATS` (§12.21),
-  `SEARCH_BEHAVIORS` / `SEARCH_MATCHES` (§12.11). A component offering a subset types it against core's
+  `SEARCH_BEHAVIORS` / `SEARCH_MATCHES` (§12.11), `OPEN_TRIGGERS` (`focus | typing | manual`, the
+  behaviour stays the component's); a `labels` row validates with `/locale` `isLabels` (§12.24), like
+  `icons` with `isIconMap`. A component offering a subset types it against core's
   (`['auto', 'floating', 'fullscreen'] as const satisfies readonly Presentation[]`).
 
 Tests mock `@floating-ui/dom` (jsdom has no layout / `ResizeObserver`) and cover

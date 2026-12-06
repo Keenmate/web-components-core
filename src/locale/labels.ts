@@ -133,6 +133,16 @@ function escapeParams(params: LabelParams): LabelParams {
 type LabelSource = 'instance' | 'page' | 'default';
 
 /** An instance's `labels`: short keys (`buttons.add`) and / or full keys (`web-grid.buttons.add`). */
+/**
+ * A `labels` value: a plain object whose values are all strings — the `labels` input row's validator
+ * (`toObject({ validate: isLabels })`), so `labels='{"x":5}'` is refused (warn, keep the previous value).
+ */
+export function isLabels(value: unknown): value is Readonly<Record<string, string>> {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return (proto === Object.prototype || proto === null) && Object.values(value).every((v) => typeof v === 'string');
+}
+
 export type OwnLabels<L extends object> = Partial<L> | Readonly<Record<string, unknown>> | null | undefined;
 
 /**
