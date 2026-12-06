@@ -172,7 +172,7 @@
     "wide":   { "messagePlacement": "bottom-end" }                                  &lt;!-- ≥ 768px --&gt;
   }
 }'&gt;&lt;/core-demo-msg-picker&gt;</code></pre></div>
-            <div class="code-block" data-language="js"><pre><code>// Inside the component — the limit rule after the before-callback:
+            <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>// Inside the component — the limit rule after the before-callback:
 const result = runBeforeCallbackEager(this.config.beforeSelectCallback, ctx, 'beforeSelectCallback');
 if (result.isRejected) return;                           // vetoed: the callback showed its own message (or none)
 if (ctx.isOverLimit) {
