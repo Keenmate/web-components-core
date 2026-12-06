@@ -11,6 +11,9 @@
 export { anchor } from './anchor.js';
 export { createTooltip, TOOLTIP_CLASS, TOOLTIP_CSS } from './tooltip.js';
 export { createPopover } from './popover.js';
+// One transient message per component — an inline strip or a floating toast (SPEC §12.36).
+export { createMessage, MESSAGE_VARIANTS } from './message.js';
+export type { CreateMessageOptions, MessageHandle, MessageShowOptions, MessageVariant } from './message.js';
 export { findOverlayContainer } from './overlay-container.js';
 // The 12 placement values, for a component's `*-placement` input (`toEnum(PLACEMENTS, …)`).
 export { PLACEMENTS } from './types.js';

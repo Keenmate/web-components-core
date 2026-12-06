@@ -3131,3 +3131,29 @@ RETURNS its content goes through **`renderSlot(container, result, { renderDefaul
 - Rows built as HTML strings (a virtual window's rows, a badge strip) use the string form
   **`renderSlotHtml(result, renderDefault?)`** → `{ html, kind }`: the same reading, `false` → `''`; a `Node` is
   serialized (no listeners), so such a slot is documented as markup-only. No memo (no container).
+
+### 12.36 Transient messages — IMPLEMENTED (`src/positioning/message.ts`, `/positioning`)
+
+web-multiselect (a floating toast under the control, pinned to the viewport bottom over the phone sheet) and
+web-daterangepicker (an alert strip inside the calendar panel) each had `controller.showMessage()` — drifted: a
+string was text in one and HTML in the other, different variant / auto-hide defaults, dismissal and announcement.
+Decided 2026-12-06 — **`createMessage(host, { prefix, mode, container, anchor, isPinnedCallback, closeButton,
+getActionContextCallback, actionCallback, shouldHideOnAction })`** → `{ show(content, { variant, autoHideMs,
+actions, placement }), hide(), isShown, element, destroy() }`. Core owns the behaviour, the component where it sits
+and all CSS:
+
+- **content** — a string is plain text (escaped), an `HTMLElement` rich content; buttons go in `actions` (core
+  `ActionItem`s, resolved with `resolveActionItem`, labels escaped, icons via `renderIcon`);
+- **variants** — `MESSAGE_VARIANTS` `info | success | warning | danger` (the `--base-*` status roles), default `info`;
+- **one at a time** — `show()` replaces; `autoHideMs` default 3000 floating, 0 (stays) inline;
+- **actions** — a click on an action button or a `[data-action]` inside element content → `actionCallback(trigger,
+  event, item | null)`, where the component runs its `runAction` pipeline (`source: 'message'`); then it hides
+  (`shouldHideOnAction`, default true);
+- **dismissal** — inline: the ✕ (`closeButton`, label + icon markup asked per show); floating: a tap anywhere;
+- **announcement** — `announce()`, assertive for `danger` / `warning`;
+- **placement** — inline: appended to `container`; floating: `anchor()` (`placement` default `bottom`,
+  `lockPlacement: 'freeze'`), or `--pinned` (the component's CSS) while `isPinnedCallback()` is true;
+- **classes** — `<prefix>__message`, `--<variant>`, `--visible` (inline at once, floating the next frame),
+  `--pinned`, `--closing` (exit through `animateOut`), parts `-text`, `-actions`, `-action` (`--danger`), `-close`.
+
+Not included: stacking several messages, a page-wide toast region.

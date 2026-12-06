@@ -30,6 +30,11 @@ handles it + the `platform` hatch — a component with a genuinely custom platfo
 like web-multiselect's narrowed fixed-position containing-block heuristic, passes
 it via that hatch). Tests mock `@floating-ui/dom` (jsdom has no layout).
 
+`createMessage(host, opts)` (`message.ts`, SPEC §12.36): one transient message per component, `inline` (in the
+component's layout, ✕) or `floating` (`anchor()` + freeze, or `--pinned` by `isPinnedCallback`, tap dismisses); a
+string = text, an element = rich; `actions` → `actionCallback` (the component's `runAction`); `announce()`;
+`animateOut`. Core ships no message CSS — classes `<prefix>__message…` only. Unit `message.test.ts` (anchor mocked).
+
 `createLayer(host, opts)` (`layer.ts`, SPEC §12.29): fixed `div.km-layer` + open shadow root (`LAYER_CSS` in
 `@layer km-layer-base` so component rules win, `cssVars` + the host's text look / `dir` (`copyInheritedText`) copied from its computed style +
 the component's `css`, `adoptMotionStyles`), `inheritTheme(host, layer)` (restore on destroy / `reconcileTheme`),

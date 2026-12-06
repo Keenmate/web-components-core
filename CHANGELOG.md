@@ -21,6 +21,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
     derived). A component without `modal` lists its subset typed against `Presentation`.
   - `OPEN_TRIGGERS` (main index, type `OpenTrigger`) for `open-trigger`: `focus` | `typing` | `manual` (web-multiselect,
     web-daterangepicker, web-grid's dropdown cells).
+- `createMessage(host, { prefix, mode })` (`/positioning`, SPEC §12.36) + `MESSAGE_VARIANTS`: one transient message per
+  component — `inline` (a strip in the component's layout with a ✕) or `floating` (a toast anchored to the control,
+  pinned while a phone sheet is open, tap dismisses). A string is plain text, an element rich content; buttons go in
+  `show(…, { actions })` (core action items → the component's `actionCallback` / `runAction`, `source: 'message'`);
+  announced (assertive for `danger` / `warning`); one at a time; auto-hide 3 s floating / off inline; exit through
+  `animateOut`. Core ships no CSS: the component styles `<prefix>__message…`. Replaces web-multiselect's and
+  web-daterangepicker's own `showMessage()` internals (a string was text in one, HTML in the other).
 - `isLabels` (`/locale`): the `labels` row's validator, `toObject({ validate: isLabels })` — a plain object of strings,
   like `isIconMap` for `icons`. web-multiselect, web-editor and web-dropzone each had a copy; web-commandpalette accepted
   any object and web-daterangepicker, web-treeview and web-grid didn't validate, so `labels='{"x":5}'` got through.

@@ -274,6 +274,9 @@ declares an `icons` row (`toObject({ validate: isIconMap })`, `on: 'update'`) an
 (re-render the icons, keep state): fired on a page hook / page map change (wired like `localeChanged()`; `observeIconHook`
 outside an element) and after `update()` for an `icons` change.
 
+A component's transient message (`showMessage()`) goes through `/positioning` `createMessage(host, { prefix, mode: 'inline' | 'floating' })`
+(SPEC §12.36): string = text, element = rich, buttons = `actions` → the component's `runAction`.
+
 Clipboard: `copyText(text)` (API + execCommand fallback) and `readPasteText(event)` (SPEC §12.32).
 
 Scroll positions survive a DOM move with `keepScrollAcrossMove(this, () => [scrollers])` (SPEC §12.31).
