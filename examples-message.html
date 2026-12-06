@@ -117,6 +117,87 @@
         </div>
 
         <!-- ============================================================= -->
+        <!-- MS04 · In a component: callback, translations, responsive      -->
+        <!-- ============================================================= -->
+        <div class="card">
+            <h2>MS04 · In a component: a 4th pick when 3 are allowed</h2>
+            <p>
+                <code>&lt;core-demo-msg-picker&gt;</code> is a tiny <code>BlissElement</code> (<code>examples-message-card.ts</code>)
+                wired the way web-multiselect does it. Pick fruits — the 4th one goes through
+                <code>beforeSelectCallback</code> first; without a veto the component's own limit rule shows its built-in,
+                <strong>translated</strong> message with two actions (<em>Replace “last”</em>, <em>Clear selection</em>) that run
+                through <code>runAction</code> → the <code>action</code> event (<code>source: 'message'</code>).
+                The message mode, placement and width are inputs, so <code>responsive</code> rules on the element's own
+                width switch them: <strong>drag the width slider</strong>.
+            </p>
+            <div class="controls">
+                <label>element width <input type="range" id="ms4-width" min="260" max="1000" step="10" value="820">
+                    <output id="ms4-width-out">820px</output></label>
+                <label><code>max-selected-count</code> <input type="number" id="ms4-max" value="3" min="1" max="6" size="3"></label>
+            </div>
+            <div class="controls">
+                <label>texts
+                    <select id="ms4-lang">
+                        <option value="en">English — the built-in defaults</option>
+                        <option value="cs">Čeština — the element's own labels</option>
+                        <option value="de">Deutsch — page-wide window.components.locale.labels</option>
+                        <option value="cb">[[…]] — the page-wide translateCallback</option>
+                    </select>
+                </label>
+                <label><code>beforeSelectCallback</code>
+                    <select id="ms4-callback">
+                        <option value="none">none — the built-in limit message</option>
+                        <option value="custom">veto + its own message (ctx.controller.showMessage)</option>
+                        <option value="silent">veto, no message</option>
+                    </select>
+                </label>
+            </div>
+            <div id="ms4-wrap" class="mt-1" style="inline-size: 820px; max-inline-size: 100%">
+                <core-demo-msg-picker id="ms4-picker" responsive='{
+                    "container": {
+                        "narrow": { "messageMode": "inline" },
+                        "medium": { "messagePlacement": "bottom-start", "messageMatchWidth": "exact" },
+                        "wide":   { "messagePlacement": "bottom-end" }
+                    }
+                }'></core-demo-msg-picker>
+            </div>
+            <div class="output mt-1">
+                <div class="output-label">callback / event log:</div>
+                <pre id="ms4-log">(nothing yet)</pre>
+            </div>
+            <div class="code-block" data-language="html"><pre><code>&lt;core-demo-msg-picker max-selected-count="3" responsive='{
+  "container": {
+    "narrow": { "messageMode": "inline" },                                          &lt;!-- &lt; 480px: a strip inside --&gt;
+    "medium": { "messagePlacement": "bottom-start", "messageMatchWidth": "exact" }, &lt;!-- 480–768px --&gt;
+    "wide":   { "messagePlacement": "bottom-end" }                                  &lt;!-- ≥ 768px --&gt;
+  }
+}'&gt;&lt;/core-demo-msg-picker&gt;</code></pre></div>
+            <div class="code-block" data-language="js"><pre><code>// Inside the component — the limit rule after the before-callback:
+const result = runBeforeCallbackEager(this.config.beforeSelectCallback, ctx, 'beforeSelectCallback');
+if (result.isRejected) return;                           // vetoed: the callback showed its own message (or none)
+if (ctx.isOverLimit) {
+  this.showMessage(this.#labels.text('messages.maxSelected', { ctx: { max } }), {
+    variant: 'warning',
+    actions: [{ action: 'replace', text: … }, { action: 'clear', text: this.#labels.text('buttons.clearSelection') }],
+  });                                                    // a click → runAction → the 'action' event (source 'message')
+  return;
+}
+
+// On the page — veto the 4th pick and say it your way:
+picker.beforeSelectCallback = (ctx) =&gt; {
+  if (!ctx.isOverLimit) return;                          // undefined = go on
+  ctx.controller.showMessage(`Your plan allows ${ctx.maxSelectedCount} fruits — “${ctx.value}” was not added.`, {
+    variant: 'danger',
+    actions: [{ id: 'upgrade', text: 'Upgrade plan' }],  // → the 'action' event, detail.id = 'upgrade'
+  });
+  return false;                                          // veto: no built-in message
+};
+
+// Texts: the element's labels → its translateCallback → window.components.locale (translateCallback, then the
+// flat labels dictionary 'core-demo-msg-picker.messages.maxSelected') → the English default.</code></pre></div>
+        </div>
+
+        <!-- ============================================================= -->
         <!-- MS03 · API summary                                             -->
         <!-- ============================================================= -->
         <div class="card">
@@ -148,6 +229,7 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
 // parts -text, -actions, -action (--danger), -close. Announced (assertive for danger / warning).</code></pre></div>
         </div>
 
+    <script type="module" src="examples-message-card.ts"></script>
     <script type="module">
         import { createMessage, PLACEMENTS } from '/src/positioning/index.ts';
 
@@ -249,4 +331,58 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
             log2('show(text + Undo)');
         };
         document.getElementById('ms2-hide').onclick = () => { floating.hide(); log2(`hide() → isShown: ${floating.isShown}`); };
+        // ── MS04 · the demo component ────────────────────────────────────────
+        const log4 = logger('ms4-log');
+        const picker = document.getElementById('ms4-picker');
+        picker.addEventListener('action', (e) => log4(`action event: action="${e.detail.action}" id="${e.detail.id ?? ''}" source="${e.detail.source}"`));
+        picker.addEventListener('selection-change', (e) => log4(`selection-change: [${e.detail.selectedValues.join(', ')}]`));
+
+        const wrap = document.getElementById('ms4-wrap');
+        document.getElementById('ms4-width').oninput = (e) => {
+            wrap.style.inlineSize = `${e.target.value}px`;
+            document.getElementById('ms4-width-out').textContent = `${e.target.value}px`;
+        };
+        document.getElementById('ms4-max').onchange = (e) => { picker.maxSelectedCount = Number(e.target.value); };
+
+        const CS = {
+            'labels.selectedCount': 'Vybráno {ctx.count} z {ctx.max}',
+            'messages.maxSelected': 'Můžete vybrat nejvýše {ctx.max} položky.',
+            'buttons.clearSelection': 'Zrušit výběr',
+            'buttons.replaceLast': 'Nahradit „{ctx.last}“',
+            'ariaLabels.close': 'Zavřít',
+        };
+        const DE = {
+            'core-demo-msg-picker.labels.selectedCount': '{ctx.count} von {ctx.max} ausgewählt',
+            'core-demo-msg-picker.messages.maxSelected': 'Sie können höchstens {ctx.max} Einträge auswählen.',
+            'core-demo-msg-picker.buttons.clearSelection': 'Auswahl löschen',
+            'core-demo-msg-picker.buttons.replaceLast': '„{ctx.last}“ ersetzen',
+            'core-demo-msg-picker.ariaLabels.close': 'Schließen',
+        };
+        const fill = (template, params) => template.replace(/\{ctx\.(\w+)\}/g, (_, k) => params.ctx?.[k] ?? '');
+        document.getElementById('ms4-lang').onchange = (e) => {
+            const lang = e.target.value;
+            picker.labels = lang === 'cs' ? CS : null;
+            window.components.locale = lang === 'de' ? { labels: DE }
+                : lang === 'cb' ? { translateCallback: ({ key, template, params }) =>
+                    key.startsWith('core-demo-msg-picker.') ? `[[${fill(template, params)}]]` : undefined }
+                : {};
+            picker.hideMessage();
+            log4(`texts: ${lang}`);
+        };
+
+        document.getElementById('ms4-callback').onchange = (e) => {
+            const mode = e.target.value;
+            picker.beforeSelectCallback = mode === 'none' ? null : (ctx) => {
+                log4(`beforeSelectCallback: value="${ctx.value}" isOverLimit=${ctx.isOverLimit} selected=[${ctx.selectedValues.join(', ')}]`);
+                if (!ctx.isOverLimit) return;
+                if (mode === 'custom') {
+                    ctx.controller.showMessage(`Your plan allows ${ctx.maxSelectedCount} fruits — “${ctx.value}” was not added.`, {
+                        variant: 'danger',
+                        actions: [{ id: 'upgrade', text: 'Upgrade plan' }],
+                    });
+                }
+                return false;
+            };
+            log4(`beforeSelectCallback: ${mode}`);
+        };
     </script>
