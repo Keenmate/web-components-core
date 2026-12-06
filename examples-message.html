@@ -1,0 +1,198 @@
+<meta name="kmwc:title" content="Messages">
+<meta name="kmwc:subtitle" content="<code>createMessage()</code> from <code>@keenmate/web-components-core/positioning</code> — one transient message per component: an <strong>inline</strong> strip in the component's own layout (web-daterangepicker's calendar) or a <strong>floating</strong> toast next to the control (web-multiselect), pinned while a phone sheet covers the page. A string is plain text, an element rich content, buttons go in <code>actions</code>.">
+<meta name="kmwc:entry" content="none">
+<link rel="stylesheet" href="examples-positioning.css">
+
+        <!-- ============================================================= -->
+        <!-- MS01 · Inline strip                                            -->
+        <!-- ============================================================= -->
+        <div class="card">
+            <h2>MS01 · Inline strip (a message inside the panel)</h2>
+            <p>
+                <code>mode: 'inline'</code> appends the message to a spot in the component's own layout — here a mock
+                calendar panel, where web-daterangepicker shows it under the months. It has a ✕
+                (<code>closeButton</code>) and stays until closed, unless <code>autoHideMs</code> is set. A click on an
+                action button calls <code>actionCallback</code> (where a component runs its action pipeline, the
+                <code>action</code> event with <code>source: 'message'</code>), then the message hides.
+            </p>
+            <div class="note">
+                <div class="note-title">Strings are text</div>
+                <strong>Show HTML as a string</strong> passes <code>'&lt;b&gt;Max&lt;/b&gt; 7 nights'</code>: the tags show
+                literally. Markup goes in as an element (<strong>Show rich element</strong>); buttons go in
+                <code>actions</code>, whose labels are escaped too.
+            </div>
+            <div class="controls">
+                <label>variant
+                    <select id="ms1-variant">
+                        <option>info</option><option>success</option><option selected>warning</option><option>danger</option>
+                    </select>
+                </label>
+                <label>autoHideMs <input type="number" id="ms1-autohide" value="0" min="0" step="500" size="6"></label>
+            </div>
+            <div class="controls">
+                <button id="ms1-text">Show text</button>
+                <button id="ms1-actions">Show with actions</button>
+                <button id="ms1-rich">Show rich element</button>
+                <button id="ms1-html-string" class="btn-outline">Show HTML as a string</button>
+                <button id="ms1-hide" class="btn-outline">hide()</button>
+            </div>
+            <div class="grid-2 mt-1">
+                <div class="demo-msg-panel">
+                    <strong>December 2026</strong>
+                    <div class="demo-msg-days">
+                        <span>Mo</span><span>Tu</span><span>We</span><span>Th</span><span>Fr</span><span>Sa</span><span>Su</span>
+                        <span>7</span><span>8</span><span>9</span><span>10</span><span>11</span><span>12</span><span>13</span>
+                        <span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
+                    </div>
+                    <div id="ms1-slot"></div>
+                    <div class="controls"><button class="btn-outline" disabled>Clear</button><button disabled>Apply</button></div>
+                </div>
+                <div class="output">
+                    <div class="output-label">actionCallback / state log:</div>
+                    <pre id="ms1-log">(nothing yet)</pre>
+                </div>
+            </div>
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- MS02 · Floating toast                                          -->
+        <!-- ============================================================= -->
+        <div class="card">
+            <h2>MS02 · Floating toast (a message next to the control)</h2>
+            <p>
+                <code>mode: 'floating'</code> anchors the message to an element (<code>anchor()</code>, flips once to a
+                side that fits, then stays) at <code>placement</code> (default <code>bottom</code>). A tap anywhere on it
+                dismisses it; it auto-hides after 3&nbsp;s unless <code>autoHideMs</code> says otherwise. While
+                <code>isPinnedCallback()</code> answers true — web-multiselect's phone sheet is open — it gets
+                <code>--pinned</code> instead, which the component's CSS puts at the bottom of the viewport.
+            </p>
+            <div class="controls">
+                <label>variant
+                    <select id="ms2-variant">
+                        <option selected>info</option><option>success</option><option>warning</option><option>danger</option>
+                    </select>
+                </label>
+                <label>placement <select id="ms2-placement"></select></label>
+                <label>autoHideMs <input type="number" id="ms2-autohide" value="3000" min="0" step="500" size="6"></label>
+                <label><input type="checkbox" id="ms2-pinned"> sheet open (<code>isPinnedCallback</code> → true)</label>
+            </div>
+            <div class="controls">
+                <button id="ms2-text">Show text</button>
+                <button id="ms2-undo">Show "3 items removed" + Undo</button>
+                <button id="ms2-hide" class="btn-outline">hide()</button>
+            </div>
+            <div class="grid-2 mt-1">
+                <div class="demo-area">
+                    <label class="demo-label" for="ms2-field">The control the toast belongs to:</label>
+                    <input id="ms2-field" type="text" value="Apple, Banana, Cherry" readonly>
+                </div>
+                <div class="output">
+                    <div class="output-label">actionCallback / state log:</div>
+                    <pre id="ms2-log">(nothing yet)</pre>
+                </div>
+            </div>
+            <div id="ms2-layer" class="demo-msg-layer"></div>
+        </div>
+
+        <!-- ============================================================= -->
+        <!-- MS03 · API summary                                             -->
+        <!-- ============================================================= -->
+        <div class="card">
+            <h2>MS03 · API summary</h2>
+            <div class="code-block" data-language="js"><pre><code>import { createMessage, MESSAGE_VARIANTS } from '@keenmate/web-components-core/positioning';
+
+// In the component (once): where it sits + how actions run. Core ships no CSS — style &lt;prefix&gt;__message….
+this.#message = createMessage(this, {
+  prefix: 'drp',
+  mode: 'inline',                       // or 'floating' + anchor / isPinnedCallback / container
+  container: messageSlot,
+  closeButton: { getLabelCallback: () =&gt; this.labels.text('ariaLabels.close'), getIconCallback: () =&gt; closeIconHtml },
+  actionCallback: (trigger, event, item) =&gt; this.runMessageAction(trigger, event, item), // runAction, source 'message'
+});
+
+// controller.showMessage(content, opts) forwards to it:
+this.#message.show('Some days in your range are unavailable.', {
+  variant: 'warning',                   // info (default) | success | warning | danger
+  autoHideMs: 0,                        // default: 3000 floating, 0 inline
+  actions: [{ id: 'select-available', text: 'Select available dates' }],
+  placement: 'bottom',                  // floating only
+});
+this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#message.destroy();
+
+// Classes: &lt;prefix&gt;__message, --info|success|warning|danger, --visible, --pinned, --closing;
+// parts -text, -actions, -action (--danger), -close. Announced (assertive for danger / warning).</code></pre></div>
+        </div>
+
+    <script type="module">
+        import { createMessage, PLACEMENTS } from '/src/positioning/index.ts';
+
+        const value = (id) => document.getElementById(id).value;
+        const logger = (id) => {
+            const pre = document.getElementById(id);
+            let lines = [];
+            return (line) => { lines = [line, ...lines].slice(0, 8); pre.textContent = lines.join('\n'); };
+        };
+
+        // ── MS01 · inline ────────────────────────────────────────────────────
+        const log1 = logger('ms1-log');
+        const host1 = document.getElementById('ms1-slot');
+        const inline = createMessage(host1, {
+            prefix: 'demo',
+            mode: 'inline',
+            container: host1,
+            closeButton: { getLabelCallback: () => 'Close', getIconCallback: () => '✕' },
+            actionCallback: (trigger, _event, item) =>
+                log1(`actionCallback: data-action="${trigger.dataset.action}" data-id="${trigger.dataset.id ?? ''}" item=${item ? JSON.stringify({ id: item.id, text: item.text }) : 'null'}`),
+        });
+        const opts1 = (extra = {}) => ({ variant: value('ms1-variant'), autoHideMs: Number(value('ms1-autohide')) || 0, ...extra });
+        const shown1 = (what) => log1(`show(${what}) → isShown: ${inline.isShown}`);
+
+        document.getElementById('ms1-text').onclick = () => { inline.show('Maximum 7 nights allowed.', opts1()); shown1('text'); };
+        document.getElementById('ms1-actions').onclick = () => {
+            inline.show('Some days in your range are unavailable.', opts1({
+                actions: [
+                    { id: 'select-available', text: 'Select available dates' },
+                    { id: 'keep', text: 'Keep <my> range', isDanger: true },
+                ],
+            }));
+            shown1('text + 2 actions');
+        };
+        document.getElementById('ms1-rich').onclick = () => {
+            const rich = document.createElement('span');
+            rich.innerHTML = 'Keep <b>this range</b>? <a href="#" data-action="custom" data-id="keep-link">Yes, keep it</a>';
+            rich.querySelector('a').addEventListener('click', (e) => e.preventDefault());
+            inline.show(rich, opts1());
+            shown1('element with a [data-action] link');
+        };
+        document.getElementById('ms1-html-string').onclick = () => { inline.show('<b>Max</b> 7 nights', opts1()); shown1('"<b>Max</b> 7 nights"'); };
+        document.getElementById('ms1-hide').onclick = () => { inline.hide(); log1(`hide() → isShown: ${inline.isShown}`); };
+
+        // ── MS02 · floating ──────────────────────────────────────────────────
+        const log2 = logger('ms2-log');
+        const placement = document.getElementById('ms2-placement');
+        for (const p of PLACEMENTS) placement.add(new Option(p, p, p === 'bottom', p === 'bottom'));
+        const field = document.getElementById('ms2-field');
+        const floating = createMessage(field, {
+            prefix: 'demo',
+            mode: 'floating',
+            anchor: field,
+            container: document.getElementById('ms2-layer'),
+            isPinnedCallback: () => document.getElementById('ms2-pinned').checked,
+            actionCallback: (trigger, _event, item) => log2(`actionCallback: data-id="${trigger.dataset.id}" item=${item ? item.text : 'null'}`),
+        });
+        const opts2 = (extra = {}) => ({
+            variant: value('ms2-variant'),
+            placement: value('ms2-placement'),
+            autoHideMs: Number(value('ms2-autohide')) || 0,
+            ...extra,
+        });
+        document.getElementById('ms2-text').onclick = () => {
+            floating.show('Only 3 items can be selected.', opts2());
+            log2(`show(text) → pinned: ${floating.element?.classList.contains('demo__message--pinned')}`);
+        };
+        document.getElementById('ms2-undo').onclick = () => {
+            floating.show('3 items removed.', opts2({ actions: [{ id: 'undo', text: 'Undo' }] }));
+            log2('show(text + Undo)');
+        };
+        document.getElementById('ms2-hide').onclick = () => { floating.hide(); log2(`hide() → isShown: ${floating.isShown}`); };
+    </script>

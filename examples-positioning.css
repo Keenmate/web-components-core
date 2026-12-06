@@ -78,3 +78,69 @@ tooltip-card:focus-visible {
     justify-content: center;
     padding-bottom: 0.5rem;
 }
+
+/* Messages (createMessage({ prefix: 'demo' })). Core ships no message CSS — this is what a component
+   writes for its own `<prefix>__message…` classes. Variant colours: the --base-* status roles. */
+.demo__message {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.5rem 0.75rem;
+    border-radius: var(--kmwc-radius-md);
+    border: 1px solid var(--demo-msg-color);
+    background: var(--demo-msg-bg);
+    color: var(--kmwc-text-color-1);
+    font-size: 0.875rem;
+    --demo-msg-color: var(--base-info-color, #1c7ed6);
+    --demo-msg-bg: var(--base-info-bg-subtle, #e7f5ff);
+}
+.demo__message--success { --demo-msg-color: var(--base-success-color, #2f9e44); --demo-msg-bg: var(--base-success-bg-subtle, #ebfbee); }
+.demo__message--warning { --demo-msg-color: var(--base-warning-color, #f08c00); --demo-msg-bg: var(--base-warning-bg-subtle, #fff9db); }
+.demo__message--danger  { --demo-msg-color: var(--base-danger-color, #e03131); --demo-msg-bg: var(--base-danger-bg-subtle, #fff5f5); }
+:root[data-theme="dark"] .demo__message { --demo-msg-bg: color-mix(in srgb, var(--demo-msg-color) 18%, var(--kmwc-main-bg)); }
+.demo__message { flex-wrap: wrap; }
+.demo__message-text { flex: 1 1 12rem; }
+.demo__message-action { white-space: nowrap; }
+.demo__message-actions { display: flex; gap: 0.35rem; }
+.demo__message-action, .demo__message-close {
+    font: inherit;
+    font-size: 0.8rem;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--kmwc-radius-sm, 4px);
+    border: 1px solid var(--demo-msg-color);
+    background: var(--kmwc-main-bg);
+    color: var(--kmwc-text-color-1);
+    cursor: pointer;
+}
+.demo__message-action--danger { border-color: var(--base-danger-color, #e03131); color: var(--base-danger-color, #e03131); }
+.demo__message-close { border: none; background: none; padding: 0 0.25rem; font-size: 1rem; }
+/* Floating: fixed, fades in on --visible, out on --closing (animateOut). */
+/* The floating demo passes `container: #demo-msg-layer`, so its toasts live there. */
+.demo-msg-layer .demo__message {
+    z-index: 1000;
+    box-shadow: 0 8px 24px var(--kmwc-shadow-color);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+.demo-msg-layer .demo__message--visible { opacity: 1; }
+.demo__message--closing { animation: demo-msg-out 0.15s ease forwards; }
+@keyframes demo-msg-out { to { opacity: 0; } }
+/* Pinned (a phone sheet covers the page): bottom-centre of the viewport. */
+.demo__message--pinned {
+    position: fixed;
+    left: 50%;
+    bottom: 1rem;
+    transform: translateX(-50%);
+    z-index: 1000;
+    box-shadow: 0 8px 24px var(--kmwc-shadow-color);
+}
+/* The inline slot: a mock calendar panel. */
+.demo-msg-panel {
+    display: grid;
+    gap: 0.5rem;
+    max-inline-size: 36rem;
+    padding: 0.75rem;
+    border: 1px solid var(--kmwc-border-color, var(--kmwc-accent-color));
+    border-radius: var(--kmwc-radius-md);
+}
+.demo-msg-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; font-size: 0.75rem; text-align: center; color: var(--kmwc-text-color-2); }

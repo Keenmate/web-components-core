@@ -15,6 +15,7 @@ chapter (IN01, LC02, …) runs the code it shows on small demo elements:
 | [`examples-dialog.html`](../examples-dialog.html) | DL · dialogs (`/dialog`) and `startModalSession()` |
 | [`examples-tooltip.html`](../examples-tooltip.html) | TT · `createTooltip()` |
 | [`examples-popover.html`](../examples-popover.html) | PO · `createPopover()` |
+| [`examples-message.html`](../examples-message.html) | MS · `createMessage()`: inline strip, floating toast, actions |
 | [`examples-anchor.html`](../examples-anchor.html) | AN · the `anchor()` primitive |
 | [`examples-nullclear.html`](../examples-nullclear.html) | NC · the null-clear contract |
 | [`examples-theme.html`](../examples-theme.html) | TH · theme context |
