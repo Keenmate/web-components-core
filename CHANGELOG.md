@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- `PLACEMENTS` (`/positioning`): the 12 floating-ui placement values (`top` | `right` | `bottom` | `left`, each
+  centred or `-start` / `-end`) as one shared list. A component's `*-placement` input is
+  `toEnum(PLACEMENTS, { default: 'top-start' })`; web-multiselect, web-daterangepicker, web-treeview and web-dropzone each kept a
+  copy of their own (SPEC §12.2).
+
 ## [1.0.0] - 2026-12-03
 
 ### Fixed

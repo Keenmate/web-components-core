@@ -11,6 +11,8 @@ optional `platform` escape hatch) returning `{ update, destroy }`.
 Default `offset` (none given): the page token `--base-dropdown-offset` (base-css-variables 2.0.1+),
 read once per anchor on the reference element (else the panel) via `dropdown-offset.ts` — inherits, so a
 page / section / component host can override it; `4` when unset. Tooltips keep their own `8`; a point menu `0`.
+`PLACEMENTS` (`types.ts`) = the 12 placement values; a component's `*-placement` input is
+`toEnum(PLACEMENTS, { default })` (one value, not side + align; follow-cursor is a separate boolean).
 `createTooltip()` (hover/focus + delay + `shouldFollowCursor` via `VirtualElement`;
 `beforeShowCallback` to dismiss an overlapping tooltip; `ShadowRoot` container for
 shadow-scoped tooltip CSS/vars; delegated mode `selector` = ONE tooltip for every `closest(selector)` target under a root (element or shadow root), `content(target)` resolved per show, empty = none, `beforeShowCallback` → `false` cancels, `shouldToggleOnTap` ignores the emulated hover after a touch; Escape on `window` capture — a FOCUS-shown tooltip (`isFocusShown`) takes the first press alone (`preventDefault()`, the overlay router then skips it; WCAG 1.4.13), a hover-shown one hides and lets it through; exit fade = `km-tooltip--hiding` + stays mounted / anchored until

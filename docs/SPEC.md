@@ -1139,6 +1139,10 @@ Ships the proposed shape below: `anchor()` + `createTooltip()` +
   `flip({ fallbackStrategy: 'initialPlacement' })`, so the initial placement is preferred over
   reordering; `'freeze'` flips once on the first computation, then pins the resolved placement.
   A three-way mode, not a flag (C-NC-3), like `matchWidth`.
+- **A component's `*-placement` input** → one attribute with the 12 floating-ui values (a side
+  `top | right | bottom | left`, centred or `-start` / `-end`), never a side + align pair. The list is
+  core's `PLACEMENTS` (`/positioning`): `toEnum(PLACEMENTS, { default: … })`, no per-component copy.
+  Following the pointer is a separate boolean next to it (`*-follow-cursor` → `shouldFollowCursor`).
 
 Tests mock `@floating-ui/dom` (jsdom has no layout / `ResizeObserver`) and cover
 the wrapper contract: middleware order/selection, `matchWidth`→`size`,

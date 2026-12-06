@@ -12,6 +12,8 @@ export { anchor } from './anchor.js';
 export { createTooltip, TOOLTIP_CLASS, TOOLTIP_CSS } from './tooltip.js';
 export { createPopover } from './popover.js';
 export { findOverlayContainer } from './overlay-container.js';
+// The 12 placement values, for a component's `*-placement` input (`toEnum(PLACEMENTS, …)`).
+export { PLACEMENTS } from './types.js';
 // A styled layer outside the component (drag ghost, drop pads, cover overlay) — B13.
 export { createLayer } from './layer.js';
 export type { Layer, LayerOptions, LayerRect } from './layer.js';

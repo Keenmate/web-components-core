@@ -11,6 +11,18 @@ import type { DriftReport } from './containing-block.js';
 export type { Placement, Strategy, Platform, VirtualElement };
 
 /**
+ * Every floating-ui {@link Placement}: a side (`top` / `right` / `bottom` / `left`), centred or
+ * aligned to the reference's `-start` / `-end` edge. The value list of a component's
+ * `*-placement` input: `toEnum(PLACEMENTS, { default: 'top-start' })`.
+ */
+export const PLACEMENTS = [
+  'top', 'top-start', 'top-end',
+  'right', 'right-start', 'right-end',
+  'bottom', 'bottom-start', 'bottom-end',
+  'left', 'left-start', 'left-end',
+] as const satisfies readonly Placement[];
+
+/**
  * How to size the floating element against its reference width (via floating-ui
  * `size()`):
  * - `'min'` — `min-width` = reference → panel is **at least** the reference width
