@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-07
+
 ### Added
 
 - Value lists for the enum inputs whose values core defines, so a component writes `toEnum(LIST, { default })`
@@ -31,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `isLabels` (`/locale`): the `labels` row's validator, `toObject({ validate: isLabels })` — a plain object of strings,
   like `isIconMap` for `icons`. web-multiselect, web-editor and web-dropzone each had a copy; web-commandpalette accepted
   any object and web-daterangepicker, web-treeview and web-grid didn't validate, so `labels='{"x":5}'` got through.
+
+### Internal
+
+- `/publish`'s report names the GitHub Release a pushed tag creates (rulebook bd8a9a4, C-PC-12).
 
 ## [1.0.0] - 2026-12-03
 
