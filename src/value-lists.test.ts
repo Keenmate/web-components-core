@@ -46,6 +46,7 @@ describe('isLabels', () => {
     expect(isLabels({})).toBe(true);
     expect(isLabels({ 'messages.noResults': 'Nic', 'buttons.ok': '' })).toBe(true);
     expect(isLabels(Object.assign(Object.create(null), { a: 'b' }))).toBe(true);
+    expect(isLabels({ 'messages.noResults': undefined, 'buttons.ok': 'OK' })).toBe(true); // Partial<L>: a key not set
     for (const bad of [null, undefined, 'x', 5, [], ['a'], { a: 5 }, { a: null }, { a: () => 'x' }, new Map(), new Date()]) {
       expect(isLabels(bad)).toBe(false);
     }

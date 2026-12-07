@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `isLabels` accepts an `undefined` value (= that key not set, the next source answers), as `Partial<L>` and
+  `createLabels` already did; `el.labels = { 'x.y': undefined }` was refused as a whole (found by web-commandpalette).
+
 ## [1.1.0] - 2026-12-07
 
 ### Added
