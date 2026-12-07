@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Test — createMessage</title>
+    <link rel="stylesheet" href="test-fixtures.css">
+    <style>
+        :root { --fx-message-width: auto; --fx-message-min-width: 0; --fx-message-max-width: 40rem; }
+        #field { display: block; width: 220px; margin: 40px 0 0 120px; }
+        #low { position: fixed; left: 120px; bottom: 10px; width: 220px; }
+        #slot { width: 300px; }
+        .fx__message { display: flex; gap: 6px; align-items: center; box-sizing: border-box; padding: 6px 10px; font: 14px/1.3 sans-serif;
+            width: var(--fx-message-width); min-width: var(--fx-message-min-width); max-width: var(--fx-message-max-width);
+            border: 1px solid #1c7ed6; background: #e7f5ff; }
+        #layer .fx__message { z-index: 10; opacity: 0; transition: opacity 0.05s linear; }
+        #layer .fx__message--visible { opacity: 1; }
+        .fx__message--closing { animation: fx-out 0.05s linear forwards; }
+        @keyframes fx-out { to { opacity: 0; } }
+        .fx__message--pinned { position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); }
+    </style>
+</head>
+<body>
+    <h1>message fixture</h1>
+    <p>Targeted by <code>e2e/message.spec.ts</code>.</p>
+    <input id="field" aria-label="field" value="Apple, Banana">
+    <input id="low" aria-label="field at the bottom">
+    <div id="slot"></div>
+    <div id="layer"></div>
+
+    <script type="module">
+        import { ensureFixtureHooks, markFixtureReady } from '@keenmate/web-components-devkit/fixtures';
+        import { createMessage } from '/src/positioning/index.ts';
+
+        ensureFixtureHooks();
+
+        window.fixture.actions = [];
+        const actionCallback = (trigger, _event, item) =>
+            window.fixture.actions.push({ action: trigger.dataset.action, id: trigger.dataset.id ?? null, item: item ? item.id ?? null : 'content' });
+
+        /** A floating message anchored to #field (or #low), living in #layer. */
+        window.fixture.floating = (options = {}) => {
+            window.fixture.message?.destroy();
+            const anchor = document.getElementById(options.anchorId ?? 'field');
+            window.fixture.message = createMessage(anchor, {
+                prefix: 'fx', mode: 'floating', anchor, container: document.getElementById('layer'), actionCallback, ...options,
+                isPinnedCallback: () => !!options.isPinned,
+            });
+            return window.fixture.message;
+        };
+
+        /** An inline message in #slot, with a close button. */
+        window.fixture.inline = (options = {}) => {
+            window.fixture.message?.destroy();
+            const slot = document.getElementById('slot');
+            window.fixture.message = createMessage(slot, {
+                prefix: 'fx', mode: 'inline', container: slot, actionCallback,
+                closeButton: { getLabelCallback: () => 'Close', getIconCallback: () => '×' }, ...options,
+            });
+            return window.fixture.message;
+        };
+
+        window.fixture.show = (content, options) => window.fixture.message.show(content, options);
+        window.fixture.showElement = (html, options) => {
+            const span = document.createElement('span');
+            span.innerHTML = html;
+            window.fixture.message.show(span, options);
+        };
+
+        markFixtureReady();
+    </script>
+</body>
+</html>

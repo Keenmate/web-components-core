@@ -176,6 +176,11 @@ Bugs and friction found while writing the tests go in [`NOTES.md`](NOTES.md).
 | createTooltip: `data-motion="none"` section → removed at once | ✓ | `tooltip.spec.ts` | `tooltip.html` |
 | createTooltip: `data-placement` = resolved placement (top at the viewport edge → bottom) | ✓ | `tooltip.spec.ts` | `tooltip.html` |
 | BlissElement-owned tooltip (connect build, on:'reinit' rebuild) | ✓ | `tooltip.spec.ts` | `tooltip.html` |
+| createMessage floating: under the control at the placement (8px), flips when the side has no room, fades in | ✓ | `message.spec.ts` | `message.html` |
+| createMessage floating `matchWidth` min / exact against the control; width capped to the screen (360px viewport) | ✓ | `message.spec.ts` | `message.html` |
+| createMessage floating pinned (`isPinnedCallback`) → `--pinned`; tap dismisses + removed after the exit animation; `isDismissible: false` keeps it; `autoHideMs` | ✓ | `message.spec.ts` | `message.html` |
+| createMessage inline: close button removes it, none with `isDismissible: false`; actions → `actionCallback` with the item, then hide | ✓ | `message.spec.ts` | `message.html` |
+| createMessage content: a string stays text (HTML string shows its tags); an element is rich, its `[data-action]` runs the callback | ✓ | `message.spec.ts` | `message.html` |
 | createPopover: portaled, open/close/toggle, outside-click (page handler) | ✓ | `popover.spec.ts` | `popover.html` |
 | createPopover: placement + offset + matchWidth exact | △ (exact only) | `popover.spec.ts` | `popover.html` |
 | createPopover: close() puts back anchor's inline sizes (maxHeight / matchWidth) | ✓ | `popover.spec.ts` | `popover.html` |
