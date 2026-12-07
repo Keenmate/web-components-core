@@ -9,7 +9,7 @@
  * into the manifest.
  */
 import type * as TsNamespace from 'typescript';
-import { CORE_ROW_FACTORY_SOURCES } from './core-row-factories.js';
+import { CORE_ROW_FACTORY_SOURCES, CORE_VALUE_LISTS } from './core-row-factories.js';
 
 type TS = typeof import('typescript');
 type Node = TsNamespace.Node;
@@ -194,6 +194,25 @@ function resolveArrayLiteral(
   return undefined;
 }
 
+/**
+ * `toEnum(PLACEMENTS, …)` with the list imported from `@keenmate/web-components-core` (any subpath, any alias):
+ * core's runtime values (`CORE_VALUE_LISTS`) — a package import isn't part of the analysis.
+ */
+function coreValueList(ts: TS, expr: Expression, sf: SourceFile): readonly string[] | undefined {
+  const e = unwrap(ts, expr);
+  if (!ts.isIdentifier(e)) return undefined;
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
+    const from = stmt.moduleSpecifier.text;
+    if (from !== '@keenmate/web-components-core' && !from.startsWith('@keenmate/web-components-core/')) continue;
+    const bindings = stmt.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    const spec = bindings.elements.find((el) => el.name.text === e.text);
+    if (spec) return CORE_VALUE_LISTS[(spec.propertyName ?? spec.name).text];
+  }
+  return undefined;
+}
+
 /** Derive a TS type string from a `to*` converter call expression. */
 function typeFromConverter(ts: TS, expr: Expression | undefined, sf: SourceFile): ExtractedTypeAnnotation | undefined {
   if (!expr) return undefined;
@@ -209,6 +228,7 @@ function typeFromConverter(ts: TS, expr: Expression | undefined, sf: SourceFile)
       // ArrayLiteralExpression (which misses both the `as const` and the shared
       // identifier forms components actually use).
       const arr = args[0] ? resolveArrayLiteral(ts, args[0], sf) : undefined;
+      const coreList = !arr && args[0] ? coreValueList(ts, args[0], sf) : undefined;
       // `isNullable` (or no default: an absent attribute is null, "the engine decides") admits null.
       const opts = args[1] && ts.isObjectLiteralExpression(args[1]) ? args[1] : undefined;
       const isNullable = (opts && boolOf(ts, propOf(ts, opts, 'isNullable')) === true) || !(opts && propOf(ts, opts, 'default'));
@@ -220,6 +240,7 @@ function typeFromConverter(ts: TS, expr: Expression | undefined, sf: SourceFile)
           .map((v) => `'${v}'`);
         if (members.length) return { text: members.join(' | ') + orNull };
       }
+      if (coreList?.length) return { text: coreList.map((v) => `'${v}'`).join(' | ') + orNull };
       return { text: 'string' + orNull };
     }
     case 'toCssLength':

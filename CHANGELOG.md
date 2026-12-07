@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `isLabels` accepts an `undefined` value (= that key not set, the next source answers), as `Partial<L>` and
   `createLabels` already did; `el.labels = { 'x.y': undefined }` was refused as a whole (found by web-commandpalette).
+- `/cem`: `toEnum(PLACEMENTS, …)` (and the other 1.1.0 value lists) imported from `@keenmate/web-components-core`
+  now gives the manifest its union type; the extractor can't read a package import, so the attribute fell back to
+  `string`. It reads core's runtime lists instead (`CORE_VALUE_LISTS`, like the row factories) (found by
+  web-daterangepicker).
 
 ## [1.1.0] - 2026-12-07
 

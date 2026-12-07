@@ -6,6 +6,11 @@
  */
 import type { InputDef } from '../inputs/types.js';
 import { createMenuPresentationInputs } from '../menu/inputs.js';
+import { PLACEMENTS } from '../positioning/types.js';
+import { SEARCH_BEHAVIORS, SEARCH_MATCHES } from '../search/types.js';
+import { VALUE_FORMATS } from '../dom/form-inputs.js';
+import { PRESENTATIONS } from '../overlay/presentation.js';
+import { OPEN_TRIGGERS } from '../overlay/open-trigger.js';
 
 /** A literal in the manifest's usual spelling (single-quoted strings, like hand-written tables). */
 function lit(value: unknown): string {
@@ -32,4 +37,12 @@ function rowSource(row: InputDef): string {
 /** Factory name → `const ROWS = [ … ];` source (the array is the statement's initializer). */
 export const CORE_ROW_FACTORY_SOURCES: Readonly<Record<string, string>> = {
   createMenuPresentationInputs: `const ROWS = [${createMenuPresentationInputs().map(rowSource).join(', ')}];`,
+};
+
+/**
+ * Core's value lists a component passes to `toEnum(LIST, …)` (SPEC §12.2), imported from the package: the
+ * extractor can't read a package import, so it reads these — the RUNTIME values, so the manifest can't drift.
+ */
+export const CORE_VALUE_LISTS: Readonly<Record<string, readonly string[]>> = {
+  PLACEMENTS, SEARCH_BEHAVIORS, SEARCH_MATCHES, VALUE_FORMATS, PRESENTATIONS, OPEN_TRIGGERS,
 };

@@ -150,6 +150,30 @@ describe('extractBlissClasses', () => {
     expect(byKey.place!.type).toEqual({ text: "'top' | 'bottom'" }); // shared const identifier
   });
 
+  it("resolves core's value lists imported from the package (any subpath, aliased) to their runtime values", () => {
+    const [cls] = parse(`
+      import { OPEN_TRIGGERS, VALUE_FORMATS as FORMATS } from '@keenmate/web-components-core';
+      import { PLACEMENTS } from '@keenmate/web-components-core/positioning';
+      import { SEARCH_MATCHES } from './somewhere-else.js';
+      const SUBSET = ['auto', 'floating'] as const satisfies readonly Presentation[];
+      class W extends BlissElement {
+        static inputs = [
+          { configKey: 'openTrigger', attribute: 'open-trigger', converter: toEnum(OPEN_TRIGGERS, { default: 'focus' }) },
+          { configKey: 'valueFormat', attribute: 'value-format', converter: toEnum(FORMATS, { default: 'json' }) },
+          { configKey: 'placement', attribute: 'placement', converter: toEnum(PLACEMENTS, { isNullable: true }) },
+          { configKey: 'presentation', attribute: 'presentation', converter: toEnum(SUBSET, { default: 'auto' }) },
+          { configKey: 'searchMatch', attribute: 'search-match', converter: toEnum(SEARCH_MATCHES, { default: 'contains' }) },
+        ];
+      }
+    `);
+    const byKey = Object.fromEntries(cls!.members.map((m) => [m.name, m]));
+    expect(byKey.openTrigger!.type).toEqual({ text: "'focus' | 'typing' | 'manual'" });
+    expect(byKey.valueFormat!.type).toEqual({ text: "'json' | 'text' | 'array'" });
+    expect(byKey.placement!.type!.text).toMatch(/^'top' \| 'top-start' .* \| 'left-end' \| null$/);
+    expect(byKey.presentation!.type).toEqual({ text: "'auto' | 'floating'" }); // a local subset (satisfies)
+    expect(byKey.searchMatch!.type).toEqual({ text: 'string' }); // not core's package: unknown
+  });
+
   it('extracts events from bare names and EventDef objects', () => {
     const [cls] = parse(`
       class W extends BlissElement {

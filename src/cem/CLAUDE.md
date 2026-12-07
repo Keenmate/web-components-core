@@ -39,7 +39,8 @@ rows resolve in that module) — reads a row given as a
 same-file const object, `static get inputs() { return […] }` and `const X = class …`; anything
 else (a spread of a package import / `Base.inputs`, `.concat()`) goes into `ExtractedClass.warnings`
 — EXCEPT core's own row factories (`...createMenuPresentationInputs()`, `core-row-factories.ts`: source text
-generated from the runtime rows, parsed like a table; add new factories there),
+generated from the runtime rows, parsed like a table; add new factories there; likewise `toEnum(LIST)` with a core value
+list imported from the package → `CORE_VALUE_LISTS`, the runtime values — add a new list there),
 which the plugin prints as `[keenmate-bliss-inputs]` build warnings (review L-07). Rich prose goes in `description` as a **template literal** (multi-line
 markdown, bullet lists — preserved verbatim; the leading-comment fallback
 flattens to one line, so use the field for structured text, and no `${}`
