@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-07
+
 ### Fixed
 
 - `isLabels` accepts an `undefined` value (= that key not set, the next source answers), as `Partial<L>` and

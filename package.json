@@ -1,6 +1,6 @@
 {
   "name": "@keenmate/web-components-core",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Reactive input model (converter-driven attribute/property/callback definitions) and the BlissElement base class, shared across Keenmate web components.",
   "type": "module",
   "license": "MIT",
@@ -60,7 +60,7 @@
     "docs/theming.md",
     "docs/examples.md",
     "docs/accessibility.md",
-    "release-notes/1.1.0.md"
+    "release-notes/1.1.1.md"
   ],
   "scripts": {
     "dev": "vite",
