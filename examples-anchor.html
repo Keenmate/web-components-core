@@ -57,7 +57,7 @@
        offset field visibly uses it: 12px here, 4 when nothing sets it. */
     .an-offset-stage { --base-dropdown-offset: 12px; }
     /* Room for the "--base-dropdown-offset (4)" placeholder. */
-    #an-offset { inline-size: 16rem; }
+    #an01-offset { inline-size: 16rem; }
     /* Room below the AN02 reference, so there is space on both sides to compare
        (flip still picks the roomier one). */
     .an-size-stage { padding-bottom: 36vh; }
@@ -82,22 +82,47 @@
                 the gap is then <code>--base-dropdown-offset</code> read on the reference — this demo area sets <code>12px</code>
                 (<code>4</code> when nothing sets it).
             </p>
-            <div class="controls">
-                <label>placement
-                    <select id="an-placement">
-                        <option>top</option><option selected>bottom</option>
-                        <option>left</option><option>right</option>
-                        <option>bottom-start</option><option>bottom-end</option>
-                    </select>
-                </label>
-                <label><code>offset</code> (px):
-                    <input type="number" id="an-offset" min="0" max="40" step="2" placeholder="--base-dropdown-offset (12px here)">
-                </label>
-            </div>
-            <div class="demo-area an-offset-stage">
-                <span class="pos-trigger an-ref-wide" id="an-ref">reference element</span>
-                <p class="muted mt-1">A floating box is anchored to it (it follows on scroll).</p>
-            </div>
+            <kmwc-demo>
+                <div class="controls">
+                    <label>placement
+                        <select id="an01-placement">
+                            <option>top</option><option selected>bottom</option>
+                            <option>left</option><option>right</option>
+                            <option>bottom-start</option><option>bottom-end</option>
+                        </select>
+                    </label>
+                    <label><code>offset</code> (px)
+                        <input type="number" id="an01-offset" min="0" max="40" step="2" placeholder="--base-dropdown-offset (12px here)">
+                    </label>
+                </div>
+                <div class="demo-area an-offset-stage">
+                    <span class="pos-trigger an-ref-wide" id="an01-ref">reference element</span>
+                    <p class="muted mt-1">A floating box is anchored to it (it follows on scroll).</p>
+                </div>
+                <script type="module" data-kmwc-show>
+                    import { anchor } from '@keenmate/web-components-core/positioning';
+
+                    const reference = document.getElementById('an01-ref');
+                    const floating = document.createElement('div');
+                    floating.className = 'demo-float';
+                    floating.textContent = 'anchored floating box';
+                    document.body.append(floating);
+
+                    let handle;
+                    const build = () => {
+                        handle?.destroy();
+                        // An empty field passes no `offset`, so anchor() reads --base-dropdown-offset.
+                        const offset = document.getElementById('an01-offset').value;
+                        handle = anchor(floating, reference, {
+                            placement: document.getElementById('an01-placement').value,
+                            ...(offset === '' ? {} : { offset: Number(offset) || 0 }),
+                        });
+                    };
+                    build();
+                    document.getElementById('an01-placement').addEventListener('change', build);
+                    document.getElementById('an01-offset').addEventListener('input', build);
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -116,14 +141,73 @@
                 <code>maxWidth</code> the rows run off the right edge; with it the panel stops at the edge and scrolls
                 sideways.
             </p>
-            <div class="controls">
-                <label><input type="checkbox" id="an-maxh" checked> <code>maxHeight</code></label>
-                <label><input type="checkbox" id="an-maxw"> <code>maxWidth</code></label>
-                <button id="an-size-btn" class="btn-outline">Toggle tall panel</button>
-            </div>
-            <div class="demo-area an-size-stage">
-                <span class="pos-trigger" id="an-size-ref">reference</span>
-            </div>
+            <kmwc-demo>
+                <div class="controls">
+                    <label><input type="checkbox" id="an02-max-height" checked> <code>maxHeight</code></label>
+                    <label><input type="checkbox" id="an02-max-width"> <code>maxWidth</code></label>
+                </div>
+                <div class="controls">
+                    <button type="button" id="an02-toggle" class="btn-outline">Toggle tall panel</button>
+                </div>
+                <div class="demo-area an-size-stage">
+                    <span class="pos-trigger" id="an02-ref">reference</span>
+                </div>
+                <script type="module" data-kmwc-show>
+                    import { anchor } from '@keenmate/web-components-core/positioning';
+
+                    const reference = document.getElementById('an02-ref');
+                    const toggle = document.getElementById('an02-toggle');
+                    let floating, handle;
+
+                    const close = () => { handle?.destroy(); handle = undefined; floating?.remove(); floating = undefined; };
+
+                    function createPanel() {
+                        const panel = document.createElement('div');
+                        panel.className = 'demo-float';
+                        panel.style.overflow = 'auto';
+                        panel.style.maxWidth = 'none'; // drop the box's 90vw CSS cap: only maxWidth limits it
+                        // A sticky header with a close button: dismissable even when it flips over its toggle.
+                        const head = document.createElement('div');
+                        head.className = 'demo-float__head';
+                        const closeButton = Object.assign(document.createElement('button'), { type: 'button', className: 'demo-float__close', textContent: '×' });
+                        closeButton.setAttribute('aria-label', 'Close');
+                        closeButton.addEventListener('click', close);
+                        head.append(Object.assign(document.createElement('span'), { textContent: 'Size-capped panel' }), closeButton);
+                        // 30 rows that don't wrap: taller and wider than the window.
+                        const list = document.createElement('div');
+                        list.style.whiteSpace = 'nowrap';
+                        list.style.width = 'max-content'; // the panel's end padding follows a box, not spilling text
+                        const cells = Array.from({ length: 24 }, (_, column) => `column ${column + 1}`).join(' · ');
+                        list.append(...Array.from({ length: 30 }, (_, row) =>
+                            Object.assign(document.createElement('div'), { textContent: `Row ${row + 1} · ${cells}` })));
+                        panel.append(head, list);
+                        return panel;
+                    }
+
+                    function open() {
+                        close();
+                        floating = createPanel();
+                        document.body.append(floating);
+                        handle = anchor(floating, reference, {
+                            placement: 'bottom-start',
+                            maxHeight: document.getElementById('an02-max-height').checked ? { padding: 8 } : undefined,
+                            maxWidth: document.getElementById('an02-max-width').checked ? { padding: 8 } : undefined,
+                        });
+                    }
+
+                    toggle.addEventListener('click', () => (floating ? close() : open()));
+                    for (const id of ['an02-max-height', 'an02-max-width']) {
+                        document.getElementById(id).addEventListener('change', () => { if (floating) open(); });
+                    }
+                    // Backups: Escape, and a click outside the panel, its toggle and the switches.
+                    document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && floating) close(); });
+                    document.addEventListener('click', (event) => {
+                        if (!floating || floating.contains(event.target) || toggle.contains(event.target)) return;
+                        if (event.target.closest('.controls')) return; // the switches
+                        close();
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -169,23 +253,60 @@
                 lands on target. With <code>content-visibility: auto</code> the default drifts and <code>onPositionDrift</code>
                 reports it; switch the option on and the panel is back on target.
             </p>
-            <div class="controls">
-                <label>ancestor CSS
-                    <select id="an-drift-css">
-                        <option value="content-visibility" selected>content-visibility: auto</option>
-                        <option value="transform">transform: translateZ(0)</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" id="an-drift-fixed-cb"> <code>shouldUseFixedContainingBlock</code></label>
-            </div>
-            <div class="demo-area an-drift-box" id="an-drift-box" data-css="content-visibility">
-                <span class="pos-trigger" id="an-drift-ref">reference inside the dashed box</span>
-                <div class="output mt-1">
-                    <div class="output-label">onPositionDrift report:</div>
-                    <pre id="an-drift-out">(open the panel)</pre>
+            <kmwc-demo>
+                <div class="controls">
+                    <label>ancestor CSS
+                        <select id="an03-css" data-kmwc-attribute="an03-box:data-css">
+                            <option value="content-visibility" selected>content-visibility: auto</option>
+                            <option value="transform">transform: translateZ(0)</option>
+                        </select>
+                    </label>
+                    <label><input type="checkbox" id="an03-fixed"> <code>shouldUseFixedContainingBlock</code></label>
                 </div>
-                <button id="an-drift-btn" class="mt-1">Anchor a panel to it</button>
-            </div>
+                <div class="controls">
+                    <button type="button" id="an03-toggle">Anchor a panel to it</button>
+                </div>
+                <div class="demo-area an-drift-box" id="an03-box" data-css="content-visibility">
+                    <span class="pos-trigger" id="an03-ref">reference inside the dashed box</span>
+                </div>
+                <div class="output">
+                    <div class="output-label"><code>onPositionDrift</code> report:</div>
+                    <pre id="an03-report">(open the panel)</pre>
+                </div>
+                <script type="module" data-kmwc-show>
+                    import { anchor } from '@keenmate/web-components-core/positioning';
+
+                    const box = document.getElementById('an03-box');
+                    const report = document.getElementById('an03-report');
+                    let floating, handle;
+
+                    const close = () => { handle?.destroy(); handle = undefined; floating?.remove(); floating = undefined; };
+
+                    function open() {
+                        close();
+                        floating = Object.assign(document.createElement('div'), { className: 'demo-float', textContent: 'panel inside the dashed box' });
+                        box.append(floating); // the box's CSS decides what `position: fixed` is relative to
+                        handle = anchor(floating, document.getElementById('an03-ref'), {
+                            placement: 'bottom-start',
+                            shouldUseFixedContainingBlock: document.getElementById('an03-fixed').checked,
+                            // computedCallback runs on every placement; onPositionDrift only when it drifted.
+                            computedCallback: () => { report.textContent = 'on target: onPositionDrift not dispatched'; },
+                            onPositionDrift: ({ driftX, driftY, culpritDescription, culpritCss }) => {
+                                report.textContent = `drifted by x: ${driftX.toFixed(1)}px, y: ${driftY.toFixed(1)}px\n`
+                                    + `culprit: ${culpritDescription}\nculprit CSS: ${culpritCss}`;
+                            },
+                        });
+                    }
+
+                    document.getElementById('an03-toggle').addEventListener('click', () => {
+                        if (floating) { close(); report.textContent = '(closed)'; } else open();
+                    });
+                    // The select sets the box's data-css (data-kmwc-attribute); reopen to measure again.
+                    for (const id of ['an03-css', 'an03-fixed']) {
+                        document.getElementById(id).addEventListener('change', () => { if (floating) queueMicrotask(open); });
+                    }
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -245,119 +366,8 @@ handle.destroy();  // stop autoUpdate, restore the copied data-theme</code></pre
         </div>
 
     <script type="module">
-        import { anchor } from '/src/positioning/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        // ── AN01 · the primitive, rebuilt on control change ──────────────────
-        {
-            const ref = document.getElementById('an-ref');
-            const floating = document.createElement('div');
-            floating.className = 'demo-float';
-            floating.textContent = 'anchored floating box';
-            document.body.appendChild(floating);
-
-            let handle;
-            const build = () => {
-                handle?.destroy();
-                // Empty field → no `offset` key, so anchor() reads --base-dropdown-offset.
-                const raw = document.getElementById('an-offset').value;
-                handle = anchor(floating, ref, {
-                    placement: document.getElementById('an-placement').value,
-                    ...(raw === '' ? {} : { offset: parseInt(raw, 10) || 0 }),
-                });
-            };
-            build();
-            document.getElementById('an-placement').addEventListener('change', build);
-            document.getElementById('an-offset').addEventListener('input', build);
-        }
-
-        // ── AN02 · size caps on a toggleable tall/wide panel ─────────────────
-        {
-            const ref = document.getElementById('an-size-ref');
-            const btn = document.getElementById('an-size-btn');
-            let floating, handle;
-            const close = () => { handle?.destroy(); handle = undefined; floating?.remove(); floating = undefined; };
-            const open = () => {
-                close();
-                floating = document.createElement('div');
-                floating.className = 'demo-float';
-                floating.style.overflow = 'auto';
-                // Sticky header with a close button so the panel is ALWAYS dismissable —
-                // even if it flips up and covers its own toggle button.
-                const head = document.createElement('div');
-                head.className = 'demo-float__head';
-                head.innerHTML = '<span>Size-capped panel</span>';
-                const x = document.createElement('button');
-                x.type = 'button';
-                x.className = 'demo-float__close';
-                x.textContent = '×';
-                x.setAttribute('aria-label', 'Close');
-                x.addEventListener('click', close);
-                head.appendChild(x);
-                const list = document.createElement('div');
-                // Rows that don't wrap: wider than the window, so the maxWidth cap shows.
-                list.style.whiteSpace = 'nowrap';
-                // As wide as its widest row: the panel's end padding is added after a child BOX,
-                // not after text spilling out of one (else the rows end flush with the right edge).
-                list.style.width = 'max-content';
-                const cells = Array.from({ length: 24 }, (_, c) => `column ${c + 1}`).join(' · ');
-                list.innerHTML = Array.from({ length: 30 }, (_, i) => `<div>Row ${i + 1} · ${cells}</div>`).join('');
-                floating.append(head, list);
-                // Drop the box's 90vw CSS cap here, so only maxWidth limits the width.
-                floating.style.maxWidth = 'none';
-                document.body.appendChild(floating);
-                handle = anchor(floating, ref, {
-                    placement: 'bottom-start',
-                    maxHeight: document.getElementById('an-maxh').checked ? { padding: 8 } : undefined,
-                    maxWidth: document.getElementById('an-maxw').checked ? { padding: 8 } : undefined,
-                });
-            };
-            btn.addEventListener('click', () => (floating ? close() : open()));
-            document.getElementById('an-maxh').addEventListener('change', () => { if (floating) open(); });
-            document.getElementById('an-maxw').addEventListener('change', () => { if (floating) open(); });
-            // Backups: Escape, and a click outside the panel / toggle / controls.
-            document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && floating) close(); });
-            document.addEventListener('click', (e) => {
-                if (!floating) return;
-                if (floating.contains(e.target) || e.target === btn || e.target.closest('.controls')) return;
-                close();
-            });
-        }
-
-        // ── AN03 · containing block + drift ──────────────────────────────────
-        {
-            const box = document.getElementById('an-drift-box');
-            const ref = document.getElementById('an-drift-ref');
-            const out = document.getElementById('an-drift-out');
-            const cssSelect = document.getElementById('an-drift-css');
-            const fixedCb = document.getElementById('an-drift-fixed-cb');
-            let floating, handle;
-            const close = () => { handle?.destroy(); handle = undefined; floating?.remove(); floating = undefined; };
-            const open = () => {
-                close();
-                floating = document.createElement('div');
-                floating.className = 'demo-float';
-                floating.textContent = 'panel inside the dashed box';
-                // A child of the box: the box's CSS decides what `position: fixed` is relative to.
-                box.appendChild(floating);
-                handle = anchor(floating, ref, {
-                    placement: 'bottom-start',
-                    shouldUseFixedContainingBlock: fixedCb.checked,
-                    // computedCallback runs first on every placement; onPositionDrift only when drifted.
-                    computedCallback: () => { out.textContent = 'on target: onPositionDrift not dispatched'; },
-                    onPositionDrift: (report) => {
-                        out.textContent =
-                            `drifted by x: ${report.driftX.toFixed(1)}px, y: ${report.driftY.toFixed(1)}px
-` +
-                            `culprit: ${report.culpritDescription}
-` +
-                            `culprit CSS: ${report.culpritCss}`;
-                    },
-                });
-            };
-            document.getElementById('an-drift-btn').addEventListener('click', () => {
-                if (floating) { close(); out.textContent = '(closed)'; } else open();
-            });
-            cssSelect.addEventListener('change', () => { box.dataset.css = cssSelect.value; if (floating) open(); });
-            fixedCb.addEventListener('change', () => { if (floating) open(); });
-        }
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('anchor');
     </script>
