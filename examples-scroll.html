@@ -12,32 +12,79 @@
                 inside a light-DOM scroll panel. Jump to a row in each and watch the page: the native call scrolls the
                 list <em>and</em> the page; the core call scrolls only the list. The log shows how far the page moved.
             </p>
-            <div class="controls">
-                <label>row <input id="sc01-row" type="number" class="w-xs" min="0" max="59" value="45"></label>
-                <label>block
-                    <select id="sc01-block" class="w-sm">
-                        <option>nearest</option><option selected>start</option><option>center</option><option>end</option>
-                    </select>
-                </label>
-                <button id="sc01-native">Native scrollIntoView()</button>
-                <button id="sc01-core">scrollIntoContainer()</button>
-                <button id="sc01-reset">Reset</button>
-            </div>
-            <div class="grid-2">
-                <div>
-                    <span class="demo-label">native <code>scrollIntoView()</code></span>
-                    <div class="log-panel" id="sc01-native-box"><core-demo-rows id="sc01-native-list"></core-demo-rows></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Target</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label>row <input id="sc01-row" type="number" class="w-xs" min="0" max="59" value="45"></label>
+                        <label>block
+                            <select id="sc01-block" class="w-sm">
+                                <option>nearest</option><option selected>start</option><option>center</option><option>end</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="sc01-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <span class="demo-label"><code>scrollIntoContainer()</code></span>
-                    <div class="log-panel" id="sc01-core-box"><core-demo-rows id="sc01-core-list"></core-demo-rows></div>
+                <div class="controls">
+                    <button type="button" id="sc01-native">Native <code>scrollIntoView()</code></button>
+                    <button type="button" id="sc01-core"><code>scrollIntoContainer()</code></button>
+                    <button type="button" id="sc01-top" class="btn-secondary">Lists back to the top</button>
                 </div>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Press a button above." id="sc01-log"></div>
-            <div class="code-block" data-language="js"><pre><code>import { scrollIntoContainer } from '@keenmate/web-components-core';
+                <div class="grid-2">
+                    <div>
+                        <span class="demo-label">native <code>scrollIntoView()</code></span>
+                        <div class="log-panel" id="sc01-native-box"><core-demo-rows id="sc01-native-list"></core-demo-rows></div>
+                    </div>
+                    <div>
+                        <span class="demo-label"><code>scrollIntoContainer()</code></span>
+                        <div class="log-panel" id="sc01-core-box"><core-demo-rows id="sc01-core-list"></core-demo-rows></div>
+                    </div>
+                </div>
+                <div class="log-panel log-panel--dark" id="sc01-log" data-empty="Press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { scrollIntoContainer } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
 
-// instead of row.scrollIntoView({ block: 'start' })
-scrollIntoContainer(row, { block: 'start' });   // → the container it scrolled, or null (page fallback)</code></pre></div>
+                    const log = document.getElementById('sc01-log');
+                    /** Wait for the page / container scroll to finish (the page scrolls smoothly). */
+                    const settle = () => new Promise((resolve) => setTimeout(resolve, 700));
+
+                    async function jump(isCore) {
+                        const index = Number(document.getElementById('sc01-row').value) || 0;
+                        const block = document.getElementById('sc01-block').value;
+                        const list = document.getElementById(isCore ? 'sc01-core-list' : 'sc01-native-list');
+                        const row = list.mark(index); // highlights row `index` in the shadow root, returns it
+                        const before = Math.round(window.scrollY);
+
+                        if (isCore) scrollIntoContainer(row, { block });   // scrolls only the panel
+                        else row.scrollIntoView({ block });                // scrolls the panel AND the page
+
+                        await settle();
+                        const moved = Math.round(window.scrollY) - before;
+                        appendLogLine(log, {
+                            name: isCore ? 'scrollIntoContainer' : 'scrollIntoView',
+                            detail: `row ${index}, block ${block} — page moved ${moved}px`,
+                            variant: moved === 0 ? 'success' : 'warning',
+                        });
+                    }
+
+                    document.getElementById('sc01-native').addEventListener('click', () => jump(false));
+                    document.getElementById('sc01-core').addEventListener('click', () => jump(true));
+                    document.getElementById('sc01-top').addEventListener('click', () => {
+                        document.getElementById('sc01-native-box').scrollTop = 0;
+                        document.getElementById('sc01-core-box').scrollTop = 0;
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -52,17 +99,70 @@ scrollIntoContainer(row, { block: 'start' });   // → the container it scrolled
                 <code>scroll-padding-top</code> keeps <code>start</code> clear of the header. Turn it off and the
                 header covers the row.
             </p>
-            <div class="controls">
-                <label>row <input id="sc02-row" type="number" class="w-xs" min="0" max="59" value="30"></label>
-                <button data-block="nearest">nearest</button>
-                <button data-block="start">start</button>
-                <button data-block="center">center</button>
-                <button data-block="end">end</button>
-                <label><input type="checkbox" id="sc02-smooth"> smooth</label>
-                <label><input type="checkbox" id="sc02-padding" checked> scroll-padding-top</label>
-            </div>
-            <core-demo-rows id="sc02-list" has-scroller has-sticky-header></core-demo-rows>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Pick a row and an alignment." id="sc02-log"></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Options</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label>row <input id="sc02-row" type="number" class="w-xs" min="0" max="59" value="30"></label>
+                        <label><input type="checkbox" id="sc02-smooth"> smooth</label>
+                        <label title="has-scroll-padding on the demo list: its scroller gets scroll-padding-top, the sticky header's height">
+                            <input type="checkbox" id="sc02-padding" value="true" data-kmwc-unchecked="false" checked
+                                data-kmwc-attribute="sc02-list:has-scroll-padding"> <code>scroll-padding-top</code></label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="sc02-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="sc02-nearest" data-block="nearest">nearest</button>
+                    <button type="button" id="sc02-start" data-block="start">start</button>
+                    <button type="button" id="sc02-center" data-block="center">center</button>
+                    <button type="button" id="sc02-end" data-block="end">end</button>
+                </div>
+                <core-demo-rows id="sc02-list" has-scroller has-sticky-header></core-demo-rows>
+                <div class="log-panel log-panel--dark" id="sc02-log" data-empty="Pick a row and an alignment."></div>
+                <script type="module" data-kmwc-show>
+                    import { scrollIntoContainer } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const list = document.getElementById('sc02-list');
+                    const log = document.getElementById('sc02-log');
+                    const settle = () => new Promise((resolve) => setTimeout(resolve, 700));
+
+                    for (const button of document.querySelectorAll('#sc02-nearest, #sc02-start, #sc02-center, #sc02-end')) {
+                        button.addEventListener('click', async () => {
+                            const index = Number(document.getElementById('sc02-row').value) || 0;
+                            const row = list.mark(index);
+                            const scroller = list.shadowRoot.querySelector('.scroller');
+                            const before = Math.round(scroller.scrollTop);
+
+                            // Count the scrollTo() calls: `nearest` on a visible row makes none.
+                            let calls = 0;
+                            const original = scroller.scrollTo;
+                            scroller.scrollTo = function (...args) { calls++; return original.apply(this, args); };
+                            const isSmooth = document.getElementById('sc02-smooth').checked;
+                            scrollIntoContainer(row, { block: button.dataset.block, behavior: isSmooth ? 'smooth' : 'auto' });
+                            delete scroller.scrollTo;
+
+                            if (isSmooth) await settle(); // read the position once the smooth scroll ends
+                            appendLogLine(log, {
+                                name: button.dataset.block,
+                                detail: calls
+                                    ? `row ${index} — scrollTop ${before} → ${Math.round(scroller.scrollTop)}`
+                                    : `row ${index} is already visible — no scrollTo() call`,
+                                variant: calls ? 'info' : undefined,
+                            });
+                        });
+                    }
+                </script>
+            </kmwc-demo>
             <div class="note">
                 <div class="note-title">Sticky headers are CSS</div>
                 Like native scrolling, the helper honours the container's <code>scroll-padding</code> and the row's
@@ -84,23 +184,88 @@ scrollIntoContainer(row, { block: 'start' });   // → the container it scrolled
                 <code>&lt;html&gt;</code> and <code>&lt;body&gt;</code> never count, and neither does
                 <code>overflow: hidden</code>: the last button switches the left panel to it for one call.
             </p>
-            <div class="controls">
-                <label>row <input id="sc03-row" type="number" class="w-xs" min="0" max="39" value="25"></label>
-                <button id="sc03-find">findScrollContainer()</button>
-                <button id="sc03-scroll">scrollIntoContainer()</button>
-                <button id="sc03-hidden">find with the left panel <code>overflow: hidden</code></button>
-            </div>
-            <div class="grid-2">
-                <div>
-                    <span class="demo-label">shadow rows, light-DOM scroller</span>
-                    <div class="log-panel" id="sc03-light-box"><core-demo-rows id="sc03-shadow-list" count="40"></core-demo-rows></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Target</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label>row <input id="sc03-row" type="number" class="w-xs" min="0" max="39" value="25"></label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="sc03-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-                <div>
-                    <span class="demo-label">light rows, shadow scroller (slot)</span>
-                    <core-demo-slot-box id="sc03-slot-box"></core-demo-slot-box>
+                <div class="controls">
+                    <button type="button" id="sc03-find"><code>findScrollContainer()</code></button>
+                    <button type="button" id="sc03-scroll"><code>scrollIntoContainer()</code></button>
+                    <button type="button" id="sc03-hidden">find with the left panel <code>overflow: hidden</code></button>
                 </div>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Find or scroll a row." id="sc03-log"></div>
+                <div class="grid-2">
+                    <div>
+                        <span class="demo-label">shadow rows, light-DOM scroller</span>
+                        <div class="log-panel" id="sc03-light-box"><core-demo-rows id="sc03-shadow-list" count="40"></core-demo-rows></div>
+                    </div>
+                    <div>
+                        <span class="demo-label">light rows, shadow scroller (slot)</span>
+                        <core-demo-slot-box id="sc03-slot-box"></core-demo-slot-box>
+                    </div>
+                </div>
+                <div class="log-panel log-panel--dark" id="sc03-log" data-empty="Find or scroll a row."></div>
+                <script type="module" data-kmwc-show>
+                    import { findScrollContainer, scrollIntoContainer } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const log = document.getElementById('sc03-log');
+                    const slotBox = document.getElementById('sc03-slot-box');
+                    for (let i = 0; i < 40; i++) {
+                        const row = document.createElement('div');
+                        row.dataset.i = String(i);
+                        row.textContent = `light row ${i}`;
+                        slotBox.append(row);
+                    }
+
+                    /** A readable name for the container the helper returned. */
+                    function describe(container) {
+                        if (!container) return 'none — page fallback (window.scrollTo, same alignment)';
+                        if (container.id) return `#${container.id} (light DOM)`;
+                        const host = container.getRootNode()?.host;
+                        return host ? `the scroller inside <${host.localName}#${host.id}>'s shadow root` : container.localName;
+                    }
+
+                    function getRows() {
+                        const index = Number(document.getElementById('sc03-row').value) || 0;
+                        for (const row of slotBox.querySelectorAll('.is-target')) row.classList.remove('is-target');
+                        const slotted = slotBox.querySelector(`[data-i="${index}"]`);
+                        slotted.classList.add('is-target');
+                        return { index, shadowRow: document.getElementById('sc03-shadow-list').mark(index), slotted };
+                    }
+
+                    document.getElementById('sc03-find').addEventListener('click', () => {
+                        const { index, shadowRow, slotted } = getRows();
+                        appendLogLine(log, { name: 'find', detail: `left row ${index} → ${describe(findScrollContainer(shadowRow))}`, variant: 'info' });
+                        appendLogLine(log, { name: 'find', detail: `right row ${index} → ${describe(findScrollContainer(slotted))}`, variant: 'info' });
+                    });
+                    document.getElementById('sc03-scroll').addEventListener('click', () => {
+                        const { index, shadowRow, slotted } = getRows();
+                        appendLogLine(log, { name: 'scroll', detail: `left row ${index} → scrolled ${describe(scrollIntoContainer(shadowRow, { block: 'center' }))}`, variant: 'success' });
+                        appendLogLine(log, { name: 'scroll', detail: `right row ${index} → scrolled ${describe(scrollIntoContainer(slotted, { block: 'center' }))}`, variant: 'success' });
+                    });
+                    document.getElementById('sc03-hidden').addEventListener('click', () => {
+                        const { index, shadowRow } = getRows();
+                        const box = document.getElementById('sc03-light-box');
+                        box.style.overflowY = 'hidden';
+                        const found = findScrollContainer(shadowRow);
+                        box.style.overflowY = '';
+                        appendLogLine(log, { name: 'hidden', detail: `left row ${index}, panel overflow: hidden → ${describe(found)}`, variant: 'warning' });
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -114,12 +279,41 @@ scrollIntoContainer(row, { block: 'start' });   // → the container it scrolled
                 nothing visible happens. <code>shouldRevealContainer: true</code> first brings the container into the viewport.
                 These buttons target <strong>row 55 of the SC02 list</strong>, which is above this card.
             </p>
-            <div class="controls">
-                <button id="sc04-off">Row 55 — shouldRevealContainer off</button>
-                <button id="sc04-on">Row 55 — shouldRevealContainer on</button>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Scroll this card into view, then press a button." id="sc04-log"></div>
-            <div class="code-block" data-language="js"><pre><code>scrollIntoContainer(row, { block: 'center', behavior: 'smooth', shouldRevealContainer: true });</code></pre></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="sc04-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="sc04-off">Row 55 — <code>shouldRevealContainer</code> off</button>
+                    <button type="button" id="sc04-on">Row 55 — <code>shouldRevealContainer</code> on</button>
+                </div>
+                <div class="log-panel log-panel--dark" id="sc04-log" data-empty="Scroll this card into view, then press a button."></div>
+                <script type="module" data-kmwc-show>
+                    import { scrollIntoContainer } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const settle = () => new Promise((resolve) => setTimeout(resolve, 700));
+
+                    async function jump(shouldRevealContainer) {
+                        const row = document.getElementById('sc02-list').mark(55);
+                        const before = Math.round(window.scrollY);
+                        scrollIntoContainer(row, { block: 'center', behavior: 'smooth', shouldRevealContainer });
+                        await settle();
+                        const moved = Math.round(window.scrollY) - before;
+                        appendLogLine(document.getElementById('sc04-log'), {
+                            name: `shouldRevealContainer: ${shouldRevealContainer}`,
+                            detail: moved ? `page moved ${moved}px to show the SC02 list` : 'page stayed — the SC02 list scrolled out of sight',
+                            variant: shouldRevealContainer ? 'success' : undefined,
+                        });
+                    }
+                    document.getElementById('sc04-off').addEventListener('click', () => jump(false));
+                    document.getElementById('sc04-on').addEventListener('click', () => jump(true));
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -160,125 +354,8 @@ getScrollTopForBox(container, box, options);   // the same scrollTop, computed o
     <script type="module" src="examples-scroll-card.ts"></script>
 
     <script type="module">
-        import { findScrollContainer, scrollIntoContainer } from '/src/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        await customElements.whenDefined('core-demo-rows');
-        await customElements.whenDefined('core-demo-slot-box');
-        const $ = (id) => document.getElementById(id);
-        const int = (id, max) => Math.max(0, Math.min(max, parseInt($(id).value, 10) || 0));
-        /** Wait for the page / container scroll to finish (the kit's page uses smooth scroll-behavior). */
-        const settle = () => new Promise((resolve) => setTimeout(resolve, 700));
-
-        function log(panelId, tone, name, detail) {
-            const line = document.createElement('div');
-            line.className = tone ? `log-line log-line--${tone}` : 'log-line';
-            const nameCell = document.createElement('span');
-            nameCell.className = 'log-line__name';
-            nameCell.textContent = name;
-            const detailCell = document.createElement('span');
-            detailCell.textContent = detail;
-            line.append(nameCell, detailCell);
-            $(panelId).prepend(line);
-        }
-
-        /** Human name of a container the helper returned. */
-        function describe(container) {
-            if (!container) return 'none — page fallback (window.scrollTo, same alignment)';
-            if (container.id) return `#${container.id} (light DOM)`;
-            const host = container.getRootNode()?.host;
-            return host ? `the scroller inside <${host.localName}#${host.id}>'s shadow root` : container.localName;
-        }
-
-        // SC01 ------------------------------------------------------------
-        async function sc01(useCore) {
-            const i = int('sc01-row', 59);
-            const block = $('sc01-block').value;
-            const list = $(useCore ? 'sc01-core-list' : 'sc01-native-list');
-            const row = list.mark(i);
-            const before = Math.round(window.scrollY);
-            if (useCore) scrollIntoContainer(row, { block });
-            else row.scrollIntoView({ block });
-            await settle();
-            const moved = Math.round(window.scrollY) - before;
-            const label = useCore ? 'scrollIntoContainer' : 'scrollIntoView';
-            log('sc01-log', moved === 0 ? 'ok' : 'warn', label,
-                `row ${i}, block ${block} — page moved ${moved}px (scrollY ${before} → ${before + moved})`);
-        }
-        $('sc01-native').addEventListener('click', () => sc01(false));
-        $('sc01-core').addEventListener('click', () => sc01(true));
-        $('sc01-reset').addEventListener('click', () => {
-            $('sc01-native-box').scrollTop = 0;
-            $('sc01-core-box').scrollTop = 0;
-            $('sc01-log').replaceChildren();
-        });
-
-        // SC02 ------------------------------------------------------------
-        const sc02 = $('sc02-list');
-        for (const button of document.querySelectorAll('[data-block]')) {
-            button.addEventListener('click', async () => {
-                const i = int('sc02-row', 59);
-                const row = sc02.mark(i);
-                const scroller = sc02.shadowRoot.querySelector('.scroller');
-                const before = Math.round(scroller.scrollTop);
-                let calls = 0;
-                const original = scroller.scrollTo;
-                scroller.scrollTo = function (...args) { calls++; return original.apply(this, args); };
-                const isSmooth = $('sc02-smooth').checked;
-                scrollIntoContainer(row, { block: button.dataset.block, behavior: isSmooth ? 'smooth' : 'auto' });
-                delete scroller.scrollTo;
-                if (isSmooth) await settle(); // a smooth scroll is still running — read the position once it ends
-                const after = Math.round(scroller.scrollTop);
-                log('sc02-log', calls ? 'info' : 'muted', button.dataset.block,
-                    calls ? `row ${i} — scrollTop ${before} → ${after}` : `row ${i} is already visible — no scrollTo() call`);
-            });
-        }
-        $('sc02-padding').addEventListener('change', (e) => { sc02.hasScrollPadding = e.target.checked; });
-
-        // SC03 ------------------------------------------------------------
-        const slotBox = $('sc03-slot-box');
-        for (let i = 0; i < 40; i++) {
-            const row = document.createElement('div');
-            row.dataset.i = String(i);
-            row.textContent = `light row ${i}`;
-            slotBox.append(row);
-        }
-        function sc03Rows() {
-            const i = int('sc03-row', 39);
-            for (const r of slotBox.querySelectorAll('.is-target')) r.classList.remove('is-target');
-            const slotted = slotBox.querySelector(`[data-i="${i}"]`);
-            slotted.classList.add('is-target');
-            return { i, shadowRow: $('sc03-shadow-list').mark(i), slotted };
-        }
-        $('sc03-find').addEventListener('click', () => {
-            const { i, shadowRow, slotted } = sc03Rows();
-            log('sc03-log', 'info', 'find', `left row ${i} → ${describe(findScrollContainer(shadowRow))}`);
-            log('sc03-log', 'info', 'find', `right row ${i} → ${describe(findScrollContainer(slotted))}`);
-        });
-        $('sc03-scroll').addEventListener('click', () => {
-            const { i, shadowRow, slotted } = sc03Rows();
-            log('sc03-log', 'ok', 'scroll', `left row ${i} → scrolled ${describe(scrollIntoContainer(shadowRow, { block: 'center' }))}`);
-            log('sc03-log', 'ok', 'scroll', `right row ${i} → scrolled ${describe(scrollIntoContainer(slotted, { block: 'center' }))}`);
-        });
-
-        $('sc03-hidden').addEventListener('click', () => {
-            const { i, shadowRow } = sc03Rows();
-            const box = $('sc03-light-box');
-            box.style.overflowY = 'hidden';
-            const found = findScrollContainer(shadowRow);
-            box.style.overflowY = '';
-            log('sc03-log', 'warn', 'hidden', `left row ${i}, panel overflow: hidden → ${describe(found)}`);
-        });
-
-        // SC04 ------------------------------------------------------------
-        async function sc04(shouldRevealContainer) {
-            const row = sc02.mark(55);
-            const before = Math.round(window.scrollY);
-            scrollIntoContainer(row, { block: 'center', behavior: 'smooth', shouldRevealContainer });
-            await settle();
-            const moved = Math.round(window.scrollY) - before;
-            log('sc04-log', shouldRevealContainer ? 'ok' : 'muted', `shouldRevealContainer: ${shouldRevealContainer}`,
-                moved ? `page moved ${moved}px to show the SC02 list` : 'page stayed — the SC02 list scrolled out of sight');
-        }
-        $('sc04-off').addEventListener('click', () => sc04(false));
-        $('sc04-on').addEventListener('click', () => sc04(true));
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('scroll');
     </script>
