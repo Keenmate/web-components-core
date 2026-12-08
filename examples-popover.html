@@ -29,8 +29,8 @@
     .po-field > button::after { content: "▾"; margin-inline-start: 0.5rem; }
     .po-list { display: grid; padding: 0.35rem; min-inline-size: 12rem; }
     .po-list button { justify-content: flex-start; }
-    /* The log column lines up with the demo column's buttons (no kit top margin). */
-    .po-nest-output { margin-top: 0; }
+    /* PO02: room below the trigger, so the open dialog and its lists never cover the log. */
+    .po-nest-stage { min-height: 22rem; }
 </style>
 
         <!-- ============================================================= -->
@@ -67,46 +67,137 @@
                 <code>min(reference, content)</code>.
             </div>
 
-            <div class="controls">
-                <label>placement
-                    <select id="po-placement">
-                        <option>bottom-start</option><option>bottom</option><option>bottom-end</option>
-                        <option>top-start</option><option>top</option><option>top-end</option>
-                        <option>right-start</option><option>left-start</option>
-                    </select>
-                </label>
-                <label>lockPlacement
-                    <select id="po-lock">
-                        <option value="false">false</option>
-                        <option value="initial">initial (return to initial)</option>
-                        <option value="freeze">freeze (flip once, then pin)</option>
-                    </select>
-                </label>
-            </div>
-            <div class="controls">
-                <span><code>matchWidth</code>:</span>
-                <label><input type="radio" name="po-mw" value="none"> none</label>
-                <label><input type="radio" name="po-mw" value="min" checked> min</label>
-                <label><input type="radio" name="po-mw" value="max"> max</label>
-                <label><input type="radio" name="po-mw" value="exact"> exact</label>
-                <label><input type="checkbox" id="po-long"> long content (wider than 360px)</label>
-            </div>
-            <div class="controls">
-                <label><input type="checkbox" id="po-flip" checked> <code>shouldFlip</code></label>
-                <label><input type="checkbox" id="po-offset-default" checked> no <code>offset</code> → <code>--base-dropdown-offset</code> (this stage sets <code>12px</code>; unset = 4)</label>
-            </div>
-            <div class="display-sliders">
-                <label for="po-offset">offset</label>
-                <input type="range" id="po-offset" min="0" max="32" step="2" value="4" disabled>
-                <output id="po-offset-out" for="po-offset">12&nbsp;px (var)</output>
-                <label for="po-shift">shift padding</label>
-                <input type="range" id="po-shift" min="0" max="32" step="2" value="8">
-                <output id="po-shift-out" for="po-shift">8&nbsp;px</output>
-            </div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">createPopover options</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend>Placement</legend>
+                            <label>placement
+                                <select id="po-placement">
+                                    <option>bottom-start</option><option>bottom</option><option>bottom-end</option>
+                                    <option>top-start</option><option>top</option><option>top-end</option>
+                                    <option>right-start</option><option>left-start</option>
+                                </select>
+                            </label>
+                            <label>lockPlacement
+                                <select id="po-lock">
+                                    <option value="false">false</option>
+                                    <option value="initial">initial (return to initial)</option>
+                                    <option value="freeze">freeze (flip once, then pin)</option>
+                                </select>
+                            </label>
+                            <label><input type="checkbox" id="po-flip" checked> <code>shouldFlip</code></label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend><code>matchWidth</code></legend>
+                            <label><input type="radio" name="po-mw" id="po-mw-none" value="none"> none</label>
+                            <label><input type="radio" name="po-mw" id="po-mw-min" value="min" checked> min</label>
+                            <label><input type="radio" name="po-mw" id="po-mw-max" value="max"> max</label>
+                            <label><input type="radio" name="po-mw" id="po-mw-exact" value="exact"> exact</label>
+                            <label><input type="checkbox" id="po-long"> long content (wider than 360px)</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Spacing</legend>
+                            <label title="This stage sets --base-dropdown-offset: 12px; unset it is 4"><input type="checkbox" id="po-offset-default" checked> no <code>offset</code> → <code>--base-dropdown-offset</code></label>
+                            <div class="display-sliders">
+                                <label for="po-offset">offset</label>
+                                <input type="range" id="po-offset" min="0" max="32" step="2" value="4" disabled>
+                                <output id="po-offset-out" for="po-offset">12 px (var)</output>
+                                <label for="po-shift">shift padding</label>
+                                <input type="range" id="po-shift" min="0" max="32" step="2" value="8">
+                                <output id="po-shift-out" for="po-shift">8 px</output>
+                            </div>
+                        </fieldset>
+                    </div>
+                </div>
+                <div class="demo-area po-stage">
+                    <button type="button" id="po-btn">Toggle popover (360px-wide reference)</button>
+                </div>
+                <script type="module" data-kmwc-show>
+                    import { createPopover } from '@keenmate/web-components-core/positioning';
 
-            <div class="demo-area po-stage">
-                <button id="po-btn">Toggle popover (360px-wide reference)</button>
-            </div>
+                    const $ = (id) => document.getElementById(id);
+                    const button = $('po-btn');
+                    const panel = document.createElement('div');
+                    panel.className = 'demo-panel';
+
+                    // The optional long line is wider than the 360px reference: `min` grows past
+                    // 360px to fit it, `exact` clamps to 360px and the line wraps.
+                    const LONG_LINE = 'description: a deliberately long single line of panel content that is naturally wider than the 360px reference button';
+
+                    // The panel lists the options it was built with.
+                    const renderPanel = (config) => {
+                        const rows = {
+                            placement: config.placement,
+                            matchWidth: config.matchWidth ?? 'none',
+                            lockPlacement: String(config.lockPlacement),
+                            shouldFlip: String(config.shouldFlip),
+                            offset: config.offset ?? 'none passed → --base-dropdown-offset',
+                            shift: config.shift,
+                        };
+                        const title = document.createElement('p');
+                        title.innerHTML = '<strong>Portaled panel</strong>';
+                        const list = document.createElement('dl');
+                        for (const [name, value] of Object.entries(rows)) {
+                            list.append(Object.assign(document.createElement('dt'), { textContent: name }),
+                                Object.assign(document.createElement('dd'), { textContent: value }));
+                        }
+                        panel.replaceChildren(title, list);
+                        if ($('po-long').checked) panel.append(Object.assign(document.createElement('p'), { className: 'po-long', textContent: LONG_LINE }));
+                    };
+
+                    let popover;
+                    // A press on a control closes the open popover (outside click) before the
+                    // control's change rebuilds it: remember it was open, so the rebuild reopens it.
+                    let wasOpenAtPress = false;
+                    window.addEventListener('pointerdown', (event) => {
+                        wasOpenAtPress = !!popover?.isOpen && !!event.target.closest?.('.control-panel');
+                    }, true);
+
+                    const build = () => {
+                        const wasOpen = popover?.isOpen || wasOpenAtPress;
+                        popover?.destroy(); // also puts back the sizes the previous matchWidth mode wrote
+                        const matchWidth = document.querySelector('input[name="po-mw"]:checked').value;
+                        const config = {
+                            reference: button,
+                            panel,
+                            placement: $('po-placement').value,
+                            matchWidth: matchWidth === 'none' ? undefined : matchWidth,
+                            lockPlacement: $('po-lock').value === 'false' ? false : $('po-lock').value,
+                            shouldFlip: $('po-flip').checked,
+                            // No `offset` key: anchor() reads --base-dropdown-offset (else 4).
+                            ...($('po-offset-default').checked ? {} : { offset: Number($('po-offset').value) }),
+                            shift: Number($('po-shift').value),
+                            shouldCloseOnEscape: true,
+                            shouldCloseOnOutsideClick: true,
+                        };
+                        renderPanel(config);
+                        popover = createPopover(config);
+                        if (wasOpen) popover.open();
+                    };
+
+                    const showSliders = () => {
+                        const isDefault = $('po-offset-default').checked;
+                        $('po-offset').disabled = isDefault;
+                        $('po-offset-out').textContent = isDefault ? '12 px (var)' : `${$('po-offset').value} px`;
+                        $('po-shift-out').textContent = `${$('po-shift').value} px`;
+                    };
+
+                    button.addEventListener('click', () => (popover.isOpen ? popover.close() : popover.open()));
+                    // Every control rebuilds the popover with the new options.
+                    const controls = '#po-placement, #po-lock, #po-flip, #po-long, input[name="po-mw"], #po-offset-default, #po-offset, #po-shift';
+                    for (const control of document.querySelectorAll(controls)) {
+                        control.addEventListener(control.type === 'range' ? 'input' : 'change', () => { showSliders(); build(); });
+                    }
+                    build();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -129,18 +220,73 @@
                 <li><strong>Close the dialog</strong> (its button, or a press outside everything) → an open list closes with
                     it, child first (<code>parent</code> / <code>outside-click</code>).</li>
             </ul>
-            <!-- Demo left, log right: the dialog opens below its trigger and never covers the log
-                 (stacks on a narrow screen, log last). -->
-            <div class="grid-2 mt-1">
-                <div class="controls po-stage">
-                    <button id="po-nest-btn">Toggle dialog</button>
-                    <button id="po-nest-clear" class="btn-outline">Clear log</button>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="po-nest-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-                <div class="output po-nest-output">
-                    <div class="output-label">onClose log:</div>
-                    <pre id="po-nest-log">(nothing closed yet)</pre>
+                <div class="demo-area po-nest-stage">
+                    <button type="button" id="po-nest-btn">Toggle dialog</button>
                 </div>
-            </div>
+                <div class="log-panel" id="po-nest-log" data-empty="(nothing closed yet) — every onClose(reason) shows here"></div>
+                <script type="module" data-kmwc-show>
+                    import { createPopover } from '@keenmate/web-components-core/positioning';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const log = document.getElementById('po-nest-log');
+                    const logClose = (name, reason) => appendLogLine(log, { name, detail: reason });
+
+                    const dialog = document.createElement('div');
+                    dialog.className = 'demo-panel po-dialog';
+                    dialog.innerHTML = `
+                        <h3>Filter products</h3>
+                        <div class="po-row">
+                            <label class="po-field">Colour <button type="button" data-field="colour">Any</button></label>
+                            <label class="po-field">Size <button type="button" data-field="size">Any</button></label>
+                        </div>
+                        <p>Click here (the dialog body) to close just an open list.</p>
+                        <button type="button" class="btn-outline" data-close>Close dialog</button>`;
+
+                    const dialogButton = document.getElementById('po-nest-btn');
+                    const dialogPopover = createPopover({
+                        reference: dialogButton,
+                        panel: dialog,
+                        shouldCloseOnEscape: true,
+                        shouldCloseOnOutsideClick: true,
+                        onClose: (reason) => logClose('dialog closed', reason),
+                    });
+                    dialogButton.addEventListener('click', () => (dialogPopover.isOpen ? dialogPopover.close() : dialogPopover.open()));
+                    dialog.querySelector('[data-close]').addEventListener('click', () => dialogPopover.close());
+
+                    // A simulated multiselect: a button that opens a list popover. Opened from INSIDE
+                    // the dialog panel, so it becomes the dialog's child in the overlay tree — and a
+                    // sibling of the other picker: opening one closes the other, never the dialog.
+                    const attachPicker = (field, options) => {
+                        const trigger = dialog.querySelector(`[data-field="${field}"]`);
+                        const list = document.createElement('div');
+                        list.className = 'demo-panel po-list';
+                        const popover = createPopover({
+                            reference: trigger,
+                            panel: list,
+                            matchWidth: 'min',
+                            shouldCloseOnEscape: true,
+                            shouldCloseOnOutsideClick: true,
+                            onClose: (reason) => logClose(`${field} list closed`, reason),
+                        });
+                        for (const option of ['Any', ...options]) {
+                            const optionButton = Object.assign(document.createElement('button'), { type: 'button', className: 'btn-outline', textContent: option });
+                            optionButton.addEventListener('click', () => { trigger.textContent = option; popover.close(); });
+                            list.append(optionButton);
+                        }
+                        trigger.addEventListener('click', () => (popover.isOpen ? popover.close() : popover.open()));
+                    };
+                    attachPicker('colour', ['Red', 'Green', 'Blue']);
+                    attachPicker('size', ['S', 'M', 'L', 'XL']);
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -190,140 +336,8 @@ pop.claimCurrentClick();  // from an API method a page button outside the panel 
         </div>
 
     <script type="module">
-        import { createPopover } from '/src/positioning/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        const btn = document.getElementById('po-btn');
-        const panel = document.createElement('div');
-        panel.className = 'demo-panel';
-
-        const $ = (id) => document.getElementById(id);
-        const mode = () => document.querySelector('input[name="po-mw"]:checked').value;
-        const lockValue = () => {
-            const v = $('po-lock').value;
-            return v === 'false' ? false : v;
-        };
-
-        // Reflect the live options inside the panel so you can see what's applied.
-        // The optional long line is naturally wider than the 360px reference, so it
-        // reveals the min-vs-exact difference: `min` grows past 360px to fit it,
-        // `exact` clamps to 360px and the line wraps.
-        const LONG_LINE =
-            'description: a deliberately long single line of panel content that is naturally wider than the 360px reference button';
-        const renderPanel = (opts) => {
-            panel.innerHTML =
-                '<p><strong>Portaled panel</strong></p><dl>' +
-                `<dt>placement</dt><dd>${opts.placement}</dd>` +
-                `<dt>matchWidth</dt><dd>${opts.matchWidth ?? 'none'}</dd>` +
-                `<dt>lockPlacement</dt><dd>${String(opts.lockPlacement)}</dd>` +
-                `<dt>shouldFlip</dt><dd>${String(opts.shouldFlip)}</dd>` +
-                `<dt>offset</dt><dd>${opts.offset ?? 'none passed → --base-dropdown-offset'}</dd>` +
-                `<dt>shift</dt><dd>${opts.shift}</dd>` +
-                '</dl>' +
-                (document.getElementById('po-long').checked ? `<p class="po-long">${LONG_LINE}</p>` : '');
-        };
-
-        let pop;
-        // shouldCloseOnOutsideClick closes the popover when you click a control too (when the
-        // click ends, before the control's change handler rebuilds it). Remember it was open at
-        // the press, so the rebuild below reopens it and you see the change.
-        let wasOpenAtPress = false;
-        window.addEventListener('pointerdown', (e) => {
-            wasOpenAtPress = !!pop?.isOpen && !!e.target.closest?.('.controls, .display-sliders');
-        }, true);
-
-        const build = () => {
-            const wasOpen = pop?.isOpen || wasOpenAtPress;
-            pop?.destroy(); // also puts back the sizes the previous matchWidth mode wrote
-            const m = mode();
-            const opts = {
-                reference: btn,
-                panel,
-                placement: $('po-placement').value,
-                matchWidth: m === 'none' ? undefined : m,
-                lockPlacement: lockValue(),
-                shouldFlip: $('po-flip').checked,
-                // Checkbox on → no `offset` key: anchor() reads --base-dropdown-offset (else 4).
-                ...($('po-offset-default').checked ? {} : { offset: parseInt($('po-offset').value, 10) || 0 }),
-                shift: parseInt($('po-shift').value, 10) || 0,
-                shouldCloseOnEscape: true,
-                shouldCloseOnOutsideClick: true,
-            };
-            renderPanel(opts);
-            pop = createPopover(opts);
-            if (wasOpen) pop.open();
-        };
-        build();
-
-        btn.addEventListener('click', () => (pop.isOpen ? pop.close() : pop.open()));
-        // Rebuild on any control change; keep the slider readouts in sync.
-        ['po-placement', 'po-lock', 'po-flip', 'po-long'].forEach((id) => $(id).addEventListener('change', build));
-        document.querySelectorAll('input[name="po-mw"]').forEach((r) => r.addEventListener('change', build));
-        const syncOffset = () => {
-            const isDefault = $('po-offset-default').checked;
-            $('po-offset').disabled = isDefault;
-            $('po-offset-out').innerHTML = isDefault ? '12&nbsp;px (var)' : `${$('po-offset').value}&nbsp;px`;
-        };
-        $('po-offset').addEventListener('input', () => { syncOffset(); build(); });
-        $('po-offset-default').addEventListener('change', () => { syncOffset(); build(); });
-        $('po-shift').addEventListener('input', () => { $('po-shift-out').innerHTML = `${$('po-shift').value}&nbsp;px`; build(); });
-    </script>
-
-    <script type="module">
-        // ── PO02 · a dialog popover with two child pickers ───────────────────
-        import { createPopover } from '/src/positioning/index.ts';
-
-        const out = document.getElementById('po-nest-log');
-        const lines = [];
-        const log = (line) => { lines.push(line); out.textContent = lines.join('\n'); };
-        document.getElementById('po-nest-clear').addEventListener('click', () => { lines.length = 0; out.textContent = '(cleared)'; });
-
-        const dialog = document.createElement('div');
-        dialog.className = 'demo-panel po-dialog';
-        dialog.innerHTML =
-            '<h3>Filter products</h3>' +
-            '<div class="po-row">' +
-            '<label class="po-field">Colour <button type="button" data-field="colour">Any</button></label>' +
-            '<label class="po-field">Size <button type="button" data-field="size">Any</button></label>' +
-            '</div>' +
-            '<p>Click here (the dialog body) to close just an open list.</p>' +
-            '<button type="button" class="btn-outline" data-close>Close dialog</button>';
-
-        const dialogBtn = document.getElementById('po-nest-btn');
-        const dialogPop = createPopover({
-            reference: dialogBtn,
-            panel: dialog,
-            shouldCloseOnEscape: true,
-            shouldCloseOnOutsideClick: true,
-            onClose: (reason) => log(`dialog closed: ${reason}`),
-        });
-        dialogBtn.addEventListener('click', () => (dialogPop.isOpen ? dialogPop.close() : dialogPop.open()));
-        dialog.querySelector('[data-close]').addEventListener('click', () => dialogPop.close());
-
-        // A simulated multiselect: a button that opens a list popover. Opened from INSIDE the
-        // dialog panel, so it becomes the dialog's child in the overlay tree — and a sibling of
-        // the other picker: opening one closes the other, never the dialog.
-        const picker = (field, options) => {
-            const trigger = dialog.querySelector(`[data-field="${field}"]`);
-            const list = document.createElement('div');
-            list.className = 'demo-panel po-list';
-            const pop = createPopover({
-                reference: trigger,
-                panel: list,
-                matchWidth: 'min',
-                shouldCloseOnEscape: true,
-                shouldCloseOnOutsideClick: true,
-                onClose: (reason) => log(`  ${field} list closed: ${reason}`),
-            });
-            for (const option of ['Any', ...options]) {
-                const b = document.createElement('button');
-                b.type = 'button';
-                b.className = 'btn-outline';
-                b.textContent = option;
-                b.addEventListener('click', () => { trigger.textContent = option; pop.close(); });
-                list.appendChild(b);
-            }
-            trigger.addEventListener('click', () => (pop.isOpen ? pop.close() : pop.open()));
-        };
-        picker('colour', ['Red', 'Green', 'Blue']);
-        picker('size', ['S', 'M', 'L', 'XL']);
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('popover');
     </script>
