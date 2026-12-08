@@ -34,16 +34,28 @@
                 attached. Floating&nbsp;UI auto-flips to the opposite side when there's no room. Hover (or tab to)
                 any chip.
             </p>
-            <div class="demo-area">
-                <div class="controls" id="tt-placements">
-                    <span class="pos-trigger" tabindex="0" data-tip="placement: top"    data-placement="top">top</span>
-                    <span class="pos-trigger" tabindex="0" data-tip="placement: bottom" data-placement="bottom">bottom</span>
-                    <span class="pos-trigger" tabindex="0" data-tip="placement: left"   data-placement="left">left</span>
-                    <span class="pos-trigger" tabindex="0" data-tip="placement: right"  data-placement="right">right</span>
-                    <span class="pos-trigger" tabindex="0" data-tip="placement: top-start" data-placement="top-start">top-start</span>
-                    <span class="pos-trigger" tabindex="0" data-tip="placement: bottom-end" data-placement="bottom-end">bottom-end</span>
+            <kmwc-demo>
+                <div class="field-row" id="tt01-chips">
+                    <span class="pos-trigger" tabindex="0" data-placement="top">top</span>
+                    <span class="pos-trigger" tabindex="0" data-placement="bottom">bottom</span>
+                    <span class="pos-trigger" tabindex="0" data-placement="left">left</span>
+                    <span class="pos-trigger" tabindex="0" data-placement="right">right</span>
+                    <span class="pos-trigger" tabindex="0" data-placement="top-start">top-start</span>
+                    <span class="pos-trigger" tabindex="0" data-placement="bottom-end">bottom-end</span>
                 </div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { createTooltip } from '@keenmate/web-components-core/positioning';
+
+                    for (const trigger of document.querySelectorAll('#tt01-chips .pos-trigger')) {
+                        createTooltip({
+                            trigger,
+                            content: `placement: ${trigger.dataset.placement}`,
+                            placement: trigger.dataset.placement,
+                            cssClass: 'demo-tt',
+                        });
+                    }
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -64,18 +76,12 @@
                 that holds still fires no <code>mousemove</code>, yet the tooltip still opens at the cursor. Each card
                 in the pyramid takes its own position the moment you enter it — even mid-sweep.
             </div>
-
-            <div class="controls">
-                <label><input type="checkbox" id="fc-follow" checked> <code>shouldFollowCursor</code></label>
-            </div>
-            <div class="display-sliders">
-                <label for="fc-delay">delay.show</label>
-                <input type="range" id="fc-delay" min="0" max="2000" step="50" value="400">
-                <output id="fc-delay-out" for="fc-delay">400&nbsp;ms</output>
-            </div>
-            <div class="demo-area">
-                <label class="demo-label">Sweep across the pyramid (each card is its own tooltip):</label>
-                <div class="pyramid" id="fc-pyramid">
+            <kmwc-demo>
+                <div class="controls">
+                    <label><input type="checkbox" id="tt02-follow" checked> <code>shouldFollowCursor</code></label>
+                    <label><code>delay.show</code> (ms) <input type="number" id="tt02-delay" min="0" max="2000" step="50" value="400"></label>
+                </div>
+                <div class="pyramid" id="tt02-pyramid">
                     <div class="pyramid-row">
                         <span class="pos-trigger" tabindex="0">1</span>
                     </div>
@@ -95,7 +101,31 @@
                         <span class="pos-trigger" tabindex="0">10</span>
                     </div>
                 </div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { createTooltip } from '@keenmate/web-components-core/positioning';
+
+                    // One tooltip per card: sweeping across the pyramid shows the hand-off (one hides as
+                    // the next shows), each card seeding its own cursor rect on mouseenter.
+                    const cards = [...document.querySelectorAll('#tt02-pyramid .pos-trigger')];
+                    const follow = document.getElementById('tt02-follow');
+                    const delay = document.getElementById('tt02-delay');
+                    let tips = [];
+
+                    const buildTooltips = () => {
+                        tips.forEach((tip) => tip.destroy());
+                        tips = cards.map((trigger) => createTooltip({
+                            trigger,
+                            content: `card ${trigger.textContent.trim()}`,
+                            cssClass: 'demo-tt',
+                            shouldFollowCursor: follow.checked,
+                            delay: { show: Number(delay.value) || 0, hide: 0 },
+                        }));
+                    };
+                    follow.addEventListener('change', buildTooltips);
+                    delay.addEventListener('input', buildTooltips);
+                    buildTooltips();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -110,30 +140,27 @@
                 <code>connect()</code> / <code>disconnect()</code> / <code>reinit()</code>. Change a control (or edit
                 the element's attributes in devtools) — the tooltip rebuilds live.
             </p>
-
-            <div class="controls">
-                <label>placement
-                    <select id="card-placement">
-                        <option>top</option><option>top-start</option><option>top-end</option>
-                        <option>bottom</option><option>bottom-start</option><option>bottom-end</option>
-                        <option>left</option><option>right</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" id="card-follow"> <code>follow-cursor</code></label>
-                <label><code>tooltip-text</code>:
-                    <input type="text" id="card-text" value="A core tooltip">
-                </label>
-            </div>
-            <div class="display-sliders">
-                <label for="card-delay">show-delay</label>
-                <input type="range" id="card-delay" min="0" max="2000" step="50" value="400">
-                <output id="card-delay-out" for="card-delay">400&nbsp;ms</output>
-            </div>
-            <div class="demo-area">
-                <label class="demo-label">The live <code>&lt;tooltip-card&gt;</code>:</label>
-                <tooltip-card id="live-card" tabindex="0"
+            <kmwc-demo>
+                <div class="controls">
+                    <label><code>placement</code>
+                        <select id="tt03-placement" data-kmwc-attribute="tt03-card:placement">
+                            <option>top</option><option>top-start</option><option>top-end</option>
+                            <option>bottom</option><option>bottom-start</option><option>bottom-end</option>
+                            <option>left</option><option>right</option>
+                        </select>
+                    </label>
+                    <label><input type="checkbox" id="tt03-follow" value="true" data-kmwc-unchecked="false"
+                        data-kmwc-attribute="tt03-card:follow-cursor"> <code>follow-cursor</code></label>
+                    <label><code>tooltip-text</code>
+                        <input type="text" id="tt03-text" value="A core tooltip" data-kmwc-attribute="tt03-card:tooltip-text">
+                    </label>
+                    <label><code>show-delay</code> (ms)
+                        <input type="number" id="tt03-delay" min="0" max="2000" step="50" value="400" data-kmwc-attribute="tt03-card:show-delay">
+                    </label>
+                </div>
+                <tooltip-card id="tt03-card" tabindex="0"
                     tooltip-text="A core tooltip" placement="top" show-delay="400">Hover me (live-controlled)</tooltip-card>
-            </div>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -146,11 +173,21 @@
                 <code>bottom</code> preference has no room below and flips up to <code>top</code> — the
                 <code>flip()</code> middleware in action. (Scroll so the trigger is low in the window, then hover.)
             </p>
-            <div class="demo-area">
+            <kmwc-demo>
                 <div class="edge-box">
-                    <span class="pos-trigger" id="edge-trigger" tabindex="0">Hover me (near the edge)</span>
+                    <span class="pos-trigger" id="tt04-trigger" tabindex="0">Hover me (near the edge)</span>
                 </div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { createTooltip } from '@keenmate/web-components-core/positioning';
+
+                    createTooltip({
+                        trigger: document.getElementById('tt04-trigger'),
+                        content: 'I prefer bottom, but flip to top when I hit the edge',
+                        placement: 'bottom',
+                        cssClass: 'demo-tt',
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -162,18 +199,43 @@
                 Pass a <code>ShadowRoot</code> as <code>container</code> and the tooltip mounts inside that shadow tree.
                 It then picks up the shadow root's own styles and custom properties. Both chips below are slotted into
                 one shadow root, whose stylesheet styles <code>.shadow-tt</code> and sets <code>--tip-bg</code> on
-                <code>:host</code>. Page CSS can't reach that class.
+                <code>:host</code>. Page CSS can't reach that class. The first tooltip gets the shadow styles; the
+                second mounts on <code>&lt;body&gt;</code> with the same class, so it renders unstyled.
             </p>
-            <div class="demo-area">
-                <div id="tt-shadow-host">
-                    <span class="pos-trigger" tabindex="0" id="tt-shadow-in">container: shadowRoot</span>
-                    <span class="pos-trigger" tabindex="0" id="tt-shadow-out">container: default (body)</span>
+            <kmwc-demo>
+                <div id="tt05-host">
+                    <span class="pos-trigger" tabindex="0" id="tt05-in">container: shadowRoot</span>
+                    <span class="pos-trigger" tabindex="0" id="tt05-out">container: default (body)</span>
                 </div>
-            </div>
-            <p class="muted">
-                The first tooltip gets the shadow styles. The second mounts on <code>&lt;body&gt;</code> with the same
-                class, so it renders unstyled.
-            </p>
+                <script type="module" data-kmwc-show>
+                    import { createTooltip } from '@keenmate/web-components-core/positioning';
+
+                    const root = document.getElementById('tt05-host').attachShadow({ mode: 'open' });
+                    // Shadow-scoped tooltip styles: they apply only to elements inside this root.
+                    root.innerHTML = `<style>
+                        :host { display: flex; gap: 1rem; flex-wrap: wrap; --tip-bg: var(--kmwc-accent-color); }
+                        /* kmwc-fixed-colors */
+                        .shadow-tt {
+                            position: fixed; top: 0; left: 0;
+                            background: var(--tip-bg); color: #fff;
+                            padding: 0.4rem 0.65rem; border-radius: var(--kmwc-radius-md);
+                            font-size: 0.8rem; font-weight: 600; white-space: nowrap; z-index: 1000;
+                        }
+                    </style><slot></slot>`;
+
+                    createTooltip({
+                        trigger: document.getElementById('tt05-in'),
+                        content: 'styled by the shadow root (--tip-bg)',
+                        cssClass: 'shadow-tt',
+                        container: root,
+                    });
+                    createTooltip({
+                        trigger: document.getElementById('tt05-out'),
+                        content: 'on <body>: the shadow styles miss me',
+                        cssClass: 'shadow-tt',
+                    });
+                </script>
+            </kmwc-demo>
             <h3>When to use which</h3>
             <ul>
                 <li>
@@ -214,21 +276,68 @@
                 <li><strong>Mouse</strong> — open the panel with a click, hover a button, press Escape. One press hides
                     the tooltip and closes the panel together: the hover tooltip isn't where the user is working.</li>
             </ul>
-            <div class="demo-area">
-                <div class="controls">
-                    <button id="esc-opener">Open panel</button>
-                    <button id="esc-clear" class="btn-outline">Clear log</button>
-                </div>
-                <div class="demo-panel mt-1" id="esc-panel" hidden>
-                    <p>A routed panel. Escape closes it.</p>
-                    <div class="controls">
-                        <button data-tip="Copy the selection">Copy</button>
-                        <button data-tip="Paste from the clipboard">Paste</button>
-                        <button data-tip="Delete the selection">Delete</button>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="tt07-log">Clear log</button>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 14rem" data-empty="Press Escape with the panel open." id="esc-log"></div>
+                <div class="controls">
+                    <button type="button" id="tt07-opener">Open panel</button>
+                </div>
+                <div class="demo-panel" id="tt07-panel" hidden>
+                    <p>A routed panel. Escape closes it.</p>
+                    <div class="field-row">
+                        <button type="button" data-tip="Copy the selection">Copy</button>
+                        <button type="button" data-tip="Paste from the clipboard">Paste</button>
+                        <button type="button" data-tip="Delete the selection">Delete</button>
+                    </div>
+                </div>
+                <div class="log-panel log-panel--dark" id="tt07-log" data-empty="Press Escape with the panel open."></div>
+                <script type="module" data-kmwc-show>
+                    import { registerOverlay } from '@keenmate/web-components-core';
+                    import { createTooltip } from '@keenmate/web-components-core/positioning';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const opener = document.getElementById('tt07-opener');
+                    const panel = document.getElementById('tt07-panel');
+                    const log = document.getElementById('tt07-log');
+
+                    const overlay = registerOverlay(() => {
+                        panel.hidden = true;
+                        appendLogLine(log, { name: 'router', detail: 'Escape closed the panel, focus back on the opener', variant: 'info' });
+                    }, undefined, { getElement: () => panel, shouldCloseOnEscape: true });
+
+                    opener.addEventListener('click', (event) => {
+                        panel.hidden = false;
+                        overlay.activate({ trigger: opener });
+                        // A keyboard open (Enter / Space: detail 0) moves focus into the panel, like a menu.
+                        const isKeyboard = event.detail === 0;
+                        if (isKeyboard) panel.querySelector('button').focus();
+                        appendLogLine(log, { name: 'open', detail: isKeyboard ? 'by keyboard, focus on Copy' : 'by click' });
+                    });
+
+                    const tips = [...panel.querySelectorAll('[data-tip]')].map((trigger) =>
+                        createTooltip({ trigger, content: trigger.dataset.tip, cssClass: 'demo-tt' }));
+
+                    // Read the state before the tooltip (window capture) and the router see the key.
+                    window.addEventListener('keydown', (event) => {
+                        if (event.key !== 'Escape' || panel.hidden) return;
+                        const tip = tips.find((candidate) => candidate.isVisible);
+                        appendLogLine(log, {
+                            name: 'Escape',
+                            detail: tip ? `tooltip visible, shown by ${tip.isFocusShown ? 'keyboard focus' : 'hover'}` : 'no tooltip visible',
+                        });
+                    }, true);
+                    document.addEventListener('keydown', (event) => {
+                        if (event.key === 'Escape' && event.defaultPrevented) {
+                            appendLogLine(log, { name: 'tooltip', detail: 'hid and took the key (preventDefault) — panel stays', variant: 'warning' });
+                        }
+                    });
+                </script>
+            </kmwc-demo>
             <div class="note">
                 <div class="note-title">How it works</div>
                 A tooltip shown by keyboard focus listens for Escape on <code>window</code> (capture), so it runs before
@@ -284,140 +393,8 @@ tip.element;  tip.isVisible;             // the tooltip node + state</code></pre
     <script type="module" src="examples-tooltip-card.ts"></script>
 
     <script type="module">
-        import { createTooltip } from '/src/positioning/index.ts';
-        import { registerOverlay } from '/src/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        // ── TT01 · placements — one tooltip per chip ─────────────────────────
-        for (const el of document.querySelectorAll('#tt-placements .pos-trigger')) {
-            createTooltip({
-                trigger: el,
-                content: el.dataset.tip,
-                cssClass: 'demo-tt',
-                placement: el.dataset.placement,
-                delay: { show: 0, hide: 0 },
-            });
-        }
-
-        // ── TT02 · a pyramid of follow-cursor tooltips, one per card ─────────
-        // Every card gets its own tooltip, so sweeping the pointer across the
-        // pyramid shows the hand-off (one hides as the next shows) and each card
-        // seeds its own cursor rect on mouseenter. All are rebuilt together when
-        // the controls change.
-        const fcCards = Array.from(document.querySelectorAll('#fc-pyramid .pos-trigger'));
-        let fcTips = [];
-        const buildFc = () => {
-            fcTips.forEach((t) => t.destroy());
-            const follow = document.getElementById('fc-follow').checked;
-            const show = parseInt(document.getElementById('fc-delay').value, 10) || 0;
-            fcTips = fcCards.map((el) =>
-                createTooltip({
-                    trigger: el,
-                    content: `card ${el.textContent.trim()}`,
-                    cssClass: 'demo-tt',
-                    placement: 'top',
-                    shouldFollowCursor: follow,
-                    delay: { show, hide: 0 },
-                }),
-            );
-        };
-        buildFc();
-        document.getElementById('fc-follow').addEventListener('change', buildFc);
-        const fcDelay = document.getElementById('fc-delay');
-        const fcDelayOut = document.getElementById('fc-delay-out');
-        fcDelay.addEventListener('input', () => {
-            fcDelayOut.innerHTML = `${fcDelay.value}&nbsp;ms`;
-            buildFc();
-        });
-
-        // ── TT03 · drive the <tooltip-card> attributes from the controls ─────
-        const card = document.getElementById('live-card');
-        const bind = (id, attr) => {
-            const el = document.getElementById(id);
-            const apply = () => card.setAttribute(attr, el.type === 'checkbox' ? String(el.checked) : el.value);
-            el.addEventListener('input', apply);
-            el.addEventListener('change', apply);
-        };
-        bind('card-placement', 'placement');
-        bind('card-follow', 'follow-cursor');
-        bind('card-delay', 'show-delay');
-        bind('card-text', 'tooltip-text');
-        // Keep the show-delay slider's readout in sync.
-        const cardDelay = document.getElementById('card-delay');
-        const cardDelayOut = document.getElementById('card-delay-out');
-        cardDelay.addEventListener('input', () => { cardDelayOut.innerHTML = `${cardDelay.value}&nbsp;ms`; });
-
-        // ── TT05 · a ShadowRoot container ────────────────────────────────────
-        {
-            const host = document.getElementById('tt-shadow-host');
-            const root = host.attachShadow({ mode: 'open' });
-            // Shadow-scoped tooltip styles: they apply only to elements inside this root.
-            root.innerHTML = `<style>
-                :host { display: flex; gap: 1rem; flex-wrap: wrap; --tip-bg: var(--kmwc-accent-color); }
-                /* kmwc-fixed-colors */
-                .shadow-tt {
-                    position: fixed; top: 0; left: 0;
-                    background: var(--tip-bg); color: #fff;
-                    padding: 0.4rem 0.65rem; border-radius: var(--kmwc-radius-md);
-                    font-size: 0.8rem; font-weight: 600; white-space: nowrap; z-index: 1000;
-                }
-            </style><slot></slot>`;
-            createTooltip({
-                trigger: document.getElementById('tt-shadow-in'),
-                content: 'styled by the shadow root (--tip-bg)',
-                cssClass: 'shadow-tt',
-                container: root,
-            });
-            createTooltip({
-                trigger: document.getElementById('tt-shadow-out'),
-                content: 'on <body>: the shadow styles miss me',
-                cssClass: 'shadow-tt',
-            });
-        }
-
-        // ── TT04 · edge flip ─────────────────────────────────────────────────
-        createTooltip({
-            trigger: document.getElementById('edge-trigger'),
-            content: 'I prefer bottom, but flip to top when I hit the edge',
-            cssClass: 'demo-tt',
-            placement: 'bottom',
-            delay: { show: 0, hide: 0 },
-        });
-
-        // ── TT07 · Escape inside an open routed panel ─────────────────────────
-        {
-            const opener = document.getElementById('esc-opener');
-            const panel = document.getElementById('esc-panel');
-            const log = document.getElementById('esc-log');
-            const line = (text, tone = '') => {
-                const div = document.createElement('div');
-                div.className = tone ? `log-line log-line--${tone}` : 'log-line';
-                div.textContent = text;
-                log.append(div);
-                log.scrollTop = log.scrollHeight;
-            };
-            const overlay = registerOverlay(() => {
-                panel.hidden = true;
-                line('router: Escape closed the panel, focus back on the opener', 'info');
-            }, undefined, { getElement: () => panel, shouldCloseOnEscape: true });
-            opener.addEventListener('click', (e) => {
-                panel.hidden = false;
-                overlay.activate({ trigger: opener });
-                // A keyboard open (Enter / Space: detail 0) moves focus into the panel, like a menu.
-                if (e.detail === 0) panel.querySelector('button').focus();
-                line(e.detail === 0 ? '▶ panel opened by keyboard, focus on Copy' : '▶ panel opened by click', 'action');
-            });
-            const tips = [...panel.querySelectorAll('[data-tip]')].map((trigger) =>
-                createTooltip({ trigger, content: trigger.dataset.tip, cssClass: 'demo-tt', placement: 'top' }));
-            // Read the state before the tooltip (window capture) and the router see the key.
-            window.addEventListener('keydown', (e) => {
-                if (e.key !== 'Escape' || panel.hidden) return;
-                const tip = tips.find((t) => t.isVisible);
-                line(tip ? `Escape — tooltip visible, shown by ${tip.isFocusShown ? 'keyboard focus' : 'hover'}` : 'Escape — no tooltip visible', 'action');
-            }, true);
-            document.addEventListener('keydown', (e) => {
-                if (e.key !== 'Escape') return;
-                if (e.defaultPrevented) line('tooltip hid and took the key (preventDefault) — panel stays', 'muted');
-            });
-            document.getElementById('esc-clear').addEventListener('click', () => log.replaceChildren());
-        }
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('tooltip');
     </script>
