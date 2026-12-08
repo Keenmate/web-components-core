@@ -21,23 +21,36 @@
                 literally. Markup goes in as an element (<strong>Show rich element</strong>); buttons go in
                 <code>actions</code>, whose labels are escaped too.
             </div>
-            <div class="controls">
-                <label>variant
-                    <select id="ms1-variant">
-                        <option>info</option><option>success</option><option selected>warning</option><option>danger</option>
-                    </select>
-                </label>
-                <label>autoHideMs <input type="number" id="ms1-autohide" value="0" min="0" step="500" size="6"></label>
-                <label><input type="checkbox" id="ms1-dismissible" checked> <code>isDismissible</code> (the ✕)</label>
-            </div>
-            <div class="controls">
-                <button id="ms1-text">Show text</button>
-                <button id="ms1-actions">Show with actions</button>
-                <button id="ms1-rich">Show rich element</button>
-                <button id="ms1-html-string" class="btn-outline">Show HTML as a string</button>
-                <button id="ms1-hide" class="btn-outline">hide()</button>
-            </div>
-            <div class="grid-2 mt-1">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title"><code>show()</code> options</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><code>variant</code>
+                            <select id="ms1-variant">
+                                <option>info</option><option>success</option><option selected>warning</option><option>danger</option>
+                            </select>
+                        </label>
+                        <label><code>autoHideMs</code> <input type="number" id="ms1-autohide" value="0" min="0" step="500"></label>
+                        <label><input type="checkbox" id="ms1-dismissible" checked> <code>isDismissible</code> (the ✕)</label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="ms1-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="ms1-text">Show text</button>
+                    <button type="button" id="ms1-actions">Show with actions</button>
+                    <button type="button" id="ms1-rich">Show rich element</button>
+                    <button type="button" id="ms1-html-string" class="btn-outline">Show HTML as a string</button>
+                    <button type="button" id="ms1-hide" class="btn-outline"><code>hide()</code></button>
+                </div>
                 <div class="demo-msg-panel">
                     <strong>December 2026</strong>
                     <div class="demo-msg-days">
@@ -46,13 +59,59 @@
                         <span>14</span><span>15</span><span>16</span><span>17</span><span>18</span><span>19</span><span>20</span>
                     </div>
                     <div id="ms1-slot"></div>
-                    <div class="controls"><button class="btn-outline" disabled>Clear</button><button disabled>Apply</button></div>
+                    <div class="field-row"><button type="button" class="btn-outline" disabled>Clear</button><button type="button" disabled>Apply</button></div>
                 </div>
-                <div class="output">
-                    <div class="output-label">actionCallback / state log:</div>
-                    <pre id="ms1-log">(nothing yet)</pre>
-                </div>
-            </div>
+                <div class="log-panel" id="ms1-log" data-empty="actionCallback and show() / hide() show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { createMessage } from '@keenmate/web-components-core/positioning';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const slot = document.getElementById('ms1-slot');
+                    const log = document.getElementById('ms1-log');
+
+                    const message = createMessage(slot, {
+                        prefix: 'demo',
+                        mode: 'inline',
+                        container: slot,
+                        closeButton: { getLabelCallback: () => 'Close', getIconCallback: () => '✕' },
+                        actionCallback: (trigger, _event, item) => appendLogLine(log, {
+                            name: 'actionCallback',
+                            detail: { action: trigger.dataset.action, id: trigger.dataset.id ?? null, item: item ? { id: item.id, text: item.text } : null },
+                            variant: 'success',
+                        }),
+                    });
+
+                    const getShowOptions = (extra = {}) => ({
+                        variant: document.getElementById('ms1-variant').value,
+                        autoHideMs: Number(document.getElementById('ms1-autohide').value) || 0,
+                        isDismissible: document.getElementById('ms1-dismissible').checked,
+                        ...extra,
+                    });
+                    const show = (content, what, extra) => {
+                        message.show(content, getShowOptions(extra));
+                        appendLogLine(log, { name: `show(${what})`, detail: `isShown: ${message.isShown}` });
+                    };
+
+                    document.getElementById('ms1-text').addEventListener('click', () => show('Maximum 7 nights allowed.', 'text'));
+                    document.getElementById('ms1-actions').addEventListener('click', () => show('Some days in your range are unavailable.', 'text + 2 actions', {
+                        actions: [
+                            { id: 'select-available', text: 'Select available dates' },
+                            { id: 'keep', text: 'Keep <my> range', isDanger: true },
+                        ],
+                    }));
+                    document.getElementById('ms1-rich').addEventListener('click', () => {
+                        const rich = document.createElement('span');
+                        rich.innerHTML = 'Keep <b>this range</b>? <a href="#" data-action="custom" data-id="keep-link">Yes, keep it</a>';
+                        rich.querySelector('a').addEventListener('click', (event) => event.preventDefault());
+                        show(rich, 'element with a [data-action] link');
+                    });
+                    document.getElementById('ms1-html-string').addEventListener('click', () => show('<b>Max</b> 7 nights', '"<b>Max</b> 7 nights"'));
+                    document.getElementById('ms1-hide').addEventListener('click', () => {
+                        message.hide();
+                        appendLogLine(log, { name: 'hide()', detail: `isShown: ${message.isShown}` });
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -77,43 +136,122 @@
                 on screen — narrow the window with <strong>Show long text</strong> open. No height option: it grows with
                 its text.
             </div>
-            <div class="controls">
-                <label>variant
-                    <select id="ms2-variant">
-                        <option selected>info</option><option>success</option><option>warning</option><option>danger</option>
-                    </select>
-                </label>
-                <label>placement <select id="ms2-placement"></select></label>
-                <label>autoHideMs <input type="number" id="ms2-autohide" value="3000" min="0" step="500" size="6"></label>
-                <label><input type="checkbox" id="ms2-dismissible" checked> <code>isDismissible</code> (tap)</label>
-            </div>
-            <div class="controls">
-                <label><code>matchWidth</code>
-                    <select id="ms2-match"><option value="">false</option><option>min</option><option>exact</option><option>max</option></select>
-                </label>
-                <label>field width <input type="range" id="ms2-field-width" min="120" max="600" step="10" value="220"></label>
-                <label><code>--demo-message-width</code> <input type="text" id="ms2-var-width" value="auto" size="6"></label>
-                <label><code>-min-width</code> <input type="text" id="ms2-var-min" value="0" size="6"></label>
-                <label><code>-max-width</code> <input type="text" id="ms2-var-max" value="28rem" size="6"></label>
-                <label><input type="checkbox" id="ms2-pinned"> sheet open (<code>isPinnedCallback</code> → true)</label>
-            </div>
-            <div class="controls">
-                <button id="ms2-text">Show text</button>
-                <button id="ms2-undo">Show "3 items removed" + Undo</button>
-                <button id="ms2-long">Show long text</button>
-                <button id="ms2-hide" class="btn-outline">hide()</button>
-            </div>
-            <div class="grid-2 mt-1">
-                <div class="demo-area">
-                    <label class="demo-label" for="ms2-field">The control the toast belongs to:</label>
-                    <input id="ms2-field" type="text" value="Apple, Banana, Cherry" readonly style="inline-size: 220px">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Floating message</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend><code>show()</code> options</legend>
+                            <label><code>variant</code>
+                                <select id="ms2-variant">
+                                    <option selected>info</option><option>success</option><option>warning</option><option>danger</option>
+                                </select>
+                            </label>
+                            <label><code>placement</code> <select id="ms2-placement"></select></label>
+                            <label><code>autoHideMs</code> <input type="number" id="ms2-autohide" value="3000" min="0" step="500"></label>
+                            <label><input type="checkbox" id="ms2-dismissible" checked> <code>isDismissible</code> (tap)</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend><code>createMessage()</code> options</legend>
+                            <label><code>matchWidth</code>
+                                <select id="ms2-match"><option value="">false</option><option>min</option><option>exact</option><option>max</option></select>
+                            </label>
+                            <label><input type="checkbox" id="ms2-pinned"> sheet open (<code>isPinnedCallback</code> → true)</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Size (CSS)</legend>
+                            <label>field width <input type="range" id="ms2-field-width" min="120" max="600" step="10" value="220"
+                                data-kmwc-css-variable="--ms2-field-width" data-kmwc-css-unit="px" data-kmwc-css-target="#ms2-field"></label>
+                            <output for="ms2-field-width"></output>
+                            <label><code>--demo-message-width</code> <input type="text" id="ms2-var-width" value="auto" class="w-sm"
+                                data-kmwc-css-variable="--demo-message-width" data-kmwc-css-target="#ms2-layer"></label>
+                            <label><code>-min-width</code> <input type="text" id="ms2-var-min" value="0" class="w-sm"
+                                data-kmwc-css-variable="--demo-message-min-width" data-kmwc-css-target="#ms2-layer"></label>
+                            <label><code>-max-width</code> <input type="text" id="ms2-var-max" value="28rem" class="w-sm"
+                                data-kmwc-css-variable="--demo-message-max-width" data-kmwc-css-target="#ms2-layer"></label>
+                        </fieldset>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="ms2-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-                <div class="output">
-                    <div class="output-label">actionCallback / state log:</div>
-                    <pre id="ms2-log">(nothing yet)</pre>
+                <div class="controls">
+                    <button type="button" id="ms2-text">Show text</button>
+                    <button type="button" id="ms2-undo">Show "3 items removed" + Undo</button>
+                    <button type="button" id="ms2-long">Show long text</button>
+                    <button type="button" id="ms2-hide" class="btn-outline"><code>hide()</code></button>
                 </div>
-            </div>
-            <div id="ms2-layer" class="demo-msg-layer"></div>
+                <label class="demo-label" for="ms2-field">The control the toast belongs to:</label>
+                <input id="ms2-field" type="text" value="Apple, Banana, Cherry" readonly style="inline-size: var(--ms2-field-width, 220px)">
+                <div class="log-panel mt-1" id="ms2-log" data-empty="actionCallback and show() / hide() show here"></div>
+                <div id="ms2-layer" class="demo-msg-layer"></div>
+                <script type="module" data-kmwc-show>
+                    import { createMessage, PLACEMENTS } from '@keenmate/web-components-core/positioning';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const field = document.getElementById('ms2-field');
+                    const layer = document.getElementById('ms2-layer');
+                    const log = document.getElementById('ms2-log');
+                    const placement = document.getElementById('ms2-placement');
+                    for (const name of PLACEMENTS) placement.add(new Option(name, name, name === 'bottom', name === 'bottom'));
+
+                    // matchWidth is a createMessage option (per component), so a change re-creates the helper.
+                    let message;
+                    const buildMessage = () => {
+                        message?.destroy();
+                        message = createMessage(field, {
+                            prefix: 'demo',
+                            mode: 'floating',
+                            anchor: field,
+                            container: layer,
+                            matchWidth: document.getElementById('ms2-match').value || false,
+                            isPinnedCallback: () => document.getElementById('ms2-pinned').checked,
+                            actionCallback: (trigger, _event, item) =>
+                                appendLogLine(log, { name: 'actionCallback', detail: { id: trigger.dataset.id, item: item?.text ?? null }, variant: 'success' }),
+                        });
+                    };
+                    buildMessage();
+                    document.getElementById('ms2-match').addEventListener('change', buildMessage);
+
+                    const getShowOptions = (extra = {}) => ({
+                        variant: document.getElementById('ms2-variant').value,
+                        placement: placement.value,
+                        autoHideMs: Number(document.getElementById('ms2-autohide').value) || 0,
+                        isDismissible: document.getElementById('ms2-dismissible').checked,
+                        ...extra,
+                    });
+                    // After two frames the toast is placed: report its width against the field's.
+                    const show = (content, what, extra) => {
+                        message.show(content, getShowOptions(extra));
+                        requestAnimationFrame(() => requestAnimationFrame(() => {
+                            const element = message.element;
+                            appendLogLine(log, {
+                                name: `show(${what})`,
+                                detail: element ? {
+                                    width: Math.round(element.getBoundingClientRect().width),
+                                    fieldWidth: Math.round(field.getBoundingClientRect().width),
+                                    isPinned: element.classList.contains('demo__message--pinned'),
+                                } : `isShown: ${message.isShown}`,
+                            });
+                        }));
+                    };
+
+                    document.getElementById('ms2-text').addEventListener('click', () => show('Only 3 items can be selected.', 'text'));
+                    document.getElementById('ms2-long').addEventListener('click', () => show('Only 3 items can be selected in this field. Remove one of the selected fruits first, or ask an administrator to raise the limit for your account — the limit applies to every form that uses this list.', 'long text'));
+                    document.getElementById('ms2-undo').addEventListener('click', () => show('3 items removed.', 'text + Undo', { actions: [{ id: 'undo', text: 'Undo' }] }));
+                    document.getElementById('ms2-hide').addEventListener('click', () => {
+                        message.hide();
+                        appendLogLine(log, { name: 'hide()', detail: `isShown: ${message.isShown}` });
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -128,52 +266,106 @@
                 <strong>translated</strong> message with two actions (<em>Replace “last”</em>, <em>Clear selection</em>) that run
                 through <code>runAction</code> → the <code>action</code> event (<code>source: 'message'</code>).
                 The message mode, placement and width are inputs, so <code>responsive</code> rules on the element's own
-                width switch them: <strong>drag the width slider</strong>.
+                width switch them (narrow &lt; 480px: a strip inside; medium 480–768px; wide ≥ 768px):
+                <strong>drag the frame's corner</strong>.
             </p>
-            <div class="controls">
-                <label>element width <input type="range" id="ms4-width" min="260" max="1000" step="10" value="820">
-                    <output id="ms4-width-out">820px</output></label>
-                <label><code>max-selected-count</code> <input type="number" id="ms4-max" value="3" min="1" max="6" size="3"></label>
-            </div>
-            <div class="controls">
-                <label>texts
-                    <select id="ms4-lang">
-                        <option value="en">English — the built-in defaults</option>
-                        <option value="cs">Čeština — the element's own labels</option>
-                        <option value="de">Deutsch — page-wide window.components.locale.labels</option>
-                        <option value="cb">[[…]] — the page-wide translateCallback</option>
-                    </select>
-                </label>
-                <label><code>beforeSelectCallback</code>
-                    <select id="ms4-callback">
-                        <option value="none">none — the built-in limit message</option>
-                        <option value="custom">veto + its own message (ctx.controller.showMessage)</option>
-                        <option value="silent">veto, no message</option>
-                    </select>
-                </label>
-            </div>
-            <div id="ms4-wrap" class="mt-1" style="inline-size: 820px; max-inline-size: 100%">
-                <core-demo-msg-picker id="ms4-picker" responsive='{
-                    "container": {
-                        "narrow": { "messageMode": "inline" },
-                        "medium": { "messagePlacement": "bottom-start", "messageMatchWidth": "exact" },
-                        "wide":   { "messagePlacement": "bottom-end" }
-                    }
-                }'></core-demo-msg-picker>
-            </div>
-            <div class="output mt-1">
-                <div class="output-label">callback / event log:</div>
-                <pre id="ms4-log">(nothing yet)</pre>
-            </div>
-            <div class="code-block" data-language="html"><pre><code>&lt;core-demo-msg-picker max-selected-count="3" responsive='{
-  "container": {
-    "narrow": { "messageMode": "inline" },                                          &lt;!-- &lt; 480px: a strip inside --&gt;
-    "medium": { "messagePlacement": "bottom-start", "messageMatchWidth": "exact" }, &lt;!-- 480–768px --&gt;
-    "wide":   { "messagePlacement": "bottom-end" }                                  &lt;!-- ≥ 768px --&gt;
-  }
-}'&gt;&lt;/core-demo-msg-picker&gt;</code></pre></div>
-            <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>// Inside the component — the limit rule after the before-callback:
-const result = runBeforeCallbackEager(this.config.beforeSelectCallback, ctx, 'beforeSelectCallback');
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">The picker</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><code>max-selected-count</code> <input type="number" id="ms4-max" value="3" min="1" max="6"
+                            data-kmwc-attribute="ms4-picker:max-selected-count"></label>
+                        <label>texts
+                            <select id="ms4-lang">
+                                <option value="en">English — the built-in defaults</option>
+                                <option value="cs">Čeština — the element's own labels</option>
+                                <option value="de">Deutsch — page-wide window.components.locale.labels</option>
+                                <option value="cb">[[…]] — the page-wide translateCallback</option>
+                            </select>
+                        </label>
+                        <label><code>beforeSelectCallback</code>
+                            <select id="ms4-callback">
+                                <option value="none">none — the built-in limit message</option>
+                                <option value="custom">veto + its own message (ctx.controller.showMessage)</option>
+                                <option value="silent">veto, no message</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="ms4-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="width-readout" data-kmwc-width-readout="ms4-picker" data-kmwc-narrow-below="480">picker box: <strong>—</strong></div>
+                <div class="resize-frame" style="--kmwc-resize-frame-width: 820px">
+                    <core-demo-msg-picker id="ms4-picker" responsive='{
+                        "container": {
+                            "narrow": { "messageMode": "inline" },
+                            "medium": { "messagePlacement": "bottom-start", "messageMatchWidth": "exact" },
+                            "wide":   { "messagePlacement": "bottom-end" }
+                        }
+                    }'></core-demo-msg-picker>
+                </div>
+                <div class="log-panel" id="ms4-log" data-empty="Pick a 4th fruit" data-kmwc-event-log="ms4-picker: selection-change, action"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const picker = document.getElementById('ms4-picker');
+                    const log = document.getElementById('ms4-log');
+
+                    const CS = {
+                        'labels.selectedCount': 'Vybráno {ctx.count} z {ctx.max}',
+                        'messages.maxSelected': 'Můžete vybrat nejvýše {ctx.max} položky.',
+                        'buttons.clearSelection': 'Zrušit výběr',
+                        'buttons.replaceLast': 'Nahradit „{ctx.last}“',
+                        'ariaLabels.close': 'Zavřít',
+                    };
+                    // The page-wide dictionary is flat, keyed by the full key: '<tag>.<key>'.
+                    const DE = {
+                        'core-demo-msg-picker.labels.selectedCount': '{ctx.count} von {ctx.max} ausgewählt',
+                        'core-demo-msg-picker.messages.maxSelected': 'Sie können höchstens {ctx.max} Einträge auswählen.',
+                        'core-demo-msg-picker.buttons.clearSelection': 'Auswahl löschen',
+                        'core-demo-msg-picker.buttons.replaceLast': '„{ctx.last}“ ersetzen',
+                        'core-demo-msg-picker.ariaLabels.close': 'Schließen',
+                    };
+                    const fill = (template, params) => template.replace(/\{ctx\.(\w+)\}/g, (_, key) => params.ctx?.[key] ?? '');
+
+                    document.getElementById('ms4-lang').addEventListener('change', (event) => {
+                        const language = event.target.value;
+                        picker.labels = language === 'cs' ? CS : null;
+                        window.components.locale = language === 'de' ? { labels: DE }
+                            : language === 'cb' ? {
+                                translateCallback: ({ key, template, params }) =>
+                                    key.startsWith('core-demo-msg-picker.') ? `[[${fill(template, params)}]]` : undefined,
+                            }
+                            : {};
+                        picker.hideMessage();
+                    });
+
+                    document.getElementById('ms4-callback').addEventListener('change', (event) => {
+                        const mode = event.target.value;
+                        picker.beforeSelectCallback = mode === 'none' ? null : (ctx) => {
+                            appendLogLine(log, { name: 'beforeSelectCallback', detail: { value: ctx.value, isOverLimit: ctx.isOverLimit, selectedValues: ctx.selectedValues } });
+                            if (!ctx.isOverLimit) return; // undefined = go on
+                            if (mode === 'custom') {
+                                ctx.controller.showMessage(`Your plan allows ${ctx.maxSelectedCount} fruits — “${ctx.value}” was not added.`, {
+                                    variant: 'danger',
+                                    actions: [{ id: 'upgrade', text: 'Upgrade plan' }], // → the 'action' event, detail.id = 'upgrade'
+                                });
+                            }
+                            return false; // veto: no built-in message
+                        };
+                    });
+                </script>
+            </kmwc-demo>
+            <p>Inside the component, the limit rule runs after the before-callback:</p>
+            <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>const result = runBeforeCallbackEager(this.config.beforeSelectCallback, ctx, 'beforeSelectCallback');
 if (result.isRejected) return;                           // vetoed: the callback showed its own message (or none)
 if (ctx.isOverLimit) {
   this.showMessage(this.#labels.text('messages.maxSelected', { ctx: { max } }), {
@@ -182,16 +374,6 @@ if (ctx.isOverLimit) {
   });                                                    // a click → runAction → the 'action' event (source 'message')
   return;
 }
-
-// On the page — veto the 4th pick and say it your way:
-picker.beforeSelectCallback = (ctx) =&gt; {
-  if (!ctx.isOverLimit) return;                          // undefined = go on
-  ctx.controller.showMessage(`Your plan allows ${ctx.maxSelectedCount} fruits — “${ctx.value}” was not added.`, {
-    variant: 'danger',
-    actions: [{ id: 'upgrade', text: 'Upgrade plan' }],  // → the 'action' event, detail.id = 'upgrade'
-  });
-  return false;                                          // veto: no built-in message
-};
 
 // Texts: the element's labels → its translateCallback → window.components.locale (translateCallback, then the
 // flat labels dictionary 'core-demo-msg-picker.messages.maxSelected') → the English default.</code></pre></div>
@@ -231,158 +413,8 @@ this.#message.hide();  this.#message.isShown;  this.#message.element;  this.#mes
 
     <script type="module" src="examples-message-card.ts"></script>
     <script type="module">
-        import { createMessage, PLACEMENTS } from '/src/positioning/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        const value = (id) => document.getElementById(id).value;
-        const logger = (id) => {
-            const pre = document.getElementById(id);
-            let lines = [];
-            return (line) => { lines = [line, ...lines].slice(0, 8); pre.textContent = lines.join('\n'); };
-        };
-
-        // ── MS01 · inline ────────────────────────────────────────────────────
-        const log1 = logger('ms1-log');
-        const host1 = document.getElementById('ms1-slot');
-        const inline = createMessage(host1, {
-            prefix: 'demo',
-            mode: 'inline',
-            container: host1,
-            closeButton: { getLabelCallback: () => 'Close', getIconCallback: () => '✕' },
-            actionCallback: (trigger, _event, item) =>
-                log1(`actionCallback: data-action="${trigger.dataset.action}" data-id="${trigger.dataset.id ?? ''}" item=${item ? JSON.stringify({ id: item.id, text: item.text }) : 'null'}`),
-        });
-        const checked = (id) => document.getElementById(id).checked;
-        const opts1 = (extra = {}) => ({
-            variant: value('ms1-variant'),
-            autoHideMs: Number(value('ms1-autohide')) || 0,
-            isDismissible: checked('ms1-dismissible'),
-            ...extra,
-        });
-        const shown1 = (what) => log1(`show(${what}) → isShown: ${inline.isShown}`);
-
-        document.getElementById('ms1-text').onclick = () => { inline.show('Maximum 7 nights allowed.', opts1()); shown1('text'); };
-        document.getElementById('ms1-actions').onclick = () => {
-            inline.show('Some days in your range are unavailable.', opts1({
-                actions: [
-                    { id: 'select-available', text: 'Select available dates' },
-                    { id: 'keep', text: 'Keep <my> range', isDanger: true },
-                ],
-            }));
-            shown1('text + 2 actions');
-        };
-        document.getElementById('ms1-rich').onclick = () => {
-            const rich = document.createElement('span');
-            rich.innerHTML = 'Keep <b>this range</b>? <a href="#" data-action="custom" data-id="keep-link">Yes, keep it</a>';
-            rich.querySelector('a').addEventListener('click', (e) => e.preventDefault());
-            inline.show(rich, opts1());
-            shown1('element with a [data-action] link');
-        };
-        document.getElementById('ms1-html-string').onclick = () => { inline.show('<b>Max</b> 7 nights', opts1()); shown1('"<b>Max</b> 7 nights"'); };
-        document.getElementById('ms1-hide').onclick = () => { inline.hide(); log1(`hide() → isShown: ${inline.isShown}`); };
-
-        // ── MS02 · floating ──────────────────────────────────────────────────
-        const log2 = logger('ms2-log');
-        const placement = document.getElementById('ms2-placement');
-        for (const p of PLACEMENTS) placement.add(new Option(p, p, p === 'bottom', p === 'bottom'));
-        const field = document.getElementById('ms2-field');
-        const layer = document.getElementById('ms2-layer');
-        // matchWidth is a createMessage option (per component), so a change re-creates the helper.
-        let floating;
-        const buildFloating = () => {
-            floating?.destroy();
-            floating = createMessage(field, {
-                prefix: 'demo',
-                mode: 'floating',
-                anchor: field,
-                container: layer,
-                matchWidth: value('ms2-match') || false,
-                isPinnedCallback: () => checked('ms2-pinned'),
-                actionCallback: (trigger, _event, item) => log2(`actionCallback: data-id="${trigger.dataset.id}" item=${item ? item.text : 'null'}`),
-            });
-        };
-        buildFloating();
-        document.getElementById('ms2-match').onchange = () => { buildFloating(); log2(`matchWidth: ${value('ms2-match') || 'false'} (show again)`); };
-        document.getElementById('ms2-field-width').oninput = (e) => { field.style.inlineSize = `${e.target.value}px`; };
-        for (const [id, name] of [['ms2-var-width', 'width'], ['ms2-var-min', 'min-width'], ['ms2-var-max', 'max-width']]) {
-            document.getElementById(id).onchange = (e) => { layer.style.setProperty(`--demo-message-${name}`, e.target.value.trim() || 'initial'); log2(`--demo-message-${name}: ${e.target.value} (show again)`); };
-        }
-        const sizeOf = () => {
-            const el = floating.element;
-            return el ? `${Math.round(el.getBoundingClientRect().width)}px wide (field ${Math.round(field.getBoundingClientRect().width)}px)` : '';
-        };
-        const opts2 = (extra = {}) => ({
-            variant: value('ms2-variant'),
-            placement: value('ms2-placement'),
-            autoHideMs: Number(value('ms2-autohide')) || 0,
-            isDismissible: checked('ms2-dismissible'),
-            ...extra,
-        });
-        document.getElementById('ms2-text').onclick = () => {
-            floating.show('Only 3 items can be selected.', opts2());
-            requestAnimationFrame(() => requestAnimationFrame(() =>
-                log2(`show(text) → ${sizeOf()}, pinned: ${floating.element?.classList.contains('demo__message--pinned')}`)));
-        };
-        document.getElementById('ms2-long').onclick = () => {
-            floating.show('Only 3 items can be selected in this field. Remove one of the selected fruits first, or ask an administrator to raise the limit for your account — the limit applies to every form that uses this list.', opts2());
-            requestAnimationFrame(() => requestAnimationFrame(() => log2(`show(long text) → ${sizeOf()}`)));
-        };
-        document.getElementById('ms2-undo').onclick = () => {
-            floating.show('3 items removed.', opts2({ actions: [{ id: 'undo', text: 'Undo' }] }));
-            log2('show(text + Undo)');
-        };
-        document.getElementById('ms2-hide').onclick = () => { floating.hide(); log2(`hide() → isShown: ${floating.isShown}`); };
-        // ── MS04 · the demo component ────────────────────────────────────────
-        const log4 = logger('ms4-log');
-        const picker = document.getElementById('ms4-picker');
-        picker.addEventListener('action', (e) => log4(`action event: action="${e.detail.action}" id="${e.detail.id ?? ''}" source="${e.detail.source}"`));
-        picker.addEventListener('selection-change', (e) => log4(`selection-change: [${e.detail.selectedValues.join(', ')}]`));
-
-        const wrap = document.getElementById('ms4-wrap');
-        document.getElementById('ms4-width').oninput = (e) => {
-            wrap.style.inlineSize = `${e.target.value}px`;
-            document.getElementById('ms4-width-out').textContent = `${e.target.value}px`;
-        };
-        document.getElementById('ms4-max').onchange = (e) => { picker.maxSelectedCount = Number(e.target.value); };
-
-        const CS = {
-            'labels.selectedCount': 'Vybráno {ctx.count} z {ctx.max}',
-            'messages.maxSelected': 'Můžete vybrat nejvýše {ctx.max} položky.',
-            'buttons.clearSelection': 'Zrušit výběr',
-            'buttons.replaceLast': 'Nahradit „{ctx.last}“',
-            'ariaLabels.close': 'Zavřít',
-        };
-        const DE = {
-            'core-demo-msg-picker.labels.selectedCount': '{ctx.count} von {ctx.max} ausgewählt',
-            'core-demo-msg-picker.messages.maxSelected': 'Sie können höchstens {ctx.max} Einträge auswählen.',
-            'core-demo-msg-picker.buttons.clearSelection': 'Auswahl löschen',
-            'core-demo-msg-picker.buttons.replaceLast': '„{ctx.last}“ ersetzen',
-            'core-demo-msg-picker.ariaLabels.close': 'Schließen',
-        };
-        const fill = (template, params) => template.replace(/\{ctx\.(\w+)\}/g, (_, k) => params.ctx?.[k] ?? '');
-        document.getElementById('ms4-lang').onchange = (e) => {
-            const lang = e.target.value;
-            picker.labels = lang === 'cs' ? CS : null;
-            window.components.locale = lang === 'de' ? { labels: DE }
-                : lang === 'cb' ? { translateCallback: ({ key, template, params }) =>
-                    key.startsWith('core-demo-msg-picker.') ? `[[${fill(template, params)}]]` : undefined }
-                : {};
-            picker.hideMessage();
-            log4(`texts: ${lang}`);
-        };
-
-        document.getElementById('ms4-callback').onchange = (e) => {
-            const mode = e.target.value;
-            picker.beforeSelectCallback = mode === 'none' ? null : (ctx) => {
-                log4(`beforeSelectCallback: value="${ctx.value}" isOverLimit=${ctx.isOverLimit} selected=[${ctx.selectedValues.join(', ')}]`);
-                if (!ctx.isOverLimit) return;
-                if (mode === 'custom') {
-                    ctx.controller.showMessage(`Your plan allows ${ctx.maxSelectedCount} fruits — “${ctx.value}” was not added.`, {
-                        variant: 'danger',
-                        actions: [{ id: 'upgrade', text: 'Upgrade plan' }],
-                    });
-                }
-                return false;
-            };
-            log4(`beforeSelectCallback: ${mode}`);
-        };
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('message');
     </script>
