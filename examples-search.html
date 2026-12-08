@@ -25,35 +25,98 @@
                 Try <code>ces</code>, <code>ČES</code>, <code>lodz</code>, <code>strasse</code>, <code>nad</code>,
                 <code>town</code>, <code>haxkl324</code>, or with <code>regex</code>: <code>^(Ústí|Nové)</code>.
             </p>
-            <div class="controls">
-                <input id="pg-term" type="search" placeholder="Type to search…" autocomplete="off">
-            </div>
-            <div class="controls">
-                <span><code>behavior</code>:</span>
-                <label><input type="radio" name="pg-behavior" value="normalized" checked> normalized</label>
-                <label><input type="radio" name="pg-behavior" value="case-insensitive"> case-insensitive</label>
-                <label><input type="radio" name="pg-behavior" value="exact"> exact</label>
-                <label><code>match</code>:
-                    <select id="pg-match">
-                        <option>contains</option>
-                        <option>equals</option>
-                        <option>starts-with</option>
-                        <option>word-starts-with</option>
-                        <option>ends-with</option>
-                        <option>word-ends-with</option>
-                        <option>regex</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" id="pg-show-misses"> show misses</label>
-            </div>
-            <div class="demo-area">
-                <div class="controls">
-                    <span class="pill">matched:&nbsp;<b id="pg-count">0</b></span>
-                    <span class="pill">values normalized so far:&nbsp;<b id="pg-normalized">0</b></span>
-                    <span class="pill" id="pg-term-stat">ActiveSearchTerm:&nbsp;<b id="pg-active">none</b></span>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Search</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend><code>behavior</code></legend>
+                            <label><input type="radio" name="se01-behavior" id="se01-behavior-normalized" value="normalized" checked> normalized</label>
+                            <label><input type="radio" name="se01-behavior" id="se01-behavior-case" value="case-insensitive"> case-insensitive</label>
+                            <label><input type="radio" name="se01-behavior" id="se01-behavior-exact" value="exact"> exact</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend><code>match</code></legend>
+                            <select id="se01-match" aria-label="match">
+                                <option>contains</option>
+                                <option>equals</option>
+                                <option>starts-with</option>
+                                <option>word-starts-with</option>
+                                <option>ends-with</option>
+                                <option>word-ends-with</option>
+                                <option>regex</option>
+                            </select>
+                            <label><input type="checkbox" id="se01-show-misses"> show misses</label>
+                        </fieldset>
+                    </div>
                 </div>
-                <ul class="results" id="pg-results"></ul>
-            </div>
+                <div class="controls">
+                    <input id="se01-term" type="search" placeholder="Type to search…" autocomplete="off" aria-label="Search term">
+                </div>
+                <div class="field-row">
+                    <span class="pill">matched:&nbsp;<b id="se01-count">0</b></span>
+                    <span class="pill">values normalized so far:&nbsp;<b id="se01-normalized">0</b></span>
+                    <span class="pill">ActiveSearchTerm:&nbsp;<b id="se01-active">none</b></span>
+                </div>
+                <ul class="results" id="se01-results"></ul>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import {
+                        createRegexCompiler, findHighlightRanges, matchesSearchTerm, normalizeSearchText,
+                        prepareSearchTerm, wrapRanges,
+                    } from '@keenmate/web-components-core/search';
+                    import { NFD_ZLIN, describeSearchTerm } from './examples-data/search-samples.js';
+
+                    const PLACES = [
+                        'Praha', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc', 'České Budějovice', 'Český Krumlov',
+                        'Hradec Králové', 'Ústí nad Labem', 'Ústí nad Orlicí', 'Nové Město nad Metují', 'Nový Jičín',
+                        `${NFD_ZLIN} (NFD)`, 'Kraków', 'Łódź', 'Gdańsk', 'Wrocław', 'Straße des 17. Juni', 'Müllerstraße',
+                        'Ærøskøbing', 'Old Town', 'Townsend', 'Downtown', 'HAxKL324', 'HAxKL3245', 'ΟΔΟΣ Αθηνάς',
+                    ];
+                    const regex = createRegexCompiler();   // one per "instance"
+                    const preparedByBehavior = new Map();  // behavior → string[], normalized once per behavior
+                    let normalizedCount = 0;
+
+                    const getPreparedValues = (behavior) => {
+                        if (!preparedByBehavior.has(behavior)) {
+                            preparedByBehavior.set(behavior, PLACES.map((place) => normalizeSearchText(place, behavior)));
+                            normalizedCount += PLACES.length;
+                        }
+                        return preparedByBehavior.get(behavior);
+                    };
+
+                    const renderResults = () => {
+                        const behavior = document.querySelector('input[name="se01-behavior"]:checked').value;
+                        const match = document.getElementById('se01-match').value;
+                        const term = prepareSearchTerm(document.getElementById('se01-term').value, { behavior, match, regex });
+                        const prepared = getPreparedValues(behavior);
+                        const shouldShowMisses = document.getElementById('se01-show-misses').checked;
+                        let count = 0;
+                        document.getElementById('se01-results').innerHTML = PLACES.map((label, index) => {
+                            const isHit = matchesSearchTerm(term, match, prepared[index], label);
+                            if (isHit) count++;
+                            if (!isHit && !shouldShowMisses) return '';
+                            const highlight = findHighlightRanges(label, term, { behavior, match });
+                            const html = isHit ? wrapRanges(highlight.text, highlight.ranges) : escapeHtml(label);
+                            return `<li class="${isHit ? '' : 'is-miss'}">${html}<small>${escapeHtml(prepared[index])}</small></li>`;
+                        }).join('');
+                        document.getElementById('se01-count').textContent = `${count} / ${PLACES.length}`;
+                        document.getElementById('se01-normalized').textContent = normalizedCount;
+                        document.getElementById('se01-active').textContent = describeSearchTerm(term);
+                    };
+
+                    document.getElementById('se01-term').addEventListener('input', renderResults);
+                    document.getElementById('se01-match').addEventListener('change', () => { regex.reset(); renderResults(); });
+                    document.getElementById('se01-show-misses').addEventListener('change', renderResults);
+                    for (const radio of document.querySelectorAll('input[name="se01-behavior"]')) radio.addEventListener('change', renderResults);
+                    renderResults();
+                </script>
+            </kmwc-demo>
             <div class="note">
                 <div class="note-title">regex is raw</div>
                 With <code>match: 'regex'</code> the pattern runs against the <em>un-normalized</em> value with no flags,
@@ -77,13 +140,34 @@
                 Every behavior applies NFC first, so the decomposed <code>Zlín</code> row (5 code units) equals the composed one (4).
                 Export it to normalize a custom index exactly like built-in search.
             </p>
-            <div class="controls">
-                <input id="nz-input" type="text" placeholder="Add your own text…">
-            </div>
-            <table class="reference-table table-scroll">
-                <thead><tr><th>input</th><th><code>normalized</code></th><th><code>case-insensitive</code></th><th><code>exact</code></th></tr></thead>
-                <tbody id="nz-rows"></tbody>
-            </table>
+            <kmwc-demo>
+                <div class="controls">
+                    <input id="se02-input" type="text" placeholder="Add your own text…" aria-label="Your own text">
+                </div>
+                <table class="reference-table table-scroll">
+                    <thead><tr><th>input</th><th><code>normalized</code></th><th><code>case-insensitive</code></th><th><code>exact</code></th></tr></thead>
+                    <tbody id="se02-rows"></tbody>
+                </table>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import { normalizeSearchText } from '@keenmate/web-components-core/search';
+                    import { NFD_ZLIN } from './examples-data/search-samples.js';
+
+                    const SAMPLES = ['Český Krumlov', 'Łódź', 'Straße', 'Ærøskøbing', 'ΟΔΟΣ', NFD_ZLIN, 'Zlín', 'İstanbul'];
+                    const input = document.getElementById('se02-input');
+
+                    const renderRows = () => {
+                        const rows = input.value ? [input.value, ...SAMPLES] : SAMPLES;
+                        document.getElementById('se02-rows').innerHTML = rows.map((text) => {
+                            const cells = ['normalized', 'case-insensitive', 'exact']
+                                .map((behavior) => `<td class="mono">${escapeHtml(normalizeSearchText(text, behavior))}</td>`).join('');
+                            return `<tr><td>${escapeHtml(text)} <small class="muted mono">(${text.length} units)</small></td>${cells}</tr>`;
+                        }).join('');
+                    };
+                    input.addEventListener('input', renderRows);
+                    renderRows();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -96,13 +180,46 @@
                 combining marks (<code>[\p{L}\p{N}\p{M}]</code>), so <code>-</code> and <code>/</code> separate words and <code>324</code>
                 starts a word in <code>HA-324/56</code> but not in <code>HA324</code> — try <code>324</code>, <code>ha</code>, <code>56</code>.
             </p>
-            <div class="controls">
-                <label>term <input id="mm-term" type="text" value="town"></label>
-            </div>
-            <table class="reference-table table-scroll">
-                <thead id="mm-head"></thead>
-                <tbody id="mm-rows"></tbody>
-            </table>
+            <kmwc-demo>
+                <div class="controls">
+                    <label>term <input id="se03-term" type="text" value="town"></label>
+                </div>
+                <table class="reference-table table-scroll">
+                    <thead id="se03-head"></thead>
+                    <tbody id="se03-rows"></tbody>
+                </table>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import {
+                        createRegexCompiler, findHighlightRanges, matchesSearchTerm, normalizeSearchText,
+                        prepareSearchTerm, wrapRanges,
+                    } from '@keenmate/web-components-core/search';
+
+                    const VALUES = ['Old Town', 'Townsend', 'Downtown', 'Town', 'HA-324/56', 'HA324'];
+                    const MATCHES = ['contains', 'equals', 'starts-with', 'word-starts-with', 'ends-with', 'word-ends-with'];
+                    const behavior = 'normalized';
+                    const input = document.getElementById('se03-term');
+                    document.getElementById('se03-head').innerHTML =
+                        `<tr><th>value</th>${MATCHES.map((match) => `<th><code>${match}</code></th>`).join('')}</tr>`;
+
+                    const renderRows = () => {
+                        const regex = createRegexCompiler();
+                        document.getElementById('se03-rows').innerHTML = VALUES.map((value) => {
+                            const prepared = normalizeSearchText(value, behavior);
+                            const cells = MATCHES.map((match) => {
+                                const term = prepareSearchTerm(input.value, { behavior, match, regex });
+                                if (term.kind === 'none') return '<td class="muted">—</td>';
+                                if (!matchesSearchTerm(term, match, prepared, value)) return '<td class="muted">✗</td>';
+                                const highlight = findHighlightRanges(value, term, { behavior, match });
+                                return `<td class="is-highlight">${wrapRanges(highlight.text, highlight.ranges)}</td>`;
+                            }).join('');
+                            return `<tr><td class="mono">${escapeHtml(value)}</td>${cells}</tr>`;
+                        }).join('');
+                    };
+                    input.addEventListener('input', renderRows);
+                    renderRows();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -114,17 +231,43 @@
                 To mark <code>Čes</code> for the term <code>ces</code>, the label is folded one code point at a time with
                 a map back to where each folded character came from. That works on the label's <strong>NFC</strong> form,
                 so the ranges index into the NFC text — which <code>findHighlightRanges</code> returns alongside them.
-                Below, the label is stored decomposed (<code>Zlín</code>) and the term is <code>zli</code>.
+                Below, the label is stored decomposed (<code>Zlín</code>) and the term is <code>zli</code>.
             </p>
-            <table class="reference-table">
+            <kmwc-demo>
+                <table class="reference-table">
                     <tbody>
-                        <tr><th>input label</th><td class="mono" id="hl-input"></td></tr>
-                        <tr><th>returned <code>text</code></th><td class="mono" id="hl-text"></td></tr>
-                        <tr><th><code>ranges</code></th><td class="mono" id="hl-ranges"></td></tr>
-                        <tr class="is-highlight"><th>✅ <code>wrapRanges(r.text, r.ranges)</code></th><td id="hl-right"></td></tr>
-                        <tr><th>❌ ranges applied to the input</th><td id="hl-wrong"></td></tr>
+                        <tr><th>input label</th><td class="mono" id="se04-input"></td></tr>
+                        <tr><th>returned <code>text</code></th><td class="mono" id="se04-text"></td></tr>
+                        <tr><th><code>ranges</code></th><td class="mono" id="se04-ranges"></td></tr>
+                        <tr class="is-highlight"><th>✅ <code>wrapRanges(r.text, r.ranges)</code></th><td id="se04-right"></td></tr>
+                        <tr><th>❌ ranges applied to the input</th><td id="se04-wrong"></td></tr>
                     </tbody>
-            </table>
+                </table>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import { createRegexCompiler, findHighlightRanges, prepareSearchTerm, wrapRanges } from '@keenmate/web-components-core/search';
+                    import { NFD_ZLIN } from './examples-data/search-samples.js';
+
+                    const options = { behavior: 'normalized', match: 'contains' };
+                    const term = prepareSearchTerm('zli', { ...options, regex: createRegexCompiler() });
+                    const result = findHighlightRanges(NFD_ZLIN, term, options);
+
+                    // Spell out combining marks so the decomposition is visible.
+                    const showMarks = (text) => text.replace(/\p{M}/gu, (mark) => `[U+${mark.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
+                    const spaced = (text) => [...showMarks(text).matchAll(/\[U\+[0-9A-F]+\]|./g)].map((part) => part[0]).join(' · ');
+                    document.getElementById('se04-input').textContent = `${spaced(NFD_ZLIN)}  (${NFD_ZLIN.length} units)`;
+                    document.getElementById('se04-text').textContent = `${spaced(result.text)}  (${result.text.length} units, NFC)`;
+                    document.getElementById('se04-ranges').textContent = JSON.stringify(result.ranges);
+
+                    // The markup is shown too: the browser re-attaches the stray accent visually, so the
+                    // rendered output alone hides the bug.
+                    const right = wrapRanges(result.text, result.ranges);
+                    const wrong = wrapRanges(NFD_ZLIN, result.ranges);
+                    document.getElementById('se04-right').innerHTML = `${right} <small class="muted mono">${escapeHtml(showMarks(right))}</small>`;
+                    document.getElementById('se04-wrong').innerHTML = `${wrong} <small class="muted mono">${escapeHtml(showMarks(wrong))}</small>`
+                        + ' <small class="muted mono">— <code>í</code> is split: the accent lands after <code>&lt;/mark&gt;</code></small>';
+                </script>
+            </kmwc-demo>
             <p>
                 <code>wrapRanges</code> takes <code>open</code> / <code>close</code> and an <code>escape</code> applied to
                 every slice of the text (never to the markers). <code>escape</code> defaults to <code>escapeHtml</code>, so a
@@ -132,14 +275,39 @@
                 values) goes through <code>highlightHtml</code> instead: tags are kept and never marked, entities are never split.
                 The label below is <code>R&amp;D &lt;b&gt;Brno&lt;/b&gt;</code>, the term <code>brno</code>.
             </p>
-            <div class="controls">
-                <label><input type="radio" name="hl-mode" value="text" checked> plain text — <code>wrapRanges(r.text, r.ranges)</code></label>
-                <label><input type="radio" name="hl-mode" value="html"> trusted HTML — <code>highlightHtml(label, term, opts)</code></label>
-            </div>
-            <div class="demo-area">
-                <div id="hl-escaped"></div>
-                <pre id="hl-escaped-src" class="mt-1"></pre>
-            </div>
+            <kmwc-demo>
+                <div class="controls">
+                    <label><input type="radio" name="se04-mode" id="se04-mode-text" value="text" checked> plain text — <code>wrapRanges(r.text, r.ranges)</code></label>
+                    <label><input type="radio" name="se04-mode" id="se04-mode-html" value="html"> trusted HTML — <code>highlightHtml(label, term, opts)</code></label>
+                </div>
+                <div id="se04-escaped"></div>
+                <pre id="se04-escaped-source"></pre>
+                <script type="module" data-kmwc-show>
+                    import { createRegexCompiler, findHighlightRanges, highlightHtml, prepareSearchTerm, wrapRanges } from '@keenmate/web-components-core/search';
+
+                    const label = 'R&D <b>Brno</b>';
+                    const options = { behavior: 'normalized', match: 'contains' };
+                    const term = prepareSearchTerm('brno', { ...options, regex: createRegexCompiler() });
+
+                    const renderLabel = () => {
+                        const isTrustedHtml = document.querySelector('input[name="se04-mode"]:checked').value === 'html';
+                        let html;
+                        if (isTrustedHtml) {
+                            // The <b> stays a tag, only the text between tags is marked.
+                            // (As HTML, "R&D" is a bare & — fine; a real entity like &amp; would count as one character.)
+                            html = highlightHtml(label, term, options);
+                        } else {
+                            // Plain text: every slice is escaped (escape defaults to escapeHtml).
+                            const highlight = findHighlightRanges(label, term, options);
+                            html = wrapRanges(highlight.text, highlight.ranges);
+                        }
+                        document.getElementById('se04-escaped').innerHTML = html;
+                        document.getElementById('se04-escaped-source').textContent = html;
+                    };
+                    for (const radio of document.querySelectorAll('input[name="se04-mode"]')) radio.addEventListener('change', renderLabel);
+                    renderLabel();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -157,26 +325,51 @@
                 built-in search can't use it (<code>objectTermCallback</code> — the component warns; objects are for
                 <code>target: 'callback'</code>, the consumer's own <code>searchCallback</code>).
             </p>
-            <div class="controls">
-                <input id="pn-term" type="search" value="ha-324/56" autocomplete="off">
-                <label><input type="checkbox" id="pn-prepare" checked> use <code>getSearchTermCallback</code> (separator-insensitive regex)</label>
-            </div>
-            <div class="demo-area">
-                <span class="pill">ActiveSearchTerm:&nbsp;<b id="pn-active"></b></span>
-                <ul class="results" id="pn-results"></ul>
-            </div>
-            <div class="code-block" data-language="js"><pre><code>// consumer side
-el.getSearchTermCallback = ({ term, target, behavior, match }) => {
-  const parts = term.split(/[^a-z0-9]+/i).filter(Boolean);
-  return parts.length ? new RegExp(parts.join('[^a-z0-9]*'), 'i') : null;
-};
+            <kmwc-demo>
+                <div class="controls">
+                    <input id="se05-term" type="search" value="ha-324/56" autocomplete="off" aria-label="Part number">
+                    <label><input type="checkbox" id="se05-prepare" checked> use <code>getSearchTermCallback</code> (separator-insensitive regex)</label>
+                </div>
+                <span class="pill">ActiveSearchTerm:&nbsp;<b id="se05-active"></b></span>
+                <ul class="results" id="se05-results"></ul>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import {
+                        createRegexCompiler, findHighlightRanges, matchesSearchTerm, normalizeSearchText,
+                        prepareSearchTerm, wrapRanges,
+                    } from '@keenmate/web-components-core/search';
+                    import { describeSearchTerm } from './examples-data/search-samples.js';
 
-// component side — bind the context, pass core a (term) => …
-const cb = this.getSearchTermCallback;
-prepareSearchTerm(typed, {
-  behavior, match, regex,
-  getSearchTermCallback: cb ? (term) => cb({ term, target: 'internal', behavior, match }) : undefined,
-});</code></pre></div>
+                    const PARTS = ['HA-324/56', 'HA 324-56', 'HA32456', 'ha.324.56', 'HA-324/57', 'HB-324/56', 'XHA-324/56-B'];
+                    const regex = createRegexCompiler();
+
+                    // Consumer side — one context object.
+                    const getSearchTermCallback = ({ term }) => {
+                        const parts = term.split(/[^a-z0-9]+/i).filter(Boolean);
+                        return parts.length ? new RegExp(parts.join('[^a-z0-9]*'), 'i') : null;
+                    };
+
+                    const renderResults = () => {
+                        const behavior = 'normalized';
+                        const match = 'contains';
+                        const callback = document.getElementById('se05-prepare').checked ? getSearchTermCallback : null;
+                        // Component side — bind the context for built-in search, pass core a (term) => ….
+                        const term = prepareSearchTerm(document.getElementById('se05-term').value, {
+                            behavior, match, regex,
+                            getSearchTermCallback: callback ? (typed) => callback({ term: typed, target: 'internal', behavior, match }) : undefined,
+                        });
+                        document.getElementById('se05-active').textContent = describeSearchTerm(term);
+                        document.getElementById('se05-results').innerHTML = PARTS.map((part) => {
+                            const isHit = matchesSearchTerm(term, match, () => normalizeSearchText(part, behavior), part);
+                            const highlight = findHighlightRanges(part, term, { behavior, match });
+                            return `<li class="${isHit ? '' : 'is-miss'}">${isHit ? wrapRanges(highlight.text, highlight.ranges) : escapeHtml(part)}</li>`;
+                        }).join('');
+                    };
+                    document.getElementById('se05-term').addEventListener('input', renderResults);
+                    document.getElementById('se05-prepare').addEventListener('change', renderResults);
+                    renderResults();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -196,33 +389,91 @@ prepareSearchTerm(typed, {
                 the items change, so an engine (FlexSearch, …) can key its index on it.
                 Type a city or a postal code (<code>335</code>, <code>602 00</code>).
             </p>
-            <div class="controls">
-                <input id="cb-term" type="search" placeholder="City or postal code…" autocomplete="off">
-                <button id="cb-replace">Replace items</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
                 <div class="controls">
-                    <span class="pill">entries built:&nbsp;<b id="cb-built">0</b></span>
-                    <span class="pill">index (re)built:&nbsp;<b id="cb-indexed">0</b></span>
-                    <span class="pill">ctx.term:&nbsp;<b id="cb-searchterm">—</b></span>
+                    <input id="se06-term" type="search" placeholder="City or postal code…" autocomplete="off" aria-label="City or postal code">
+                    <button type="button" id="se06-replace">Replace items</button>
                 </div>
-                <ul class="results" id="cb-results"></ul>
-            </div>
-            <div class="code-block" data-language="js"><pre><code>// component side — what web-multiselect does
-const term = getSearchTermCallback
-  ? getSearchTermCallback({ term: typed, target: 'callback', behavior, match })
-  : typed;
-const ctx = { term, signal, get entries() { return cachedEntries ??= Object.freeze(items.map(
-  (data) => ({ data, searchValue: getSearchValueCallback(data) }))); } };
-await searchCallback(ctx);
+                <div class="field-row">
+                    <span class="pill">entries built:&nbsp;<b id="se06-built">0</b></span>
+                    <span class="pill">index (re)built:&nbsp;<b id="se06-indexed">0</b></span>
+                    <span class="pill">ctx.term:&nbsp;<b id="se06-term-out">—</b></span>
+                </div>
+                <ul class="results" id="se06-results"></ul>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import { normalizeSearchText } from '@keenmate/web-components-core/search';
 
-// consumer side
-getSearchValueCallback = (c) => ({ title: normalizeSearchText(c.city), zip: c.zip.replace(/[\s-]/g, '') });
-getSearchTermCallback  = ({ term }) => ({ text: normalizeSearchText(term.trim()), zip: term.replace(/[\s-]/g, '') });
-searchCallback = ({ term, signal, entries }) => {
-  if (entries !== indexedFor) { index = buildIndex(entries); indexedFor = entries; } // once per item set
-  return index.search(term);
-};</code></pre></div>
+                    const CITY_SETS = [
+                        [
+                            { city: 'Praha', zip: '110 00' }, { city: 'Brno', zip: '602 00' }, { city: 'Český Krumlov', zip: '381 01' },
+                            { city: 'Plzeň', zip: '301 00' }, { city: 'Karlovy Vary', zip: '360 01' }, { city: 'Cheb', zip: '350 02' },
+                            { city: 'Sokolov', zip: '356 01' }, { city: 'Mariánské Lázně', zip: '353 01' }, { city: 'Ostrov', zip: '363 01' },
+                        ],
+                        [
+                            { city: 'Kraków', zip: '30-001' }, { city: 'Łódź', zip: '90-001' }, { city: 'Gdańsk', zip: '80-001' },
+                            { city: 'Wrocław', zip: '50-001' }, { city: 'Poznań', zip: '60-001' }, { city: 'Szczecin', zip: '70-001' },
+                        ],
+                    ];
+
+                    // Consumer side: the search value, the prepared term, and a toy engine indexed per entries identity.
+                    const getSearchValueCallback = (city) => ({ title: normalizeSearchText(city.city), zip: city.zip.replace(/[\s-]/g, '') });
+                    const getSearchTermCallback = ({ term }) => ({ text: normalizeSearchText(term.trim()), zip: term.replace(/[\s-]/g, '') });
+                    const engine = { indexedFor: null, index: null, indexCount: 0 };
+                    const searchCallback = async ({ term, entries }) => {
+                        if (entries !== engine.indexedFor) { // once per item set
+                            engine.index = entries.map((entry) => ({ data: entry.data, ...entry.searchValue }));
+                            engine.indexedFor = entries;
+                            engine.indexCount++;
+                        }
+                        return engine.index
+                            .filter((row) => (term.zip && /\d/.test(term.zip) && row.zip.startsWith(term.zip))
+                                || (term.text && row.title.includes(term.text)))
+                            .map((row) => row.data);
+                    };
+
+                    // Component side — what web-multiselect does: entries built on first access, kept until the items change.
+                    const component = { items: CITY_SETS[0], setIndex: 0, entries: null, builtCount: 0, abortController: null };
+                    const createSearchContext = (term, signal) => ({
+                        term,
+                        signal,
+                        get entries() {
+                            if (!component.entries) {
+                                component.entries = Object.freeze(component.items.map((data) => Object.freeze({ data, searchValue: getSearchValueCallback(data) })));
+                                component.builtCount++;
+                            }
+                            return component.entries;
+                        },
+                    });
+
+                    const runSearch = async () => {
+                        component.abortController?.abort();
+                        component.abortController = new AbortController();
+                        const typed = document.getElementById('se06-term').value;
+                        let results = component.items;
+                        if (typed.trim()) {
+                            const term = getSearchTermCallback({ term: typed, target: 'callback', behavior: 'normalized', match: 'contains' });
+                            document.getElementById('se06-term-out').textContent = JSON.stringify(term);
+                            results = await searchCallback(createSearchContext(term, component.abortController.signal));
+                        } else {
+                            document.getElementById('se06-term-out').textContent = '—';
+                        }
+                        document.getElementById('se06-built').textContent = component.builtCount;
+                        document.getElementById('se06-indexed').textContent = engine.indexCount;
+                        document.getElementById('se06-results').innerHTML = results
+                            .map((city) => `<li>${escapeHtml(city.city)}<small>${escapeHtml(city.zip)}</small></li>`).join('');
+                    };
+
+                    document.getElementById('se06-term').addEventListener('input', runSearch);
+                    document.getElementById('se06-replace').addEventListener('click', () => {
+                        component.setIndex = (component.setIndex + 1) % CITY_SETS.length;
+                        component.items = CITY_SETS[component.setIndex];
+                        component.entries = null; // items changed → entries invalidated (new identity on next access)
+                        runSearch();
+                    });
+                    runSearch();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -249,242 +500,8 @@ import { escapeHtml } from '@keenmate/web-components-core'; // (text) → text w
         </div>
 
     <script type="module">
-        import {
-            createRegexCompiler, findHighlightRanges, highlightHtml, matchesSearchTerm,
-            normalizeSearchText, prepareSearchTerm, wrapRanges,
-        } from '/src/search/index.ts';
-        import { escapeHtml } from '/src/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        const $ = (id) => document.getElementById(id);
-        const describe = (t) => t.kind === 'none' ? 'none'
-            : t.kind === 'text' ? `text "${t.text}"` : `regex ${t.re}`;
-        const NFD_ZLIN = 'Zli\u0301n'; // decomposed: i + combining acute
-
-        // ---------------------------------------------------------------
-        // SE01 · Playground
-        // ---------------------------------------------------------------
-        const PLACES = [
-            'Praha', 'Brno', 'Ostrava', 'Plzeň', 'Liberec', 'Olomouc', 'České Budějovice', 'Český Krumlov',
-            'Hradec Králové', 'Ústí nad Labem', 'Ústí nad Orlicí', 'Nové Město nad Metují', 'Nový Jičín',
-            NFD_ZLIN + ' (NFD)', 'Kraków', 'Łódź', 'Gdańsk', 'Wrocław', 'Straße des 17. Juni', 'Müllerstraße',
-            'Ærøskøbing', 'Old Town', 'Townsend', 'Downtown', 'HAxKL324', 'HAxKL3245', 'ΟΔΟΣ Αθηνάς',
-        ];
-        const pg = {
-            regex: createRegexCompiler(),          // one per "instance"
-            prepared: new Map(),                   // behavior → string[] (normalized once per behavior)
-            normalizedCount: 0,
-        };
-        const pgBehavior = () => document.querySelector('input[name="pg-behavior"]:checked').value;
-        function preparedValues(behavior) {
-            if (!pg.prepared.has(behavior)) {
-                pg.prepared.set(behavior, PLACES.map((p) => normalizeSearchText(p, behavior)));
-                pg.normalizedCount += PLACES.length;
-            }
-            return pg.prepared.get(behavior);
-        }
-        function renderPlayground() {
-            const behavior = pgBehavior();
-            const match = $('pg-match').value;
-            const term = prepareSearchTerm($('pg-term').value, { behavior, match, regex: pg.regex });
-            const prepared = preparedValues(behavior);
-            const showMisses = $('pg-show-misses').checked;
-            let count = 0;
-            $('pg-results').innerHTML = PLACES.map((label, i) => {
-                const hit = matchesSearchTerm(term, match, prepared[i], label);
-                if (hit) count++;
-                if (!hit && !showMisses) return '';
-                const r = findHighlightRanges(label, term, { behavior, match });
-                const html = hit ? wrapRanges(r.text, r.ranges) : escapeHtml(label);
-                return `<li class="${hit ? '' : 'is-miss'}">${html}<small>${escapeHtml(prepared[i])}</small></li>`;
-            }).join('');
-            $('pg-count').textContent = `${count} / ${PLACES.length}`;
-            $('pg-normalized').textContent = pg.normalizedCount;
-            $('pg-active').textContent = describe(term);
-        }
-        $('pg-term').addEventListener('input', renderPlayground);
-        $('pg-match').addEventListener('change', () => { pg.regex.reset(); renderPlayground(); });
-        $('pg-show-misses').addEventListener('change', renderPlayground);
-        document.querySelectorAll('input[name="pg-behavior"]').forEach((r) => r.addEventListener('change', renderPlayground));
-        renderPlayground();
-
-        // ---------------------------------------------------------------
-        // SE02 · normalizeSearchText
-        // ---------------------------------------------------------------
-        const NZ_SAMPLES = ['Český Krumlov', 'Łódź', 'Straße', 'Ærøskøbing', 'ΟΔΟΣ', NFD_ZLIN, 'Zlín', 'İstanbul'];
-        function renderNormalize() {
-            const extra = $('nz-input').value;
-            const rows = extra ? [extra, ...NZ_SAMPLES] : NZ_SAMPLES;
-            $('nz-rows').innerHTML = rows.map((s) => {
-                const cells = ['normalized', 'case-insensitive', 'exact']
-                    .map((b) => `<td class="mono">${escapeHtml(normalizeSearchText(s, b))}</td>`).join('');
-                return `<tr><td>${escapeHtml(s)} <small class="muted mono">(${s.length} units)</small></td>${cells}</tr>`;
-            }).join('');
-        }
-        $('nz-input').addEventListener('input', renderNormalize);
-        renderNormalize();
-
-        // ---------------------------------------------------------------
-        // SE03 · Match modes
-        // ---------------------------------------------------------------
-        const MM_VALUES = ['Old Town', 'Townsend', 'Downtown', 'Town', 'HA-324/56', 'HA324'];
-        const MM_MODES = ['contains', 'equals', 'starts-with', 'word-starts-with', 'ends-with', 'word-ends-with'];
-        $('mm-head').innerHTML = `<tr><th>value</th>${MM_MODES.map((m) => `<th><code>${m}</code></th>`).join('')}</tr>`;
-        function renderMatchModes() {
-            const behavior = 'normalized';
-            const regex = createRegexCompiler();
-            $('mm-rows').innerHTML = MM_VALUES.map((value) => {
-                const prepared = normalizeSearchText(value, behavior);
-                const cells = MM_MODES.map((match) => {
-                    const term = prepareSearchTerm($('mm-term').value, { behavior, match, regex });
-                    if (term.kind === 'none') return '<td class="muted">—</td>';
-                    if (!matchesSearchTerm(term, match, prepared, value)) return '<td class="muted">✗</td>';
-                    const r = findHighlightRanges(value, term, { behavior, match });
-                    return `<td class="is-highlight">${wrapRanges(r.text, r.ranges)}</td>`;
-                }).join('');
-                return `<tr><td class="mono">${escapeHtml(value)}</td>${cells}</tr>`;
-            }).join('');
-        }
-        $('mm-term').addEventListener('input', renderMatchModes);
-        renderMatchModes();
-
-        // ---------------------------------------------------------------
-        // SE04 · Highlight { text, ranges } + escape
-        // ---------------------------------------------------------------
-        {
-            const opts = { behavior: 'normalized', match: 'contains' };
-            const term = prepareSearchTerm('zli', { ...opts, regex: createRegexCompiler() });
-            const r = findHighlightRanges(NFD_ZLIN, term, opts);
-            // Spell out combining marks so the decomposition is visible.
-            const units = (s) => s.replace(/\p{M}/gu, (ch) => `[U+${ch.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}]`);
-            const spaced = (s) => [...units(s).matchAll(/\[U\+[0-9A-F]+\]|./g)].map((m) => m[0]).join(' · ');
-            $('hl-input').textContent = `${spaced(NFD_ZLIN)}  (${NFD_ZLIN.length} units)`;
-            $('hl-text').textContent = `${spaced(r.text)}  (${r.text.length} units, NFC)`;
-            $('hl-ranges').textContent = JSON.stringify(r.ranges);
-            const right = wrapRanges(r.text, r.ranges);
-            const wrong = wrapRanges(NFD_ZLIN, r.ranges);
-            // Show the markup too — the browser re-attaches the stray accent visually, so the
-            // rendered output alone hides the bug.
-            $('hl-right').innerHTML = `${right} <small class="muted mono">${escapeHtml(units(right))}</small>`;
-            $('hl-wrong').innerHTML = `${wrong} <small class="muted mono">${escapeHtml(units(wrong))}</small>`
-                + ' <small class="muted mono">— <code>í</code> is split: the accent lands after <code>&lt;/mark&gt;</code></small>';
-        }
-        function renderEscape() {
-            const label = 'R&D <b>Brno</b>';
-            const opts = { behavior: 'normalized', match: 'contains' };
-            const term = prepareSearchTerm('brno', { ...opts, regex: createRegexCompiler() });
-            let html;
-            if (document.querySelector('input[name="hl-mode"]:checked').value === 'html') {
-                // Trusted HTML: the <b> stays a tag, only the text between tags is marked.
-                // (As HTML, "R&D" is a bare & — fine; a real entity like &amp; would count as one character.)
-                html = highlightHtml(label, term, opts);
-            } else {
-                // Plain text: every slice is escaped (escape defaults to escapeHtml).
-                const r = findHighlightRanges(label, term, opts);
-                html = wrapRanges(r.text, r.ranges);
-            }
-            $('hl-escaped').innerHTML = html;
-            $('hl-escaped-src').textContent = html;
-        }
-        document.querySelectorAll('input[name="hl-mode"]').forEach((r) => r.addEventListener('change', renderEscape));
-        renderEscape();
-
-        // ---------------------------------------------------------------
-        // SE05 · getSearchTermCallback
-        // ---------------------------------------------------------------
-        const PARTS = ['HA-324/56', 'HA 324-56', 'HA32456', 'ha.324.56', 'HA-324/57', 'HB-324/56', 'XHA-324/56-B'];
-        const pnRegex = createRegexCompiler();
-        // consumer's callback — one context object
-        const partPrepare = ({ term }) => {
-            const parts = term.split(/[^a-z0-9]+/i).filter(Boolean);
-            return parts.length ? new RegExp(parts.join('[^a-z0-9]*'), 'i') : null;
-        };
-        function renderParts() {
-            const behavior = 'normalized', match = 'contains';
-            const cb = $('pn-prepare').checked ? partPrepare : null;
-            // component side: bind the context for built-in search
-            const term = prepareSearchTerm($('pn-term').value, {
-                behavior, match, regex: pnRegex,
-                getSearchTermCallback: cb ? (t) => cb({ term: t, target: 'internal', behavior, match }) : undefined,
-            });
-            $('pn-active').textContent = describe(term);
-            $('pn-results').innerHTML = PARTS.map((p) => {
-                const hit = matchesSearchTerm(term, match, () => normalizeSearchText(p, behavior), p);
-                const r = findHighlightRanges(p, term, { behavior, match });
-                return `<li class="${hit ? '' : 'is-miss'}">${hit ? wrapRanges(r.text, r.ranges) : escapeHtml(p)}</li>`;
-            }).join('');
-        }
-        $('pn-term').addEventListener('input', renderParts);
-        $('pn-prepare').addEventListener('change', renderParts);
-        renderParts();
-
-        // ---------------------------------------------------------------
-        // SE06 · searchCallback context — a minimal "component" + consumer
-        // ---------------------------------------------------------------
-        const CITY_SETS = [
-            [
-                { city: 'Praha', zip: '110 00' }, { city: 'Brno', zip: '602 00' }, { city: 'Český Krumlov', zip: '381 01' },
-                { city: 'Plzeň', zip: '301 00' }, { city: 'Karlovy Vary', zip: '360 01' }, { city: 'Cheb', zip: '350 02' },
-                { city: 'Sokolov', zip: '356 01' }, { city: 'Mariánské Lázně', zip: '353 01' }, { city: 'Ostrov', zip: '363 01' },
-            ],
-            [
-                { city: 'Kraków', zip: '30-001' }, { city: 'Łódź', zip: '90-001' }, { city: 'Gdańsk', zip: '80-001' },
-                { city: 'Wrocław', zip: '50-001' }, { city: 'Poznań', zip: '60-001' }, { city: 'Szczecin', zip: '70-001' },
-            ],
-        ];
-        // "component" state
-        const comp = { items: CITY_SETS[0], set: 0, entries: null, builtCount: 0, controller: null };
-        const getSearchValueCallback = (c) => ({ title: normalizeSearchText(c.city), zip: c.zip.replace(/[\s-]/g, '') });
-        const getSearchTermCallback = ({ term }) => ({ text: normalizeSearchText(term.trim()), zip: term.replace(/[\s-]/g, '') });
-        function makeContext(term, signal) {
-            return {
-                term,
-                signal,
-                get entries() {
-                    if (!comp.entries) {
-                        comp.entries = Object.freeze(comp.items.map((data) => Object.freeze({ data, searchValue: getSearchValueCallback(data) })));
-                        comp.builtCount++;
-                    }
-                    return comp.entries;
-                },
-            };
-        }
-        // consumer state — a toy "engine" indexed per entries identity
-        const consumer = { indexedFor: null, index: null, indexCount: 0 };
-        async function searchCallback({ term, entries }) {
-            if (entries !== consumer.indexedFor) {
-                consumer.index = entries.map((e) => ({ data: e.data, ...e.searchValue }));
-                consumer.indexedFor = entries;
-                consumer.indexCount++;
-            }
-            return consumer.index
-                .filter((r) => (term.zip && /\d/.test(term.zip) && r.zip.startsWith(term.zip))
-                    || (term.text && r.title.includes(term.text)))
-                .map((r) => r.data);
-        }
-        async function runCallback() {
-            comp.controller?.abort();
-            comp.controller = new AbortController();
-            const typed = $('cb-term').value;
-            let results = comp.items;
-            if (typed.trim()) {
-                const term = getSearchTermCallback({ term: typed, target: 'callback', behavior: 'normalized', match: 'contains' });
-                $('cb-searchterm').textContent = JSON.stringify(term);
-                results = await searchCallback(makeContext(term, comp.controller.signal));
-            } else {
-                $('cb-searchterm').textContent = '—';
-            }
-            $('cb-built').textContent = comp.builtCount;
-            $('cb-indexed').textContent = consumer.indexCount;
-            $('cb-results').innerHTML = results.map((c) =>
-                `<li>${escapeHtml(c.city)}<small>${escapeHtml(c.zip)}</small></li>`).join('');
-        }
-        $('cb-term').addEventListener('input', runCallback);
-        $('cb-replace').addEventListener('click', () => {
-            comp.set = (comp.set + 1) % CITY_SETS.length;
-            comp.items = CITY_SETS[comp.set];
-            comp.entries = null; // items changed → entries invalidated (new identity on next access)
-            runCallback();
-        });
-        runCallback();
-
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('search');
     </script>
