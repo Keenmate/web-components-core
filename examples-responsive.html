@@ -4,6 +4,8 @@
 <style>
     core-demo-rs-map, core-demo-rs-layers, core-demo-rs-callback { max-width: 26rem; }
 </style>
+<!-- The demo web components (register the core-demo-rs-* tags) — first, so the demos' scripts find them defined. -->
+<script type="module" src="examples-responsive-card.ts"></script>
 
         <!-- ============================================================= -->
         <!-- RS01 · Environment snapshot                                   -->
@@ -27,54 +29,131 @@
                 a category flips: breakpoint, orientation, pointer / hover, device class) and <code>observeViewport</code>
                 (<strong>continuous</strong> — raw size changes, throttled to about one call per 30&nbsp;ms). Drag the
                 window edge: the continuous counter runs, the discrete one moves only when you cross a line.
+                <code>window.components.os</code> replaces the OS detection the same way (RS09).
             </p>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Breakpoint lines — <code>window.components.breakpoints</code> (global, affects every section)</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="rs01-reset">Back to tokens / defaults</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label>mobile ≤ <input type="number" id="rs01-mobile"> px</label>
+                        <label>tablet ≤ <input type="number" id="rs01-tablet"> px</label>
+                        <span id="rs01-tokens" class="muted"></span>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="rs01-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="grid" style="--grid-min: 16rem; --grid-gap: 1rem">
                     <div class="output">
                         <div class="output-label">Live snapshot</div>
-                        <pre id="env-out"></pre>
+                        <pre id="rs01-snapshot"></pre>
                     </div>
                     <div>
                         <div class="output">
                             <div class="output-label">Channels</div>
-                            <pre>observeEnvironment (discrete): <span class="pill" id="disc-count">0</span><br>observeViewport (continuous): <span class="pill" id="cont-count">0</span></pre>
+                            <pre>observeEnvironment (discrete): <span class="pill" id="rs01-discrete-count">0</span><br>observeViewport (continuous): <span class="pill" id="rs01-continuous-count">0</span></pre>
                         </div>
-                        <div class="output">
-                            <div class="output-label">Discrete-channel log</div>
-                            <pre class="log-panel" data-empty="(nothing yet)" id="disc-log"></pre>
-                        </div>
+                        <div class="log-panel" id="rs01-log" data-empty="Discrete-channel events show here — cross a breakpoint line"></div>
                     </div>
                 </div>
-                <label class="demo-label mt-1">Breakpoint lines (<code>window.components.breakpoints</code> — global, affects every section)</label>
-                <div class="controls">
-                    <label>mobile ≤ <input type="number" id="bp-mobile"> px</label>
-                    <label>tablet ≤ <input type="number" id="bp-tablet"> px</label>
-                    <button id="bp-apply">Apply</button>
-                    <button id="bp-reset">Reset to tokens / defaults</button>
-                    <span id="bp-tokens" class="muted"></span>
-                </div>
                 <label class="demo-label mt-1">Same rules, simulated snapshots <span class="pill pill--warn">demo helper</span></label>
-                <table class="table-full table-bordered" id="sim-table">
+                <table class="table-full table-bordered" id="rs01-simulated">
                     <thead><tr><th>Device</th><th>Viewport</th><th>isTouchPrimary</th><th>classifyDevice</th><th>breakpoint</th></tr></thead>
                     <tbody></tbody>
                 </table>
-                <div class="note">
-                    <div class="note-title">The iPad-portrait case</div>
-                    An iPad in portrait is 768 × 1024 and touch-primary: its short side (768) is ≥ 600, so it is a
-                    <code>tablet</code> — but 768 is inside the <code>mobile</code> width bucket. That is why responsive
-                    maps have two axes (RS03) and why <code>deviceClass</code>, not width, is the axis to key mobile/tablet UX on.
-                    A desktop window narrowed to 700 px is the opposite: <code>desktop</code> device, <code>mobile</code> bucket.
-                </div>
+                <script type="module" data-kmwc-show>
+                    import { classifyDevice, getEnvironment, observeEnvironment, observeViewport, TABLET_MIN_SHORT_SIDE } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { SIMULATED_DEVICES, getSimulatedEnvironment } from './examples-data/simulated-devices.js';
+
+                    const mobileInput = document.getElementById('rs01-mobile');
+                    const tabletInput = document.getElementById('rs01-tablet');
+                    const log = document.getElementById('rs01-log');
+
+                    // The lines the demo knows about (core doesn't expose them): the tokens if the page
+                    // defines them, else the defaults.
+                    const readToken = (name) => {
+                        const value = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));
+                        return Number.isFinite(value) ? value : null;
+                    };
+                    const tokenMobile = readToken('--base-breakpoint-mobile');
+                    const tokenTablet = readToken('--base-breakpoint-tablet');
+                    document.getElementById('rs01-tokens').textContent =
+                        `tokens: --base-breakpoint-mobile ${tokenMobile ?? '(unset)'}, --base-breakpoint-tablet ${tokenTablet ?? '(unset)'}`;
+                    let lines = { mobile: tokenMobile ?? 768, tablet: tokenTablet ?? 1024 };
+
+                    const showSnapshot = (env = getEnvironment()) => {
+                        const shortSide = Math.min(env.viewportWidth, env.screenShortSide ?? env.viewportHeight);
+                        document.getElementById('rs01-snapshot').textContent = [
+                            `classifyDevice: ${classifyDevice(env)}`,
+                            `breakpoint: ${env.breakpoint}`,
+                            `viewport: ${env.viewportWidth} × ${env.viewportHeight}`,
+                            `isTouchPrimary: ${env.isTouchPrimary}`,
+                            `pointer: ${env.pointer} · canHover: ${env.canHover} · hasCoarsePointer: ${env.hasCoarsePointer}`,
+                            `orientation: ${env.orientation}`,
+                            `os: ${env.os} (UA hint) · isApple: ${env.isApple} · isAndroid: ${env.isAndroid}`,
+                            `screenShortSide: ${env.screenShortSide ?? '(none)'}`,
+                            `short side min(${env.viewportWidth}, ${env.screenShortSide ?? env.viewportHeight}) = ${shortSide} vs TABLET_MIN_SHORT_SIDE ${TABLET_MIN_SHORT_SIDE}`,
+                        ].join('\n');
+                    };
+                    const showSimulated = () => {
+                        document.querySelector('#rs01-simulated tbody').innerHTML = SIMULATED_DEVICES.map((device) => {
+                            const env = getSimulatedEnvironment(device, lines);
+                            return `<tr><td>${device.name}</td><td>${device.width} × ${device.height}</td><td>${env.isTouchPrimary}</td>`
+                                + `<td><code>${classifyDevice(env)}</code></td><td><code>${env.breakpoint}</code></td></tr>`;
+                        }).join('');
+                    };
+
+                    let discreteCount = 0;
+                    let continuousCount = 0;
+                    observeEnvironment((env) => {
+                        document.getElementById('rs01-discrete-count').textContent = String(++discreteCount);
+                        appendLogLine(log, {
+                            name: `${classifyDevice(env)} · ${env.breakpoint}`,
+                            detail: `${env.orientation} · pointer ${env.pointer} · ${env.viewportWidth}×${env.viewportHeight}`,
+                        });
+                        showSnapshot(env);
+                    }, { shouldFireImmediately: false });
+                    observeViewport((env) => {
+                        document.getElementById('rs01-continuous-count').textContent = String(++continuousCount);
+                        showSnapshot(env);
+                    }, { shouldFireImmediately: false });
+
+                    const setLines = (next) => {
+                        lines = next;
+                        mobileInput.value = lines.mobile;
+                        tabletInput.value = lines.tablet;
+                        window.components.breakpoints = { mobile: lines.mobile, tablet: lines.tablet, desktop: Infinity };
+                        showSnapshot();
+                        showSimulated();
+                    };
+                    mobileInput.value = lines.mobile;
+                    tabletInput.value = lines.tablet;
+                    for (const input of [mobileInput, tabletInput]) {
+                        input.addEventListener('change', () => setLines({ mobile: Number(mobileInput.value), tablet: Number(tabletInput.value) }));
+                    }
+                    document.getElementById('rs01-reset').addEventListener('click', () => {
+                        setLines({ mobile: tokenMobile ?? 768, tablet: tokenTablet ?? 1024 });
+                        window.components.breakpoints = null; // back to the tokens / defaults
+                    });
+                    showSnapshot();
+                    showSimulated();
+                </script>
+            </kmwc-demo>
+            <div class="note">
+                <div class="note-title">The iPad-portrait case</div>
+                An iPad in portrait is 768 × 1024 and touch-primary: its short side (768) is ≥ 600, so it is a
+                <code>tablet</code> — but 768 is inside the <code>mobile</code> width bucket. That is why responsive
+                maps have two axes (RS03) and why <code>deviceClass</code>, not width, is the axis to key mobile/tablet UX on.
+                A desktop window narrowed to 700 px is the opposite: <code>desktop</code> device, <code>mobile</code> bucket.
             </div>
-            <div class="code-block" data-language="js"><pre><code>import { getEnvironment, observeEnvironment, observeViewport, classifyDevice } from '@keenmate/web-components-core';
-
-const env = getEnvironment();          // { pointer, canHover, isTouchPrimary, orientation, viewportWidth, screenShortSide, breakpoint, os, … }
-classifyDevice(env);                   // 'mobile' | 'tablet' | 'desktop'
-
-const offDiscrete   = observeEnvironment((env) =&gt; …, { shouldFireImmediately: false }); // category flips only
-const offContinuous = observeViewport((env) =&gt; …,    { shouldFireImmediately: false }); // every size change, ≈30 ms throttle
-window.components.breakpoints = { mobile: 640, tablet: 1100, desktop: Infinity };        // global, beats the tokens (null = back to them)
-window.components.os = 'windows';                                                        // instead of detection ('auto' = detect)</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -88,23 +167,45 @@ window.components.os = 'windows';                                               
                 classifies the device and looks the class up in <code>map</code>, falling back per class to
                 <code>DEFAULT_PRESENTATION_MAP</code> (<code>mobile → fullscreen</code>, <code>tablet</code> /
                 <code>desktop → floating</code>). List only the classes you change. It is a pure function — the table
-                runs it against the live snapshot and four simulated ones.
+                runs it against the live snapshot and the simulated ones.
             </p>
-            <div class="controls">
-                <label>mode
-                    <select id="rp-mode">
-                        <option>auto</option><option>floating</option><option>modal</option><option>fullscreen</option>
-                    </select>
-                </label>
-                <label>map.mobile <select class="rp-map" data-cls="mobile"><option value="">(default)</option><option>floating</option><option>modal</option><option>fullscreen</option></select></label>
-                <label>map.tablet <select class="rp-map" data-cls="tablet"><option value="">(default)</option><option>floating</option><option selected>modal</option><option>fullscreen</option></select></label>
-                <label>map.desktop <select class="rp-map" data-cls="desktop"><option value="">(default)</option><option>floating</option><option>modal</option><option>fullscreen</option></select></label>
-            </div>
-            <div class="output"><pre id="rp-call"></pre></div>
-            <table class="table-full table-bordered" id="rp-table">
-                <thead><tr><th>Environment</th><th>classifyDevice</th><th>resolvePresentation</th></tr></thead>
-                <tbody></tbody>
-            </table>
+            <kmwc-demo>
+                <div class="controls">
+                    <label><code>mode</code>
+                        <select id="rs02-mode">
+                            <option>auto</option><option>floating</option><option>modal</option><option>fullscreen</option>
+                        </select>
+                    </label>
+                    <label><code>map.mobile</code> <select id="rs02-map-mobile" data-device-class="mobile"><option value="">(default)</option><option>floating</option><option>modal</option><option>fullscreen</option></select></label>
+                    <label><code>map.tablet</code> <select id="rs02-map-tablet" data-device-class="tablet"><option value="">(default)</option><option>floating</option><option selected>modal</option><option>fullscreen</option></select></label>
+                    <label><code>map.desktop</code> <select id="rs02-map-desktop" data-device-class="desktop"><option value="">(default)</option><option>floating</option><option>modal</option><option>fullscreen</option></select></label>
+                </div>
+                <div class="output"><pre id="rs02-call"></pre></div>
+                <table class="table-full table-bordered" id="rs02-table">
+                    <thead><tr><th>Environment</th><th>classifyDevice</th><th>resolvePresentation</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <script type="module" data-kmwc-show>
+                    import { classifyDevice, getEnvironment, observeEnvironment, observeViewport, resolvePresentation } from '@keenmate/web-components-core';
+                    import { SIMULATED_DEVICES, getSimulatedEnvironment } from './examples-data/simulated-devices.js';
+
+                    const mapSelects = [...document.querySelectorAll('[data-device-class]')];
+
+                    const showPresentations = () => {
+                        const mode = document.getElementById('rs02-mode').value;
+                        // List only the classes you change; the rest fall back to DEFAULT_PRESENTATION_MAP.
+                        const map = Object.fromEntries(mapSelects.filter((select) => select.value).map((select) => [select.dataset.deviceClass, select.value]));
+                        document.getElementById('rs02-call').textContent = `resolvePresentation('${mode}', env, ${JSON.stringify(map)})`;
+                        const rows = [['Live (this window)', getEnvironment()], ...SIMULATED_DEVICES.map((device) => [device.name, getSimulatedEnvironment(device)])];
+                        document.querySelector('#rs02-table tbody').innerHTML = rows.map(([name, env]) =>
+                            `<tr><td>${name}</td><td><code>${classifyDevice(env)}</code></td><td><code>${resolvePresentation(mode, env, map)}</code></td></tr>`).join('');
+                    };
+                    for (const select of [document.getElementById('rs02-mode'), ...mapSelects]) select.addEventListener('change', showPresentations);
+                    observeEnvironment(showPresentations);
+                    observeViewport(showPresentations, { shouldFireImmediately: false });
+                </script>
+            </kmwc-demo>
+            <p>In a component, on every environment change:</p>
             <div class="code-block" data-language="ts"><pre><code>import { resolvePresentation, DEFAULT_PRESENTATION_MAP } from '@keenmate/web-components-core';
 
 // setPresentation() / this.presentation are the component's own (not BlissElement API).
@@ -123,54 +224,92 @@ protected override environmentChanged(env) {
                 <code>&lt;core-demo-rs-map&gt;</code> is a real <code>BlissElement</code> with three inputs
                 (<code>layout</code> is <code>on: 'reinit'</code>, the others <code>on: 'update'</code>). Its instance map
                 (the JSON <code>responsive</code> attribute) has both axes. Within one map the
-                <strong>breakpoint entry applies first and the device entry over it — device wins</strong> on the same key.
+                <strong>breakpoint entry applies first and the device entry over it — device wins</strong> on the same key:
+                an iPad in portrait (device <code>tablet</code>, breakpoint <code>mobile</code>) gets
+                <code>breakpoint.mobile</code>, then <code>device.tablet</code> over it → <code>grid</code>, 2 columns, <code>modal</code>.
                 <code>this.config</code> and the getters report the <strong>effective</strong> config; a callback's
                 <code>ctx.config</code> is the <strong>base</strong> (defaults + attributes + properties). An instance map
                 beats the element's own attributes, so set a base <code>columns</code> below: on a wide desktop (no
                 <code>desktop</code> entry) the base shows through; narrow the window under 768&nbsp;px and the map takes
                 over again — a key a rule stops returning goes back to its base value.
             </p>
-            <div class="grid" style="--grid-min: 16rem; --grid-gap: 1rem">
-                <div class="demo-area">
-                    <core-demo-rs-map id="rs-map" responsive='{"breakpoint":{"mobile":{"layout":"stack","columns":1},"tablet":{"columns":2}},"device":{"tablet":{"layout":"grid","columns":2,"presentation":"modal"},"mobile":{"presentation":"fullscreen"}}}'></core-demo-rs-map>
-                </div>
-                <div>
-                    <div class="form-group">
-                        <label class="demo-label" for="map-json">Instance map (<code>responsive</code> attribute)</label>
-                        <textarea class="mono" id="map-json" rows="7"></textarea>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Instance map (<code>responsive</code> attribute)</h3>
                     </div>
+                    <textarea class="mono" id="rs03-json" rows="7" aria-label="Instance map JSON"></textarea>
                     <div class="controls">
-                        <button id="map-apply">Apply map</button>
-                        <button id="map-clear">Remove attribute</button>
-                        <label>base <code>columns</code> attr
-                            <select id="map-cols"><option value="">(none)</option><option>1</option><option>2</option><option>4</option><option>5</option><option>6</option></select>
+                        <button type="button" id="rs03-apply">Apply map</button>
+                        <button type="button" id="rs03-remove">Remove attribute</button>
+                        <label>base <code>columns</code> attribute
+                            <select id="rs03-columns" data-kmwc-attribute="rs03-map:columns"><option value="">(none)</option><option>1</option><option>2</option><option>4</option><option>5</option><option>6</option></select>
                         </label>
                     </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="rs03-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <table class="table-full table-bordered" id="map-table">
-                <thead><tr><th>key</th><th>base (<code>ctx.config</code>)</th><th>effective (<code>el[key]</code>)</th><th>attribute</th></tr></thead>
-                <tbody></tbody>
-            </table>
-            <div class="output"><pre id="map-env"></pre></div>
-            <div class="output">
-                <div class="output-label">Hook log (<code>config-applied</code> events)</div>
-                <pre class="log-panel" data-empty="(nothing yet)" id="map-log"></pre>
-            </div>
-            <p class="muted">
-                The <em>base</em> column is read by a probe <code>el.responsiveCallback</code> that only records
-                <code>ctx.config</code> and returns <code>undefined</code> (= nothing to add) — so it changes no value.
-            </p>
-            <div class="code-block" data-language="html"><pre><code>&lt;core-demo-rs-map responsive='{
-  "breakpoint": { "mobile": { "layout": "stack", "columns": 1 }, "tablet": { "columns": 2 } },
-  "device":     { "tablet": { "layout": "grid", "columns": 2, "presentation": "modal" },
-                  "mobile": { "presentation": "fullscreen" } }
-}'&gt;&lt;/core-demo-rs-map&gt;
+                <core-demo-rs-map id="rs03-map" responsive='{"breakpoint":{"mobile":{"layout":"stack","columns":1},"tablet":{"columns":2}},"device":{"tablet":{"layout":"grid","columns":2,"presentation":"modal"},"mobile":{"presentation":"fullscreen"}}}'></core-demo-rs-map>
+                <table class="table-full table-bordered mt-1" id="rs03-table">
+                    <thead><tr><th>key</th><th>base (<code>ctx.config</code>)</th><th>effective (<code>el[key]</code>)</th><th>attribute</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <div class="output"><pre id="rs03-environment"></pre></div>
+                <div class="log-panel" id="rs03-log" data-empty="Hook calls (config-applied events) show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { classifyDevice, getEnvironment, observeEnvironment } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
 
-// iPad portrait → deviceClass 'tablet', breakpoint 'mobile':
-//   breakpoint.mobile → { layout: 'stack', columns: 1 }, then device.tablet over it
-//   → effective { layout: 'grid', columns: 2, presentation: 'modal' }
-el.responsiveCallback = (ctx) =&gt; { show(ctx.config); return undefined; };  // the base, no override</code></pre></div>
+                    const card = document.getElementById('rs03-map');
+                    const json = document.getElementById('rs03-json');
+                    const log = document.getElementById('rs03-log');
+                    const KEYS = ['layout', 'columns', 'presentation'];
+                    const format = (value) => (value === undefined ? '—' : JSON.stringify(value));
+                    let base = {};
+
+                    const showConfig = () => {
+                        const env = getEnvironment();
+                        document.querySelector('#rs03-table tbody').innerHTML = KEYS.map((key) =>
+                            `<tr><td><code>${key}</code></td><td>${format(base[key])}</td>`
+                            + `<td>${format(card[key])}</td><td>${format(card.getAttribute(key) ?? undefined)}</td></tr>`).join('');
+                        document.getElementById('rs03-environment').textContent =
+                            `deviceClass ${classifyDevice(env)} · breakpoint ${env.breakpoint} · ${env.viewportWidth}px`;
+                    };
+
+                    // A probe callback: records the BASE config and adds nothing (undefined), so it changes no value.
+                    card.responsiveCallback = (ctx) => {
+                        base = ctx.config;
+                        setTimeout(showConfig);
+                        return undefined;
+                    };
+                    card.addEventListener('config-applied', ({ detail }) => {
+                        const name = detail.kind === 'update' ? 'update()'
+                            : card.reinitCount === 1 ? 'reinit() — first build' : 'reinit() — layout changed, full rebuild';
+                        appendLogLine(log, { name, detail: detail.partial ?? undefined });
+                        showConfig();
+                    });
+                    observeEnvironment(showConfig, { shouldFireImmediately: false });
+
+                    json.value = JSON.stringify(JSON.parse(card.getAttribute('responsive')), null, 2);
+                    document.getElementById('rs03-apply').addEventListener('click', () => {
+                        try {
+                            card.setAttribute('responsive', JSON.stringify(JSON.parse(json.value)));
+                        } catch {
+                            appendLogLine(log, { name: 'invalid JSON', detail: 'not applied', variant: 'danger' });
+                        }
+                        setTimeout(showConfig);
+                    });
+                    document.getElementById('rs03-remove').addEventListener('click', () => {
+                        card.removeAttribute('responsive');
+                        setTimeout(showConfig);
+                    });
+                    document.getElementById('rs03-columns').addEventListener('change', () => setTimeout(showConfig));
+                    setTimeout(showConfig);
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -184,43 +323,148 @@ el.responsiveCallback = (ctx) =&gt; { show(ctx.config); return undefined; };  //
                 An instance rule returning <code>null</code> means “ignore every page rule” (the instance's own values
                 still apply). Overrides <strong>never reflect</strong> — watch the attribute column. Untick a layer and
                 the key falls back to the next one, or the base. Every map below lists all device classes, so it
-                applies at any size.
+                applies at any size. The “which layer won” column is computed by this page (a re-statement of the
+                documented precedence), not by core; the last column checks it against the value the element reports.
             </p>
-            <div class="grid" style="--grid-min: 16rem; --grid-gap: 1rem">
-                <div class="check-list" id="layers">
-                    <label><span class="pill">1</span><input type="checkbox" id="l-global-map"> <span><code>window.components.responsive</code> → accent amber, density compact, label, badge</span></label>
-                    <label><span class="pill">2</span><input type="checkbox" id="l-global-cb"> <span><code>window.components.responsiveCallback</code> → accent teal, label</span></label>
-                    <label><span class="pill">3</span><input type="checkbox" id="l-tag-map"> <span><code>window.components['core-demo-rs-layers'].responsive</code> → density spacious, label</span></label>
-                    <label><span class="pill">4</span><input type="checkbox" id="l-tag-cb"> <span><code>…['core-demo-rs-layers'].responsiveCallback</code> → label</span></label>
-                    <label><span class="pill">5</span><input type="checkbox" id="l-attr"> <span>instance attribute <code>accent="rose"</code> (explicit)</span></label>
-                    <label><span class="pill">6</span><input type="checkbox" id="l-inst-map"> <span>instance <code>responsive</code> JSON attribute → label</span></label>
-                    <div><span class="pill">7</span> instance <code>el.responsiveCallback</code>:
-                        <label><input type="radio" name="l-inst-cb" value="off" checked> off</label>
-                        <label><input type="radio" name="l-inst-cb" value="partial"> → badge</label>
-                        <label><input type="radio" name="l-inst-cb" value="null"> → <code>null</code> (opt out)</label>
+            <kmwc-demo>
+                <div class="control-panel" id="rs04-layers">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Rule layers</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="rs04-all">All on</button>
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
                     </div>
-                    <div class="controls">
-                        <button id="l-all">All on</button>
-                        <button id="l-reset">Reset all layers</button>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend>Page-wide (global)</legend>
+                            <label><input type="checkbox" id="rs04-global-map"> 1 · <code>window.components.responsive</code> → accent amber, density compact, label, badge</label>
+                            <label><input type="checkbox" id="rs04-global-callback"> 2 · <code>window.components.responsiveCallback</code> → accent teal, label</label>
+                            <label><input type="checkbox" id="rs04-tag-map"> 3 · <code>window.components['core-demo-rs-layers'].responsive</code> → density spacious, label</label>
+                            <label><input type="checkbox" id="rs04-tag-callback"> 4 · <code>…['core-demo-rs-layers'].responsiveCallback</code> → label</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>The instance</legend>
+                            <label><input type="checkbox" id="rs04-attribute"> 5 · attribute <code>accent="rose"</code> (explicit)</label>
+                            <label><input type="checkbox" id="rs04-instance-map"> 6 · <code>responsive</code> JSON attribute → label</label>
+                            <label><input type="radio" name="rs04-instance-callback" id="rs04-instance-callback-off" value="off" checked> 7 · <code>el.responsiveCallback</code> off</label>
+                            <label><input type="radio" name="rs04-instance-callback" id="rs04-instance-callback-partial" value="partial"> 7 · → badge</label>
+                            <label><input type="radio" name="rs04-instance-callback" id="rs04-instance-callback-null" value="null"> 7 · → <code>null</code> (opt out)</label>
+                        </fieldset>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="rs04-log">Clear log</button>
+                        </div>
                     </div>
                 </div>
-                <div class="demo-area">
-                    <core-demo-rs-layers id="rs-layers"></core-demo-rs-layers>
+                <core-demo-rs-layers id="rs04-card"></core-demo-rs-layers>
+                <table class="table-full table-bordered mt-1" id="rs04-table">
+                    <thead><tr><th>key</th><th>effective (<code>el[key]</code>)</th><th>attribute</th><th>which layer won <span class="pill pill--warn">demo helper</span></th><th>helper = actual</th></tr></thead>
+                    <tbody></tbody>
+                </table>
+                <div class="log-panel" id="rs04-log" data-empty="Hook calls show here"></div>
+                <div class="output">
+                    <div class="output-label">What the switches set:</div>
+                    <pre id="rs04-code"></pre>
                 </div>
-            </div>
-            <table class="table-full table-bordered" id="layers-table">
-                <thead><tr><th>key</th><th>effective (<code>el[key]</code>)</th><th>attribute</th><th>which layer won <span class="pill pill--warn">demo helper</span></th><th>helper = actual</th></tr></thead>
-                <tbody></tbody>
-            </table>
-            <div class="output">
-                <div class="output-label">Hook log</div>
-                <pre class="log-panel" data-empty="(nothing yet)" id="layers-log"></pre>
-            </div>
-            <p class="muted">
-                The “which layer won” column is computed by this page (a re-statement of the documented precedence), not
-                by core; the last column checks it against the value the element actually reports.
-            </p>
-            <div class="code-block"><pre id="layers-code"></pre></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const TAG = 'core-demo-rs-layers';
+                    const card = document.getElementById('rs04-card');
+                    const log = document.getElementById('rs04-log');
+                    const KEYS = ['accent', 'density', 'label', 'badge'];
+                    const DEFAULTS = { accent: 'slate', density: 'comfortable', label: 'base', badge: 'none' };
+                    const LAYERS = {
+                        globalMap: { accent: 'amber', density: 'compact', label: 'page map', badge: 'page map' },
+                        globalCallback: { accent: 'teal', label: 'page callback' },
+                        tagMap: { density: 'spacious', label: 'tag map' },
+                        tagCallback: { label: 'tag callback' },
+                        instanceMap: { label: 'instance map' },
+                        instanceCallback: { badge: 'instance callback' },
+                    };
+                    // Every device class, so the map applies at any size (the device axis is enough).
+                    const everywhere = (partial) => ({ device: { mobile: partial, tablet: partial, desktop: partial } });
+                    const isChecked = (id) => document.getElementById(id).checked;
+                    const format = (value) => (value === undefined ? '—' : JSON.stringify(value));
+
+                    const getSwitches = () => ({
+                        globalMap: isChecked('rs04-global-map'), globalCallback: isChecked('rs04-global-callback'),
+                        tagMap: isChecked('rs04-tag-map'), tagCallback: isChecked('rs04-tag-callback'),
+                        attribute: isChecked('rs04-attribute'), instanceMap: isChecked('rs04-instance-map'),
+                        instanceCallback: document.querySelector('input[name="rs04-instance-callback"]:checked').value,
+                    });
+
+                    const applyLayers = () => {
+                        const on = getSwitches();
+                        window.components.responsive = on.globalMap ? everywhere(LAYERS.globalMap) : null;
+                        window.components.responsiveCallback = on.globalCallback ? () => LAYERS.globalCallback : null;
+                        window.components[TAG].responsive = on.tagMap ? everywhere(LAYERS.tagMap) : null;
+                        window.components[TAG].responsiveCallback = on.tagCallback ? () => LAYERS.tagCallback : null;
+                        if (on.attribute) card.setAttribute('accent', 'rose'); else card.removeAttribute('accent');
+                        if (on.instanceMap) card.setAttribute('responsive', JSON.stringify(everywhere(LAYERS.instanceMap)));
+                        else card.removeAttribute('responsive');
+                        card.responsiveCallback = on.instanceCallback === 'partial' ? () => LAYERS.instanceCallback
+                            : on.instanceCallback === 'null' ? () => null : null;
+                        showCode(on);
+                        card.whenSettled().then(showLayers);
+                    };
+
+                    // DEMO HELPER — re-states the documented precedence (SPEC §6.7) to label the winner per key.
+                    const getWinner = (key, on) => {
+                        if (on.instanceCallback === 'partial' && key in LAYERS.instanceCallback) return ['instance callback', LAYERS.instanceCallback[key]];
+                        if (on.instanceMap && key in LAYERS.instanceMap) return ['instance map', LAYERS.instanceMap[key]];
+                        if (on.attribute && key === 'accent') return ['instance attribute (explicit)', 'rose'];
+                        if (on.instanceCallback !== 'null') {
+                            if (on.tagCallback && key in LAYERS.tagCallback) return ['per-tag callback', LAYERS.tagCallback[key]];
+                            if (on.tagMap && key in LAYERS.tagMap) return ['per-tag map', LAYERS.tagMap[key]];
+                            if (on.globalCallback && key in LAYERS.globalCallback) return ['page callback', LAYERS.globalCallback[key]];
+                            if (on.globalMap && key in LAYERS.globalMap) return ['page map', LAYERS.globalMap[key]];
+                        }
+                        return ['base (default)', DEFAULTS[key]];
+                    };
+                    const showLayers = () => {
+                        const on = getSwitches();
+                        document.querySelector('#rs04-table tbody').innerHTML = KEYS.map((key) => {
+                            const [layer, expected] = getWinner(key, on);
+                            const isMatch = expected === card[key];
+                            return `<tr><td><code>${key}</code></td><td>${format(card[key])}</td>`
+                                + `<td>${format(card.getAttribute(key) ?? undefined)}</td><td>${layer}</td>`
+                                + `<td><span class="pill ${isMatch ? 'pill--ok' : 'pill--err'}">${isMatch ? '✓' : `✗ expected ${format(expected)}`}</span></td></tr>`;
+                        }).join('');
+                    };
+                    const showCode = (on) => {
+                        const map = (partial) => `{ device: { mobile: ${JSON.stringify(partial)}, tablet: …, desktop: … } }`;
+                        document.getElementById('rs04-code').textContent = [
+                            `window.components.responsive = ${on.globalMap ? map(LAYERS.globalMap) : 'null'};`,
+                            `window.components.responsiveCallback = ${on.globalCallback ? `() => (${JSON.stringify(LAYERS.globalCallback)})` : 'null'};`,
+                            `window.components['${TAG}'].responsive = ${on.tagMap ? map(LAYERS.tagMap) : 'null'};`,
+                            `window.components['${TAG}'].responsiveCallback = ${on.tagCallback ? `() => (${JSON.stringify(LAYERS.tagCallback)})` : 'null'};`,
+                            on.attribute ? `el.setAttribute('accent', 'rose');          // explicit → beats every page rule` : `el.removeAttribute('accent');                // back to default + page rules`,
+                            on.instanceMap ? `el.setAttribute('responsive', '${JSON.stringify(everywhere(LAYERS.instanceMap))}');` : `el.removeAttribute('responsive');`,
+                            `el.responsiveCallback = ${on.instanceCallback === 'partial' ? `() => (${JSON.stringify(LAYERS.instanceCallback)})` : on.instanceCallback === 'null' ? '() => null;   // ignore every page rule' : 'null'};`,
+                        ].join('\n');
+                    };
+
+                    card.addEventListener('config-applied', ({ detail }) => {
+                        appendLogLine(log, { name: detail.kind === 'reinit' ? 'reinit()' : 'update()', detail: detail.partial ?? undefined });
+                        showLayers();
+                    });
+                    for (const input of document.querySelectorAll('#rs04-layers input')) input.addEventListener('change', applyLayers);
+                    document.getElementById('rs04-all').addEventListener('click', () => {
+                        for (const checkbox of document.querySelectorAll('#rs04-layers input[type="checkbox"]')) checkbox.checked = true;
+                        document.getElementById('rs04-instance-callback-partial').checked = true;
+                        applyLayers();
+                    });
+                    // Page-wide rules are GLOBAL (shared by every component on the page): clear them on page leave.
+                    window.addEventListener('pagehide', () => {
+                        window.components.responsive = null;
+                        window.components.responsiveCallback = null;
+                    });
+                    customElements.whenDefined(TAG).then(applyLayers);
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -234,26 +478,80 @@ el.responsiveCallback = (ctx) =&gt; { show(ctx.config); return undefined; };  //
                 the <strong>continuous</strong> viewport channel, so <code>env.viewportWidth &lt; 600</code> is re-checked
                 between breakpoint lines. The callback also re-runs on every flush (a base value changed) and whenever a
                 page rule changes. The result is diffed: the callback runs often, but <code>update()</code> only fires
-                when the returned values actually change.
+                when the returned values actually change. Change a width and the callback is reassigned.
             </p>
-            <div class="grid" style="--grid-min: 16rem; --grid-gap: 1rem">
-                <div class="demo-area">
-                    <core-demo-rs-callback id="rs-cb"></core-demo-rs-callback>
-                </div>
-                <div>
-                    <div class="controls">
-                        <label>compact below <input type="number" id="cb-compact" value="600"> px</label>
-                        <label>2 cols below <input type="number" id="cb-two" value="900"> px</label>
-                        <button id="cb-apply">Reassign callback</button>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title"><code>el.responsiveCallback</code></h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
                     </div>
-                    <div class="output"><pre id="cb-out"></pre></div>
+                    <div class="controls">
+                        <label>compact below <input type="number" id="rs05-compact" value="600"> px</label>
+                        <label>2 cols below <input type="number" id="rs05-two" value="900"> px</label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="rs05-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-            </div>
-            <div class="output">
-                <div class="output-label">Hook log</div>
-                <pre class="log-panel" data-empty="(nothing yet)" id="cb-log"></pre>
-            </div>
-            <div class="code-block"><pre id="cb-code"></pre></div>
+                <core-demo-rs-callback id="rs05-card"></core-demo-rs-callback>
+                <div class="output mt-1"><pre id="rs05-state"></pre></div>
+                <div class="log-panel" id="rs05-log" data-empty="Hook calls show here — resize the window"></div>
+                <div class="output">
+                    <div class="output-label">The callback assigned now:</div>
+                    <pre id="rs05-code"></pre>
+                </div>
+                <script type="module" data-kmwc-show>
+                    import { getEnvironment, observeViewport } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const card = document.getElementById('rs05-card');
+                    const log = document.getElementById('rs05-log');
+                    let runCount = 0;
+                    let lastBranch = '—';
+
+                    const showState = () => {
+                        const env = getEnvironment();
+                        document.getElementById('rs05-state').textContent = [
+                            `viewportWidth: ${env.viewportWidth} (breakpoint ${env.breakpoint})`,
+                            `callback runs: ${runCount} · update() calls: ${card.updateCount ?? 0}`,
+                            `last branch: ${lastBranch}`,
+                            `effective: isCompact ${card.isCompact} · cols ${card.cols}`,
+                        ].join('\n');
+                    };
+
+                    const assignCallback = () => {
+                        const compactBelow = Number(document.getElementById('rs05-compact').value);
+                        const twoBelow = Number(document.getElementById('rs05-two').value);
+                        card.responsiveCallback = ({ env }) => {
+                            runCount++;
+                            setTimeout(showState); // after the element's own listener
+                            if (env.viewportWidth < compactBelow) { lastBranch = `< ${compactBelow}`; return { isCompact: true, cols: 1 }; }
+                            if (env.viewportWidth < twoBelow) { lastBranch = `< ${twoBelow}`; return { cols: 2 }; }
+                            lastBranch = 'wide → undefined';
+                            return undefined; // nothing to add → base (isCompact false, cols 4)
+                        };
+                        document.getElementById('rs05-code').textContent = `el.responsiveCallback = ({ env }) => {
+  if (env.viewportWidth < ${compactBelow}) return { isCompact: true, cols: 1 };
+  if (env.viewportWidth < ${twoBelow}) return { cols: 2 };
+  return undefined;               // nothing to add → base (isCompact false, cols 4)
+};`;
+                        card.whenSettled().then(showState);
+                    };
+
+                    card.addEventListener('config-applied', ({ detail }) => {
+                        appendLogLine(log, { name: detail.kind === 'reinit' ? 'reinit()' : 'update()', detail: detail.partial ?? undefined });
+                        setTimeout(showState);
+                    });
+                    for (const id of ['rs05-compact', 'rs05-two']) document.getElementById(id).addEventListener('change', assignCallback);
+                    observeViewport(showState, { shouldFireImmediately: false });
+                    customElements.whenDefined('core-demo-rs-callback').then(assignCallback);
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -274,26 +572,67 @@ el.responsiveCallback = (ctx) =&gt; { show(ctx.config); return undefined; };  //
                 matters for panels that open with a <code>scale()</code> animation: they used to report a shrunken size
                 while animating.
             </p>
-            <div class="controls">
-                <label>width <input type="range" id="rs06-width" min="240" max="720" step="10" value="480">
-                    <span class="mono" id="rs06-width-out">480px</span></label>
-                <label>transform: scale <input type="range" id="rs06-scale" min="40" max="100" step="5" value="100">
-                    <span class="mono" id="rs06-scale-out">1</span></label>
-                <button id="rs06-reattach">Re-attach (first report while scaled)</button>
-                <button id="rs06-reset" class="btn-outline">Reset</button>
-            </div>
-            <!-- scrolls sideways when the slider width is wider than a phone -->
-            <div class="demo-area" style="overflow-x: auto">
-                <core-demo-rs-size id="rs06-el" style="width: 480px"></core-demo-rs-size>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Move a slider." id="rs06-log"></div>
-            <div class="code-block" data-language="ts"><pre><code>class MyPanel extends BlissElement {
-  protected override sizeChanged({ width, height }: ElementSize) {
-    // layout size (transforms not applied); throttled, deduped
-    this.#columns = Math.max(1, Math.floor(width / 120));
-    this.#renderTiles();
-  }
-}</code></pre></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">The element's box</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-css-variables-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label>width <input type="range" id="rs06-width" min="240" max="720" step="10" value="480"
+                            data-kmwc-css-variable="--rs06-width" data-kmwc-css-unit="px" data-kmwc-css-target="#rs06-card"></label>
+                        <output for="rs06-width"></output>
+                        <label>transform: scale <input type="range" id="rs06-scale" min="0.4" max="1" step="0.05" value="1"
+                            data-kmwc-css-variable="--rs06-scale" data-kmwc-css-target="#rs06-card"></label>
+                        <output for="rs06-scale"></output>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="rs06-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="rs06-reattach">Re-attach (first report while scaled)</button>
+                </div>
+                <!-- scrolls sideways when the slider width is wider than a phone -->
+                <div class="demo-area" style="overflow-x: auto">
+                    <core-demo-rs-size id="rs06-card" style="width: var(--rs06-width, 480px); transform: scale(var(--rs06-scale, 1)); transform-origin: left top"></core-demo-rs-size>
+                </div>
+                <div class="log-panel log-panel--dark" id="rs06-log" data-empty="Move a slider."></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const card = document.getElementById('rs06-card');
+                    const log = document.getElementById('rs06-log');
+                    const round = (value) => Math.round(value * 10) / 10;
+
+                    // <core-demo-rs-size> overrides sizeChanged() and reports what it was told:
+                    //   protected override sizeChanged({ width, height }) { … one tile per 120px … }
+                    card.addEventListener('size-report', ({ detail: { size, visual, columns } }) => {
+                        appendLogLine(log, {
+                            name: 'sizeChanged',
+                            detail: `${round(size.width)} × ${round(size.height)} → ${columns} tile(s) · visual box ${visual.width} × ${visual.height}`,
+                            variant: 'info',
+                        });
+                    });
+                    let lastScale = 1;
+                    document.getElementById('rs06-scale').addEventListener('input', (event) => {
+                        const scale = Number(event.target.value);
+                        if (scale === lastScale) return;
+                        lastScale = scale;
+                        appendLogLine(log, { name: 'transform', detail: scale === 1 ? 'none' : `scale(${scale}) — the layout size is unchanged, so no report` });
+                    });
+                    document.getElementById('rs06-reattach').addEventListener('click', () => {
+                        const parent = card.parentElement;
+                        card.remove();
+                        parent.append(card);
+                        appendLogLine(log, { name: 're-attach', detail: 'connected again: the first report is the layout size too' });
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -305,43 +644,46 @@ el.responsiveCallback = (ctx) =&gt; { show(ctx.config); return undefined; };  //
                 The third axis of a responsive map is keyed by the component's <strong>own</strong> width, not the
                 window's: <code>narrow</code> (&lt; 480px) · <code>medium</code> (&lt; 768px) · <code>wide</code>.
                 The same picker can be wide in the main content and narrow in a sidebar on the same monitor. One rule,
-                written once for every picker on the page:
-            </p>
-            <div class="code-block" data-language="js"><pre><code>window.components['core-demo-rs-picker'].responsive = {
-  container: {
-    narrow: { months: 1, isTodayButtonVisible: false },   // the picker is &lt; 480px
-    medium: { months: 2 },
-  },
-};</code></pre></div>
-            <div class="controls">
-                <label><input type="checkbox" id="rs07-rule" checked> page rule on</label>
-                <label>sidebar <input type="range" id="rs07-sidebar" min="220" max="900" step="10" value="320">
-                    <span class="mono" id="rs07-sidebar-out">320px</span></label>
-            </div>
-            <p class="muted">Drag the slider (or the bottom-right corner of the first box): the picker inside switches
+                written once for every picker on the page. Drag the sidebar frame's corner: the picker inside switches
                 from 2 months to 1 and loses its Today button the moment <em>its</em> width crosses 480px — the window
-                doesn't change.</p>
-            <div class="grid" style="--grid-min: 14rem; --grid-gap: 1rem">
-                <div>
-                    <div class="demo-label">A sidebar (resizable)</div>
-                    <div id="rs07-box" class="resize-frame" style="--kmwc-resize-frame-width: 320px">
-                        <core-demo-rs-picker id="rs07-a"></core-demo-rs-picker>
-                    </div>
+                doesn't change.
+            </p>
+            <kmwc-demo>
+                <div class="controls">
+                    <label><input type="checkbox" id="rs07-rule" checked> page rule on</label>
                 </div>
-            </div>
-            <div class="demo-label mt-1">The main content (full width)</div>
-            <div class="demo-area">
-                <core-demo-rs-picker id="rs07-b"></core-demo-rs-picker>
-            </div>
+                <div class="demo-label">A sidebar (resizable)</div>
+                <div class="width-readout" data-kmwc-width-readout="rs07-sidebar" data-kmwc-narrow-below="480">picker box: <strong>—</strong></div>
+                <div class="resize-frame" style="--kmwc-resize-frame-width: 320px">
+                    <core-demo-rs-picker id="rs07-sidebar"></core-demo-rs-picker>
+                </div>
+                <div class="demo-label mt-1">The main content (full width)</div>
+                <core-demo-rs-picker id="rs07-main"></core-demo-rs-picker>
+                <script type="module" data-kmwc-show>
+                    const rule = {
+                        container: {
+                            narrow: { months: 1, isTodayButtonVisible: false }, // the picker is < 480px
+                            medium: { months: 2 },
+                        },
+                    };
+                    window.components['core-demo-rs-picker'].responsive = rule;
+
+                    document.getElementById('rs07-rule').addEventListener('change', (event) => {
+                        window.components['core-demo-rs-picker'].responsive = event.target.checked ? rule : null;
+                    });
+                </script>
+            </kmwc-demo>
             <p>
                 The lines are CSS variables read <strong>at the component</strong>, so they inherit: <code>:root</code>
                 moves them for the page, a section for the components inside it, an element for itself. Below, the
                 section sets <code>--base-container-narrow: 600px</code> — the same picker at the same width is
                 <code>narrow</code> here:
             </p>
-            <div class="demo-area" style="--base-container-narrow: 600px">
-                <core-demo-rs-picker id="rs07-c" style="max-width: 560px"></core-demo-rs-picker>
-            </div>
+            <kmwc-demo>
+                <div style="--base-container-narrow: 600px">
+                    <core-demo-rs-picker id="rs07-section" style="max-width: 560px"></core-demo-rs-picker>
+                </div>
+            </kmwc-demo>
             <div class="code-block" data-language="css"><pre><code>:root          { --base-container-narrow: 400px; }   /* the whole page */
 aside.filters  { --base-container-narrow: 360px; }   /* components in this sidebar */
 #trip          { --base-container-narrow: 600px; }   /* one component */</code></pre></div>
@@ -350,11 +692,13 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
                 is narrower than N px, <code>'&gt;=N'</code> from N px up. This picker drops its Today button under 360px
                 and shows 3 months from 700px — drag the corner:
             </p>
-            <div id="rs07-px-box" class="resize-frame" style="--kmwc-resize-frame-width: 420px">
-                <core-demo-rs-picker id="rs07-d"
-                    responsive='{"container":{"&lt;360":{"isTodayButtonVisible":false},"&gt;=700":{"months":3}}}'></core-demo-rs-picker>
-            </div>
-            <div class="code-block" data-language="html"><pre><code>&lt;picker responsive='{"container":{"&lt;360":{"isTodayButtonVisible":false},"&gt;=700":{"months":3}}}'&gt;</code></pre></div>
+            <kmwc-demo>
+                <div class="width-readout" data-kmwc-width-readout="rs07-own-lines">picker box: <strong>—</strong></div>
+                <div class="resize-frame" style="--kmwc-resize-frame-width: 420px">
+                    <core-demo-rs-picker id="rs07-own-lines"
+                        responsive='{"container":{"&lt;360":{"isTodayButtonVisible":false},"&gt;=700":{"months":3}}}'></core-demo-rs-picker>
+                </div>
+            </kmwc-demo>
             <p class="muted">
                 Every matching key applies: the named bucket first, then the <code>&lt;</code> keys from the largest N
                 to the smallest, then the <code>&gt;=</code> keys from the smallest to the largest — the tightest wins.
@@ -388,21 +732,7 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
                 <li><strong>device</strong> — open the devtools device toolbar (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>), pick a
                     phone and reload: <code>device</code> becomes <code>mobile</code> and every picker opens full-screen.</li>
             </ul>
-            <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>window.components['core-demo-rs-booking'].responsive = {
-  // the WINDOW: how many months the page can afford
-  breakpoint: { tablet: { months: 2 }, mobile: { months: 1 } },
-  // the PICKER's own box: a narrow one is a compact one (overrides the window on the same key)
-  container: {
-    narrow: { months: 1, isTodayButtonVisible: false, isClearButtonVisible: false },
-    medium: { isClearButtonVisible: false },
-  },
-  // a PHONE: open full-screen — there is room for Today again (overrides both)
-  device: { mobile: { presentation: 'fullscreen', isTodayButtonVisible: true } },
-};
-// order: breakpoint → container → device — a later axis wins on the same key.
-// The picker's own default: 3 months, Today + Clear shown, opens floating.</code></pre></div>
-            <div class="output"><pre id="rs08-env"></pre></div>
-            <div class="demo-area">
+            <kmwc-demo>
                 <div style="display: flex; flex-wrap: wrap; gap: 1rem; align-items: flex-start">
                     <div style="flex: 999 1 520px; min-width: 0">
                         <div class="demo-label">Main column · Trip dates</div>
@@ -411,13 +741,13 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
                         <div style="display: flex; flex-wrap: wrap; gap: 1rem">
                             <div style="flex: 1 1 220px; min-width: 0">
                                 <div class="demo-label">Departure</div>
-                                <core-demo-rs-booking id="rs08-dep"></core-demo-rs-booking>
-                                <pre class="mono" style="white-space: pre-wrap" data-decided-by="rs08-dep"></pre>
+                                <core-demo-rs-booking id="rs08-departure"></core-demo-rs-booking>
+                                <pre class="mono" style="white-space: pre-wrap" data-decided-by="rs08-departure"></pre>
                             </div>
                             <div style="flex: 1 1 220px; min-width: 0">
                                 <div class="demo-label">Return</div>
-                                <core-demo-rs-booking id="rs08-ret"></core-demo-rs-booking>
-                                <pre class="mono" style="white-space: pre-wrap" data-decided-by="rs08-ret"></pre>
+                                <core-demo-rs-booking id="rs08-return"></core-demo-rs-booking>
+                                <pre class="mono" style="white-space: pre-wrap" data-decided-by="rs08-return"></pre>
                             </div>
                         </div>
                     </div>
@@ -427,7 +757,52 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
                         <pre class="mono" style="white-space: pre-wrap" data-decided-by="rs08-filter"></pre>
                     </div>
                 </div>
-            </div>
+                <div class="output"><pre id="rs08-environment"></pre></div>
+                <script type="module" data-kmwc-show>
+                    import {
+                        classifyDevice, createElementSizeObserver, getEnvironment, observeViewport, resolveContainerSize,
+                    } from '@keenmate/web-components-core';
+
+                    // The picker's own default: 3 months, Today + Clear shown, opens floating.
+                    const rule = {
+                        // the WINDOW: how many months the page can afford
+                        breakpoint: { tablet: { months: 2 }, mobile: { months: 1 } },
+                        // the PICKER's own box: a narrow one is a compact one (overrides the window on the same key)
+                        container: {
+                            narrow: { months: 1, isTodayButtonVisible: false, isClearButtonVisible: false },
+                            medium: { isClearButtonVisible: false },
+                        },
+                        // a PHONE: open full-screen — there is room for Today again (overrides both)
+                        device: { mobile: { presentation: 'fullscreen', isTodayButtonVisible: true } },
+                    };
+                    // order: breakpoint → container → device — a later axis wins on the same key.
+                    window.components['core-demo-rs-booking'].responsive = rule;
+
+                    // Under each picker: every value and the rule entry that set it.
+                    const KEYS = ['months', 'isTodayButtonVisible', 'isClearButtonVisible', 'presentation'];
+                    const showDecidedBy = (picker) => {
+                        const env = getEnvironment();
+                        const buckets = { breakpoint: env.breakpoint, container: resolveContainerSize(picker, picker.offsetWidth), device: classifyDevice(env) };
+                        document.querySelector(`[data-decided-by="${picker.id}"]`).textContent = KEYS.map((key) => {
+                            let source = 'default';
+                            for (const axis of ['breakpoint', 'container', 'device']) {
+                                if (key in (rule[axis]?.[buckets[axis]] ?? {})) source = `${axis}.${buckets[axis]}`;
+                            }
+                            return `${key} = ${JSON.stringify(picker[key])}  ← ${source}`;
+                        }).join('\n');
+                    };
+                    const pickers = [...document.querySelectorAll('core-demo-rs-booking')];
+                    for (const picker of pickers) picker.addEventListener('config-applied', () => showDecidedBy(picker));
+                    // A width change inside a bucket changes no value (no event): refresh on every resize too.
+                    const sizes = createElementSizeObserver((_size, picker) => showDecidedBy(picker));
+                    for (const picker of pickers) sizes.observe(picker);
+
+                    observeViewport((env) => {
+                        document.getElementById('rs08-environment').textContent =
+                            `window ${env.viewportWidth}px → breakpoint ${env.breakpoint} · device ${classifyDevice(env)}`;
+                    });
+                </script>
+            </kmwc-demo>
             <p class="muted">
                 Under each picker: every value and the rule entry that set it (<code>default</code> = the picker's own
                 value, no rule applies). Values set on an element itself would beat every page rule — none are set here.
@@ -469,386 +844,9 @@ aside.filters  { --base-container-narrow: 360px; }   /* components in this sideb
             </div>
         </div>
 
-    <!-- The demo web components (register the core-demo-rs-* tags). -->
-    <script type="module" src="examples-responsive-card.ts"></script>
-
     <script type="module">
-        import {
-            getEnvironment, observeEnvironment, observeViewport, classifyDevice,
-            TABLET_MIN_SHORT_SIDE, resolvePresentation, escapeHtml, resolveContainerSize, createElementSizeObserver,
-        } from '/src/index.ts';
-        import '/examples-responsive-card.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        // ── RS07 · container axis ───────────────────────────────────────────
-        const pickerRule = { container: { narrow: { months: 1, isTodayButtonVisible: false }, medium: { months: 2 } } };
-        window.components['core-demo-rs-picker'].responsive = pickerRule;
-        document.getElementById('rs07-rule').addEventListener('change', (e) => {
-            window.components['core-demo-rs-picker'].responsive = e.target.checked ? pickerRule : null;
-        });
-        // ── RS08 · all together ─────────────────────────────────────────────
-        const bookingRule = {
-            breakpoint: { tablet: { months: 2 }, mobile: { months: 1 } },
-            container: {
-                narrow: { months: 1, isTodayButtonVisible: false, isClearButtonVisible: false },
-                medium: { isClearButtonVisible: false },
-            },
-            device: { mobile: { presentation: 'fullscreen', isTodayButtonVisible: true } },
-        };
-        window.components['core-demo-rs-booking'].responsive = bookingRule;
-        const BOOKING_KEYS = ['months', 'isTodayButtonVisible', 'isClearButtonVisible', 'presentation'];
-        const renderDecidedBy = (el) => {
-            const env = getEnvironment();
-            const keys = { breakpoint: env.breakpoint, container: resolveContainerSize(el, el.offsetWidth), device: classifyDevice(env) };
-            const lines = BOOKING_KEYS.map((key) => {
-                let from = 'default';
-                for (const axis of ['breakpoint', 'container', 'device']) {
-                    const entry = bookingRule[axis]?.[keys[axis]];
-                    if (entry && key in entry) from = `${axis}.${keys[axis]}`;
-                }
-                return `${key} = ${JSON.stringify(el[key])}  ← ${from}`;
-            });
-            document.querySelector(`[data-decided-by="${el.id}"]`).textContent = lines.join('\n');
-        };
-        const renderBookingEnv = () => {
-            const env = getEnvironment();
-            document.getElementById('rs08-env').innerHTML = `window <b>${env.viewportWidth}px</b> → breakpoint <b>${env.breakpoint}</b> · device <b>${classifyDevice(env)}</b>`;
-        };
-        const bookingPickers = [...document.querySelectorAll('core-demo-rs-booking')];
-        for (const el of bookingPickers) el.addEventListener('config-applied', () => renderDecidedBy(el));
-        // A width change inside a bucket changes no value (no event): refresh the lines on every resize too.
-        const bookingSizes = createElementSizeObserver((_size, el) => renderDecidedBy(el));
-        for (const el of bookingPickers) bookingSizes.observe(el);
-        observeViewport(renderBookingEnv);
-
-        document.getElementById('rs07-sidebar').addEventListener('input', (e) => {
-            document.getElementById('rs07-box').style.width = `${e.target.value}px`;
-            document.getElementById('rs07-sidebar-out').textContent = `${e.target.value}px`;
-        });
-
-        const $ = (id) => document.getElementById(id);
-        const time = () => new Date().toLocaleTimeString();
-        const logTo = (el, line) => { el.textContent = `${time()}  ${line}\n` + el.textContent; };
-        const show = (v) => (v === undefined ? '—' : escapeHtml(JSON.stringify(v)));
-
-        // ── RS01 · environment ──────────────────────────────────────────────
-        // The breakpoint lines the demo knows about (core does not expose them):
-        // the tokens if the page defines them, else the defaults; updated on Apply.
-        const readToken = (name) => {
-            const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-            const n = Number.parseFloat(raw);
-            return Number.isFinite(n) ? n : null;
-        };
-        const tokenMobile = readToken('--base-breakpoint-mobile');
-        const tokenTablet = readToken('--base-breakpoint-tablet');
-        let lines = { mobile: tokenMobile ?? 768, tablet: tokenTablet ?? 1024 };
-        $('bp-tokens').textContent = `tokens: --base-breakpoint-mobile ${tokenMobile ?? '(unset)'}, --base-breakpoint-tablet ${tokenTablet ?? '(unset)'}`;
-        const bucket = (w) => (w <= lines.mobile ? 'mobile' : w <= lines.tablet ? 'tablet' : 'desktop');
-
-        let discCount = 0;
-        let contCount = 0;
-        const renderEnv = (env = getEnvironment()) => {
-            $('env-out').innerHTML = [
-                `classifyDevice: <b id="env-device">${classifyDevice(env)}</b>`,
-                `breakpoint: <b id="env-breakpoint">${env.breakpoint}</b>`,
-                `viewport: <b id="env-size">${env.viewportWidth} × ${env.viewportHeight}</b>`,
-                `isTouchPrimary: <b id="env-touch">${env.isTouchPrimary}</b>`,
-                `pointer: <b id="env-pointer">${env.pointer}</b> · canHover: <b id="env-hover">${env.canHover}</b> · hasCoarsePointer: <b>${env.hasCoarsePointer}</b>`,
-                `orientation: <b id="env-orientation">${env.orientation}</b>`,
-                `os: <b>${env.os}</b> (UA hint) · isApple: <b>${env.isApple}</b> · isAndroid: <b>${env.isAndroid}</b>`,
-                `screenShortSide: <b>${env.screenShortSide ?? '(none)'}</b>`,
-                `short side min(${env.viewportWidth}, ${env.screenShortSide ?? env.viewportHeight}) = <b id="env-short">${Math.min(env.viewportWidth, env.screenShortSide ?? env.viewportHeight)}</b> vs TABLET_MIN_SHORT_SIDE ${TABLET_MIN_SHORT_SIDE}`,
-            ].join('<br>');
-        };
-        observeEnvironment((env) => {
-            discCount += 1;
-            $('disc-count').textContent = String(discCount);
-            logTo($('disc-log'), `device ${classifyDevice(env)} · breakpoint ${env.breakpoint} · ${env.orientation} · pointer ${env.pointer} · ${env.viewportWidth}×${env.viewportHeight}`);
-            renderEnv(env);
-            renderSim();
-            renderPresentation();
-            renderMapReadout();
-        }, { shouldFireImmediately: false });
-        observeViewport((env) => {
-            contCount += 1;
-            $('cont-count').textContent = String(contCount);
-            renderEnv(env);
-            renderPresentation();
-            renderCb();
-        }, { shouldFireImmediately: false });
-
-        // Simulated snapshots — pure inputs to classifyDevice / resolvePresentation.
-        const touch = { pointer: 'coarse', hasCoarsePointer: true, canHover: false, isTouchPrimary: true };
-        const mouse = { pointer: 'fine', hasCoarsePointer: false, canHover: true, isTouchPrimary: false };
-        const SIMS = [
-            ['Phone (portrait)', 390, 844, touch],
-            ['Phone (landscape)', 844, 390, touch],
-            ['iPad portrait', 768, 1024, touch],
-            ['iPad landscape', 1024, 768, touch],
-            ['Desktop narrowed', 700, 900, mouse],
-            ['Desktop', 1440, 900, mouse],
-        ];
-        const simEnv = ([, w, h, cap]) => ({
-            ...getEnvironment(), ...cap, viewportWidth: w, viewportHeight: h,
-            screenShortSide: Math.min(w, h), // a simulated device: its screen is its viewport
-            orientation: h >= w ? 'portrait' : 'landscape', breakpoint: bucket(w),
-        });
-        const renderSim = () => {
-            $('sim-table').tBodies[0].innerHTML = SIMS.map((s) => {
-                const env = simEnv(s);
-                return `<tr data-sim="${s[0]}"><td>${s[0]}</td><td>${s[1]} × ${s[2]}</td><td>${env.isTouchPrimary}</td>`
-                    + `<td><code>${classifyDevice(env)}</code></td><td><code>${env.breakpoint}</code></td></tr>`;
-            }).join('');
-        };
-        $('bp-mobile').value = lines.mobile;
-        $('bp-tablet').value = lines.tablet;
-        const applyLines = (next) => {
-            lines = next;
-            $('bp-mobile').value = lines.mobile;
-            $('bp-tablet').value = lines.tablet;
-            window.components.breakpoints = { mobile: lines.mobile, tablet: lines.tablet, desktop: Infinity };
-            renderEnv(); renderSim(); renderPresentation(); renderMapReadout();
-        };
-        $('bp-apply').addEventListener('click', () => applyLines({ mobile: Number($('bp-mobile').value), tablet: Number($('bp-tablet').value) }));
-        $('bp-reset').addEventListener('click', () => applyLines({ mobile: tokenMobile ?? 768, tablet: tokenTablet ?? 1024 }));
-
-        // ── RS02 · resolvePresentation ──────────────────────────────────────
-        const currentMap = () => {
-            const map = {};
-            for (const sel of document.querySelectorAll('.rp-map')) if (sel.value) map[sel.dataset.cls] = sel.value;
-            return map;
-        };
-        function renderPresentation() {
-            const mode = $('rp-mode').value;
-            const map = currentMap();
-            $('rp-call').innerHTML = `resolvePresentation(<b>'${mode}'</b>, env, <b>${escapeHtml(JSON.stringify(map))}</b>)`;
-            const rows = [['Live (this window)', getEnvironment()], ...SIMS.map((s) => [s[0], simEnv(s)])];
-            $('rp-table').tBodies[0].innerHTML = rows.map(([name, env]) =>
-                `<tr data-env="${name}"><td>${name}</td><td><code>${classifyDevice(env)}</code></td>`
-                + `<td><code class="rp-result">${resolvePresentation(mode, env, map)}</code></td></tr>`).join('');
-        }
-        $('rp-mode').addEventListener('change', renderPresentation);
-        for (const sel of document.querySelectorAll('.rp-map')) sel.addEventListener('change', renderPresentation);
-
-        // ── RS03 · instance map ─────────────────────────────────────────────
-        const mapCard = $('rs-map');
-        const MAP_KEYS = ['layout', 'columns', 'presentation'];
-        let mapBase = {};
-        // Probe: records the BASE config, adds nothing (undefined).
-        mapCard.responsiveCallback = (ctx) => { mapBase = ctx.config; setTimeout(renderMapReadout, 0); return undefined; };
-        $('map-json').value = JSON.stringify(JSON.parse(mapCard.getAttribute('responsive')), null, 2);
-        function renderMapReadout() {
-            const env = getEnvironment();
-            $('map-table').tBodies[0].innerHTML = MAP_KEYS.map((k) =>
-                `<tr data-key="${k}"><td><code>${k}</code></td><td class="base">${show(mapBase[k])}</td>`
-                + `<td class="eff">${show(mapCard[k])}</td><td class="attr">${show(mapCard.getAttribute(k) ?? undefined)}</td></tr>`).join('');
-            $('map-env').innerHTML = `deviceClass <b>${classifyDevice(env)}</b> · breakpoint <b>${env.breakpoint}</b> · ${env.viewportWidth}px`;
-        }
-        mapCard.addEventListener('config-applied', (e) => {
-            const { kind, partial } = e.detail;
-            const label = mapCard.reinitCount === 1 ? 'reinit()  (first build)' : 'reinit()  (layout changed → full rebuild)';
-            logTo($('map-log'), kind === 'reinit' ? label : `update(${JSON.stringify(partial)})`);
-            renderMapReadout();
-        });
-        $('map-apply').addEventListener('click', () => {
-            try { mapCard.setAttribute('responsive', JSON.stringify(JSON.parse($('map-json').value))); }
-            catch { logTo($('map-log'), 'invalid JSON — not applied'); }
-            setTimeout(renderMapReadout, 0);
-        });
-        $('map-clear').addEventListener('click', () => { mapCard.removeAttribute('responsive'); setTimeout(renderMapReadout, 0); });
-        $('map-cols').addEventListener('change', (e) => {
-            if (e.target.value) mapCard.setAttribute('columns', e.target.value); else mapCard.removeAttribute('columns');
-            setTimeout(renderMapReadout, 0);
-        });
-
-        // ── RS04 · precedence ───────────────────────────────────────────────
-        const TAG = 'core-demo-rs-layers';
-        const layersCard = $('rs-layers');
-        const LAYER_KEYS = ['accent', 'density', 'label', 'badge'];
-        const DEFAULTS = { accent: 'slate', density: 'comfortable', label: 'base', badge: 'none' };
-        // Every device class, so the map applies at any size (the device axis is enough).
-        const everywhere = (partial) => ({ device: { mobile: partial, tablet: partial, desktop: partial } });
-        const L = {
-            globalMap: { accent: 'amber', density: 'compact', label: 'page map', badge: 'page map' },
-            globalCb: { accent: 'teal', label: 'page callback' },
-            tagMap: { density: 'spacious', label: 'tag map' },
-            tagCb: { label: 'tag callback' },
-            instMap: { label: 'instance map' },
-            instCb: { badge: 'instance callback' },
-        };
-        const state = () => ({
-            globalMap: $('l-global-map').checked, globalCb: $('l-global-cb').checked,
-            tagMap: $('l-tag-map').checked, tagCb: $('l-tag-cb').checked,
-            attr: $('l-attr').checked, instMap: $('l-inst-map').checked,
-            instCb: document.querySelector('input[name="l-inst-cb"]:checked').value,
-        });
-        const applyLayers = () => {
-            const s = state();
-            window.components.responsive = s.globalMap ? everywhere(L.globalMap) : null;
-            window.components.responsiveCallback = s.globalCb ? () => L.globalCb : null;
-            window.components[TAG].responsive = s.tagMap ? everywhere(L.tagMap) : null;
-            window.components[TAG].responsiveCallback = s.tagCb ? () => L.tagCb : null;
-            if (s.attr) layersCard.setAttribute('accent', 'rose'); else layersCard.removeAttribute('accent');
-            if (s.instMap) layersCard.setAttribute('responsive', JSON.stringify(everywhere(L.instMap)));
-            else layersCard.removeAttribute('responsive');
-            layersCard.responsiveCallback = s.instCb === 'partial' ? () => L.instCb : s.instCb === 'null' ? () => null : null;
-            renderLayersCode(s);
-            layersCard.whenSettled().then(renderLayers);
-        };
-        // DEMO HELPER — re-states SPEC §6.7 precedence to label the winner per key.
-        const winner = (key, s) => {
-            if (s.instCb === 'partial' && key in L.instCb) return ['instance callback', L.instCb[key]];
-            if (s.instMap && key in L.instMap) return ['instance map', L.instMap[key]];
-            const isOptOut = s.instCb === 'null';
-            const isExplicit = s.attr && key === 'accent';
-            if (isExplicit) return ['instance attribute (explicit)', 'rose'];
-            if (!isOptOut) {
-                if (s.tagCb && key in L.tagCb) return ['per-tag callback', L.tagCb[key]];
-                if (s.tagMap && key in L.tagMap) return ['per-tag map', L.tagMap[key]];
-                if (s.globalCb && key in L.globalCb) return ['page callback', L.globalCb[key]];
-                if (s.globalMap && key in L.globalMap) return ['page map', L.globalMap[key]];
-            }
-            return ['base (default)', DEFAULTS[key]];
-        };
-        function renderLayers() {
-            const s = state();
-            $('layers-table').tBodies[0].innerHTML = LAYER_KEYS.map((k) => {
-                const [layer, predicted] = winner(k, s);
-                const actual = layersCard[k];
-                const ok = predicted === actual;
-                return `<tr data-key="${k}"><td><code>${k}</code></td><td class="eff">${show(actual)}</td>`
-                    + `<td class="attr">${show(layersCard.getAttribute(k) ?? undefined)}</td><td class="winner">${layer}</td>`
-                    + `<td class="check"><span class="pill ${ok ? 'pill--ok' : 'pill--err'}">${ok ? '✓' : `✗ expected ${show(predicted)}`}</span></td></tr>`;
-            }).join('');
-        }
-        function renderLayersCode(s) {
-            const ev = (p) => `{ device: { mobile: ${JSON.stringify(p)}, tablet: …, desktop: … } }`;
-            $('layers-code').textContent = [
-                `window.components.responsive = ${s.globalMap ? ev(L.globalMap) : 'null'};`,
-                `window.components.responsiveCallback = ${s.globalCb ? `() => (${JSON.stringify(L.globalCb)})` : 'null'};`,
-                `window.components['${TAG}'].responsive = ${s.tagMap ? ev(L.tagMap) : 'null'};`,
-                `window.components['${TAG}'].responsiveCallback = ${s.tagCb ? `() => (${JSON.stringify(L.tagCb)})` : 'null'};`,
-                s.attr ? `el.setAttribute('accent', 'rose');          // explicit → beats every page rule` : `el.removeAttribute('accent');                // back to default + page rules`,
-                s.instMap ? `el.setAttribute('responsive', '${JSON.stringify(everywhere(L.instMap))}');` : `el.removeAttribute('responsive');`,
-                `el.responsiveCallback = ${s.instCb === 'partial' ? `() => (${JSON.stringify(L.instCb)})` : s.instCb === 'null' ? '() => null;   // ignore every page rule' : 'null'};`,
-            ].join('\n');
-        }
-        layersCard.addEventListener('config-applied', (e) => {
-            const { kind, partial } = e.detail;
-            logTo($('layers-log'), kind === 'reinit' ? 'reinit()' : `update(${JSON.stringify(partial)})`);
-            renderLayers();
-        });
-        for (const input of document.querySelectorAll('#layers input')) input.addEventListener('change', applyLayers);
-        $('l-all').addEventListener('click', () => {
-            for (const id of ['l-global-map', 'l-global-cb', 'l-tag-map', 'l-tag-cb', 'l-attr', 'l-inst-map']) $(id).checked = true;
-            document.querySelector('input[name="l-inst-cb"][value="partial"]').checked = true;
-            applyLayers();
-        });
-        // Page-wide rules are GLOBAL (shared across every component on the page) —
-        // reset them explicitly, and on page leave.
-        const resetLayers = () => {
-            for (const input of document.querySelectorAll('#layers input[type="checkbox"]')) input.checked = false;
-            document.querySelector('input[name="l-inst-cb"][value="off"]').checked = true;
-            applyLayers();
-        };
-        $('l-reset').addEventListener('click', resetLayers);
-        window.addEventListener('pagehide', () => {
-            window.components.responsive = null;
-            window.components.responsiveCallback = null;
-        });
-
-        // ── RS05 · callback on a custom width ───────────────────────────────
-        const cbCard = $('rs-cb');
-        let cbRuns = 0;
-        let cbBranch = '—';
-        const makeCallback = (compactBelow, twoBelow) => ({ env }) => {
-            cbRuns += 1;
-            setTimeout(renderCb, 0); // the readout runs after the element's own listener
-            if (env.viewportWidth < compactBelow) { cbBranch = `< ${compactBelow}`; return { isCompact: true, cols: 1 }; }
-            if (env.viewportWidth < twoBelow) { cbBranch = `< ${twoBelow}`; return { cols: 2 }; }
-            cbBranch = 'wide → undefined';
-            return undefined;
-        };
-        function renderCb() {
-            const env = getEnvironment();
-            $('cb-out').innerHTML = [
-                `viewportWidth: <b id="cb-width">${env.viewportWidth}</b> (breakpoint ${env.breakpoint})`,
-                `callback runs: <span class="pill" id="cb-runs">${cbRuns}</span> · update() calls: <span class="pill" id="cb-updates">${cbCard.updateCount ?? 0}</span>`,
-                `last branch: <b id="cb-branch">${escapeHtml(cbBranch)}</b>`,
-                `effective: isCompact <b id="cb-compact-val">${cbCard.isCompact}</b> · cols <b id="cb-cols-val">${cbCard.cols}</b>`,
-            ].join('<br>');
-        }
-        const assignCb = () => {
-            const a = Number($('cb-compact').value);
-            const b = Number($('cb-two').value);
-            cbCard.responsiveCallback = makeCallback(a, b);
-            $('cb-code').textContent = `el.responsiveCallback = ({ env }) => {
-  if (env.viewportWidth < ${a}) return { isCompact: true, cols: 1 };
-  if (env.viewportWidth < ${b}) return { cols: 2 };
-  return undefined;               // nothing to add → base (isCompact false, cols 4)
-};`;
-            cbCard.whenSettled().then(renderCb);
-        };
-        cbCard.addEventListener('config-applied', (e) => {
-            const { kind, partial } = e.detail;
-            logTo($('cb-log'), kind === 'reinit' ? 'reinit()' : `update(${JSON.stringify(partial)})`);
-            setTimeout(renderCb, 0);
-        });
-        $('cb-apply').addEventListener('click', assignCb);
-
-        // RS06 · element size ---------------------------------------------
-        {
-            const el = document.getElementById('rs06-el');
-            const width = document.getElementById('rs06-width');
-            const scale = document.getElementById('rs06-scale');
-            const logEl = document.getElementById('rs06-log');
-            const line = (tone, name, detail) => {
-                const row = document.createElement('div');
-                row.className = `log-line log-line--${tone}`;
-                const n = document.createElement('span');
-                n.className = 'log-line__name';
-                n.textContent = name;
-                const d = document.createElement('span');
-                d.textContent = detail;
-                row.append(n, d);
-                logEl.prepend(row);
-            };
-            el.addEventListener('size-report', (e) => {
-                const { size, visual, columns } = e.detail;
-                const r1 = (n) => Math.round(n * 10) / 10;
-                line('info', 'sizeChanged', `${r1(size.width)} × ${r1(size.height)} → ${columns} tile(s) · visual box ${visual.width} × ${visual.height}`);
-            });
-            const applyWidth = () => {
-                el.style.width = `${width.value}px`;
-                document.getElementById('rs06-width-out').textContent = `${width.value}px`;
-            };
-            const applyScale = () => {
-                const s = Number(scale.value) / 100;
-                el.style.transform = s === 1 ? '' : `scale(${s})`;
-                el.style.transformOrigin = 'left top';
-                document.getElementById('rs06-scale-out').textContent = String(s);
-                line('action', 'transform', s === 1 ? 'none' : `scale(${s}) — the layout size is unchanged, so no report`);
-            };
-            width.addEventListener('input', applyWidth);
-            scale.addEventListener('input', applyScale);
-            document.getElementById('rs06-reattach').addEventListener('click', () => {
-                const parent = el.parentElement;
-                el.remove();
-                parent.append(el);
-                line('action', 're-attach', 'connected again: the first report is the layout size too');
-            });
-            document.getElementById('rs06-reset').addEventListener('click', () => {
-                width.value = '480';
-                scale.value = '100';
-                applyWidth();
-                applyScale();
-            });
-        }
-
-        // ── initial paint ───────────────────────────────────────────────────
-        await customElements.whenDefined(TAG);
-        renderEnv(); renderSim(); renderPresentation();
-        resetLayers();
-        assignCb();
-        setTimeout(renderMapReadout, 0);
-        document.body.dataset.ready = 'true';
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('responsive');
     </script>
