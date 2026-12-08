@@ -40,21 +40,47 @@
             <h2>MO01 · <code>motion</code> on the element</h2>
             <p>
                 Four copies of a demo component that slides a knob at its own default speed
-                (<code>var(--base-duration-slow, 0.3s)</code>). Each sets a different <code>motion</code>; press
-                <strong>Slide</strong> and compare. The log shows the duration each one actually runs at.
+                (<code>var(--base-duration-slow, 0.3s)</code>). Each sets a different <code>motion</code>
+                (<code>el.motion = 'snappy'</code> does the same from script); press <strong>Slide</strong> and compare.
+                The log shows the duration each one actually runs at.
             </p>
-            <div class="controls">
-                <button id="mo01-slide">Slide</button>
-            </div>
-            <div class="grid-2" id="mo01-grid">
-                <core-demo-motion label='motion="auto" (default)'></core-demo-motion>
-                <core-demo-motion motion="none" label='motion="none"'></core-demo-motion>
-                <core-demo-motion motion="snappy" label='motion="snappy"'></core-demo-motion>
-                <core-demo-motion motion="smooth" label='motion="smooth"'></core-demo-motion>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Press Slide." id="mo01-log"></div>
-            <div class="code-block" data-language="html"><pre><code>&lt;web-multiselect motion="none"&gt;&lt;/web-multiselect&gt;
-el.motion = 'snappy';</code></pre></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="mo01-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="mo01-slide">Slide</button>
+                </div>
+                <div class="grid-2" id="mo01-grid">
+                    <core-demo-motion label='motion="auto" (default)'></core-demo-motion>
+                    <core-demo-motion motion="none" label='motion="none"'></core-demo-motion>
+                    <core-demo-motion motion="snappy" label='motion="snappy"'></core-demo-motion>
+                    <core-demo-motion motion="smooth" label='motion="smooth"'></core-demo-motion>
+                </div>
+                <div class="log-panel log-panel--dark" id="mo01-log" data-empty="Press Slide."></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const log = document.getElementById('mo01-log');
+
+                    document.getElementById('mo01-slide').addEventListener('click', () => {
+                        for (const demo of document.querySelectorAll('#mo01-grid core-demo-motion')) {
+                            demo.toggle();
+                            // durations: the speed the knob really runs at (computed)
+                            const { transition, scroll } = demo.durations;
+                            appendLogLine(log, {
+                                name: demo.getAttribute('label'),
+                                detail: `transition ${transition}, scroll ${scroll}`,
+                                variant: transition === '0s' ? undefined : 'info',
+                            });
+                        }
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -74,62 +100,185 @@ el.motion = 'snappy';</code></pre></div>
                 override it for what's inside. An author-written <code>&lt;html data-motion&gt;</code> is the same
                 layer: the page level replaces it while set, and <code>auto</code> puts it back.
             </p>
-            <div class="controls">
-                <label>page <code>window.components.motion</code>
-                    <select id="mo02-page" class="w-sm">
-                        <option>auto</option><option>none</option><option>snappy</option><option>smooth</option>
-                    </select>
-                </label>
-                <label>author <code>&lt;html data-motion&gt;</code>
-                    <select id="mo02-html" class="w-sm">
-                        <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
-                    </select>
-                </label>
-                <label>section <code>data-motion</code>
-                    <select id="mo02-section" class="w-sm">
-                        <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
-                    </select>
-                </label>
-                <label>inner box <code>data-motion</code>
-                    <select id="mo02-inner" class="w-sm">
-                        <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
-                    </select>
-                </label>
-                <label>B's own <code>motion</code>
-                    <select id="mo02-own" class="w-sm">
-                        <option>auto</option><option>none</option><option>snappy</option><option selected>smooth</option>
-                    </select>
-                </label>
-                <button id="mo02-slide">Slide</button>
-                <button id="mo02-reset" class="btn-outline">Reset</button>
-            </div>
-            <div class="demo-area" id="mo02-section-el">
-                <span class="demo-label"><code>&lt;section&gt;</code> <span class="mono" id="mo02-section-tag"></span></span>
-                <div class="grid-2">
-                    <core-demo-motion id="mo02-a" label="A · motion=&quot;auto&quot;"></core-demo-motion>
-                    <core-demo-motion id="mo02-b" motion="smooth" label="B · its own motion"></core-demo-motion>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Layers</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend>Page</legend>
+                            <label><code>window.components.motion</code>
+                                <select id="mo02-page" class="w-sm">
+                                    <option>auto</option><option>none</option><option>snappy</option><option>smooth</option>
+                                </select>
+                            </label>
+                            <label>author <code>&lt;html data-motion&gt;</code>
+                                <select id="mo02-html" class="w-sm">
+                                    <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
+                                </select>
+                            </label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Sections</legend>
+                            <label>section <code>data-motion</code>
+                                <select id="mo02-section" class="w-sm" data-kmwc-attribute="mo02-section-el:data-motion">
+                                    <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
+                                </select>
+                            </label>
+                            <label>inner box <code>data-motion</code>
+                                <select id="mo02-inner" class="w-sm" data-kmwc-attribute="mo02-inner-el:data-motion">
+                                    <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
+                                </select>
+                            </label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Element</legend>
+                            <label>B's own <code>motion</code>
+                                <select id="mo02-own" class="w-sm" data-kmwc-attribute="mo02-b:motion">
+                                    <option>auto</option><option>none</option><option>snappy</option><option selected>smooth</option>
+                                </select>
+                            </label>
+                        </fieldset>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="mo02-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-                <div class="demo-card mt-1" id="mo02-inner-el">
-                    <span class="demo-label">inner box <span class="mono" id="mo02-inner-tag"></span></span>
-                    <core-demo-motion id="mo02-c" label="C · motion=&quot;auto&quot;"></core-demo-motion>
+                <div class="controls">
+                    <button type="button" id="mo02-slide">Slide</button>
                 </div>
-            </div>
-            <div class="grid-2" id="mo02-d-wrap">
-                <core-demo-motion id="mo02-d" label="D · motion=&quot;auto&quot;, outside the section"></core-demo-motion>
-            </div>
-            <table class="reference-table table-compact table-full table-scroll mt-1">
-                <thead><tr><th>Component</th><th>Effective level <span class="pill pill--warn">demo helper</span></th><th>Decided by <span class="pill pill--warn">demo helper</span></th><th>Knob speed</th></tr></thead>
-                <tbody id="mo02-table"></tbody>
-            </table>
-            <p class="muted">
-                “Effective level” and “Decided by” are worked out by this page (it walks up the DOM the way CSS
-                inheritance does), not by core. “Knob speed” is real: the computed transition the knob runs at.
-            </p>
-            <div class="output">
-                <div class="output-label">What core wrote to the DOM (<code>data-motion</code> attributes):</div>
-                <pre id="mo02-dom"></pre>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Change a level or press Slide." id="mo02-log"></div>
+                <div class="demo-area" id="mo02-section-el">
+                    <span class="demo-label"><code>&lt;section&gt;</code></span>
+                    <div class="grid-2">
+                        <core-demo-motion id="mo02-a" label="A · motion=&quot;auto&quot;"></core-demo-motion>
+                        <core-demo-motion id="mo02-b" motion="smooth" label="B · its own motion"></core-demo-motion>
+                    </div>
+                    <div class="demo-card mt-1" id="mo02-inner-el">
+                        <span class="demo-label">inner box</span>
+                        <core-demo-motion id="mo02-c" label="C · motion=&quot;auto&quot;"></core-demo-motion>
+                    </div>
+                </div>
+                <div class="grid-2" id="mo02-d-wrap">
+                    <core-demo-motion id="mo02-d" label="D · motion=&quot;auto&quot;, outside the section"></core-demo-motion>
+                </div>
+                <table class="reference-table table-compact table-full table-scroll mt-1">
+                    <thead><tr><th>Component</th><th>Effective level <span class="pill pill--warn">demo helper</span></th><th>Decided by <span class="pill pill--warn">demo helper</span></th><th>Knob speed</th></tr></thead>
+                    <tbody id="mo02-table"></tbody>
+                </table>
+                <p class="muted">
+                    “Effective level” and “Decided by” are worked out by this page (it walks up the DOM the way CSS
+                    inheritance does), not by core. “Knob speed” is real: the computed transition the knob runs at.
+                </p>
+                <div class="output">
+                    <div class="output-label">What is on the DOM (<code>data-motion</code> attributes):</div>
+                    <pre id="mo02-dom"></pre>
+                </div>
+                <div class="log-panel log-panel--dark" id="mo02-log" data-empty="Change a level or press Slide."></div>
+                <script type="module" data-kmwc-show>
+                    import { getPageMotion } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const $ = (id) => document.getElementById(id);
+                    const log = $('mo02-log');
+                    const html = document.documentElement;
+                    const section = $('mo02-section-el');
+                    const inner = $('mo02-inner-el');
+                    const components = ['mo02-a', 'mo02-b', 'mo02-c', 'mo02-d'].map($);
+                    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+                    const LAYER_NAMES = new Map([[section, 'section data-motion'], [inner, 'inner box data-motion']]);
+                    getPageMotion(); // publishes window.components.motion
+
+                    // The page level: one switch for every component on the page.
+                    $('mo02-page').addEventListener('change', (event) => {
+                        window.components.motion = event.target.value;
+                    });
+                    // An author attribute on <html>: while a page level is set, core puts it back on 'auto'.
+                    $('mo02-html').addEventListener('change', (event) => {
+                        const setAuthorLevel = (value) => (value ? html.setAttribute('data-motion', value) : html.removeAttribute('data-motion'));
+                        if (window.components.motion === 'auto') return setAuthorLevel(event.target.value);
+                        window.components.motion = 'auto';
+                        setAuthorLevel(event.target.value);
+                        window.components.motion = $('mo02-page').value;
+                    });
+                    // The page level lives on <html>: don't carry it into the next page of the examples.
+                    window.addEventListener('pagehide', () => {
+                        window.components.motion = 'auto';
+                        html.removeAttribute('data-motion');
+                    });
+
+                    /** Which layer decides for `el`, walking out the way CSS inheritance does (a page helper, not core). */
+                    function getDecidingLayer(el) {
+                        if (reduced.matches) return { level: 'none', by: 'the OS "reduce motion" setting' };
+                        if (el.motion !== 'auto') return { level: el.motion, by: `its own motion="${el.motion}"` };
+                        for (let node = el.parentElement; node && node !== html; node = node.parentElement) {
+                            const level = node.getAttribute('data-motion');
+                            if (level) return { level, by: LAYER_NAMES.get(node) ?? `<${node.localName}> data-motion` };
+                        }
+                        const pageLevel = html.getAttribute('data-motion');
+                        if (!pageLevel) return { level: 'auto', by: "the component's own speed (no layer set)" };
+                        const isFromScript = window.components.motion !== 'auto';
+                        return { level: pageLevel, by: isFromScript ? 'the page (window.components.motion)' : 'the page (author <html data-motion>)' };
+                    }
+
+                    const describe = (el) => (el.hasAttribute('data-motion') ? `data-motion="${el.getAttribute('data-motion')}"` : '(no data-motion)');
+
+                    function showLayers() {
+                        $('mo02-table').replaceChildren(...components.map((el) => {
+                            const { level, by } = getDecidingLayer(el);
+                            const tone = level === 'none' ? 'muted' : level === 'auto' ? 'info' : 'ok';
+                            const pill = Object.assign(document.createElement('span'), { className: `pill pill--${tone}`, textContent: level });
+                            const cells = [el.getAttribute('label'), pill, by, el.durations.transition].map((content) => {
+                                const cell = document.createElement('td');
+                                cell.append(content);
+                                return cell;
+                            });
+                            cells[3].className = 'mono';
+                            const row = document.createElement('tr');
+                            row.append(...cells);
+                            return row;
+                        }));
+                        $('mo02-dom').textContent = [
+                            `<html>     ${describe(html)}`,
+                            `<section>  ${describe(section)}`,
+                            `  A        ${describe(components[0])}`,
+                            `  B        ${describe(components[1])}   ← only an element's OWN level is written on it`,
+                            `  inner    ${describe(inner)}`,
+                            `    C      ${describe(components[2])}`,
+                            `D          ${describe(components[3])}`,
+                        ].join('\n');
+                    }
+
+                    // Whoever writes a data-motion (a control, core, the page level), the log and the table follow.
+                    const NAMES = new Map([[html, '<html>'], [section, 'section'], [inner, 'inner box'],
+                        ...components.map((el) => [el, el.id.replace('mo02-', '').toUpperCase()])]);
+                    const lastLogged = new Map();
+                    new MutationObserver((records) => {
+                        for (const target of new Set(records.map((record) => record.target))) {
+                            if (!NAMES.has(target) || lastLogged.get(target) === describe(target)) continue;
+                            lastLogged.set(target, describe(target));
+                            appendLogLine(log, { name: NAMES.get(target), detail: describe(target) });
+                        }
+                        showLayers();
+                    }).observe(html, { attributes: true, attributeFilter: ['data-motion'], subtree: true });
+
+                    $('mo02-slide').addEventListener('click', () => {
+                        for (const demo of components) {
+                            demo.toggle();
+                            const { transition } = demo.durations;
+                            appendLogLine(log, { name: demo.getAttribute('label'), detail: `transition ${transition}`, variant: transition === '0s' ? undefined : 'info' });
+                        }
+                        showLayers();
+                    });
+                    reduced.addEventListener('change', showLayers);
+                    customElements.whenDefined('core-demo-motion').then(showLayers);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="html"><pre><code>window.components.motion = 'smooth';           // page level → &lt;html data-motion="smooth"&gt;
 &lt;section data-motion="none"&gt;                     &lt;!-- beats the page for everything inside --&gt;
   &lt;web-multiselect&gt;&lt;/web-multiselect&gt;             &lt;!-- auto: core writes nothing, inherits "none" --&gt;
@@ -162,35 +311,106 @@ el.motion = 'snappy';</code></pre></div>
                 <li><code>data-motion="none"</code> on the area → everything is instant, no waiting.</li>
                 <li>The checkbox → only the items are instant; the knob still slides.</li>
             </ul>
-            <div class="controls">
-                <label>area <code>data-motion</code>
-                    <select id="mo03-motion" class="w-sm">
-                        <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" id="mo03-off"> <code>--mo-item-animation-duration: 0s</code> (just the items)</label>
-                <button id="mo03-remove">Remove</button>
-                <button id="mo03-add" class="btn-outline">Add</button>
-                <button id="mo03-slide" class="btn-outline">Slide the knob</button>
-            </div>
-            <div class="grid-2 mt-1" id="mo03-area">
-                <div class="mo-list" id="mo03-list"></div>
-                <core-demo-motion id="mo03-knob" label="another animation (the knob)"></core-demo-motion>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Press Remove." id="mo03-log"></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Motion</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label>area <code>data-motion</code>
+                            <select id="mo03-motion" class="w-sm" data-kmwc-attribute="mo03-area:data-motion">
+                                <option value="">(none)</option><option>none</option><option>snappy</option><option>smooth</option>
+                            </select>
+                        </label>
+                        <label><input type="checkbox" id="mo03-off"> <code>--mo-item-animation-duration: 0s</code> (just the items)</label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="mo03-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="mo03-remove">Remove</button>
+                    <button type="button" id="mo03-add" class="btn-outline">Add</button>
+                    <button type="button" id="mo03-slide" class="btn-outline">Slide the knob</button>
+                </div>
+                <div class="grid-2" id="mo03-area">
+                    <div class="mo-list" id="mo03-list"></div>
+                    <core-demo-motion id="mo03-knob" label="another animation (the knob)"></core-demo-motion>
+                </div>
+                <div class="log-panel log-panel--dark" id="mo03-log" data-empty="Press Remove."></div>
+                <script type="module" data-kmwc-show>
+                    import { animateOut, readAnimationMs } from '@keenmate/web-components-core';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const $ = (id) => document.getElementById(id);
+                    const log = $('mo03-log');
+                    const list = $('mo03-list');
+                    /** Items still animating out → their animateOut handle (newest last). */
+                    const closing = new Map();
+                    let itemNumber = 0;
+
+                    const addItem = () => {
+                        const item = Object.assign(document.createElement('div'), { className: 'mo-item', textContent: `Item ${++itemNumber}` });
+                        list.append(item);
+                        return item;
+                    };
+                    for (let i = 0; i < 4; i++) addItem();
+
+                    $('mo03-remove').addEventListener('click', () => {
+                        const item = [...list.children].reverse().find((el) => !closing.has(el));
+                        if (!item) return;
+                        const startedAt = performance.now();
+                        const out = animateOut(item, {
+                            className: 'mo-item--closing',
+                            shouldSetHeightVar: true, // --km-exit-height: shrink in the flow
+                            afterExitCallback: () => { // at once when the duration is 0s
+                                closing.delete(item);
+                                item.remove();
+                                const tookMs = Math.round(performance.now() - startedAt);
+                                appendLogLine(log, tookMs
+                                    ? { name: item.textContent, detail: `removed after ${tookMs} ms (afterExitCallback)`, variant: 'success' }
+                                    : { name: item.textContent, detail: 'removed at once — duration 0s, no waiting' });
+                            },
+                        });
+                        if (!item.isConnected) return;
+                        closing.set(item, out);
+                        appendLogLine(log, { name: item.textContent, detail: `animating out — readAnimationMs = ${readAnimationMs(item)} ms`, variant: 'info' });
+                    });
+
+                    $('mo03-add').addEventListener('click', () => {
+                        const last = [...closing.keys()].pop();
+                        if (!last) {
+                            const item = addItem();
+                            appendLogLine(log, { name: item.textContent, detail: 'added — the enter keyframe plays on insert (no JS)', variant: 'info' });
+                            return;
+                        }
+                        closing.get(last).cancel(); // the class comes off, afterExitCallback never runs
+                        closing.delete(last);
+                        appendLogLine(log, { name: last.textContent, detail: 'cancel() — back before it left', variant: 'warning' });
+                    });
+
+                    // Just the items: their own duration token to 0s (the .mo-off class sets it).
+                    $('mo03-off').addEventListener('change', (event) => {
+                        $('mo03-area').classList.toggle('mo-off', event.target.checked);
+                    });
+
+                    $('mo03-slide').addEventListener('click', () => {
+                        const knob = $('mo03-knob');
+                        knob.toggle();
+                        appendLogLine(log, { name: 'knob', detail: `transition ${knob.durations.transition}` });
+                    });
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="css"><pre><code>.xx__row { animation: xx-row-in var(--xx-row-animation-duration, var(--xx-transition-normal)) var(--base-ease-out); }
 .xx__row--closing { animation: xx-row-out var(--xx-row-animation-duration, var(--xx-transition-normal)) var(--base-ease-in) forwards; }
 @keyframes xx-row-out { from { height: var(--km-exit-height); } to { height: 0; opacity: 0; } }
 
 :root { --xx-row-animation-duration: 0s; }   /* only the rows stop animating */</code></pre></div>
-            <div class="code-block" data-language="js"><pre><code>import { animateOut } from '@keenmate/web-components-core';
-
-const out = animateOut(row, {
-  className: 'xx__row--closing',
-  shouldSetHeightVar: true,            // --km-exit-height: shrink in the flow
-  afterExitCallback: () =&gt; row.remove(),          // at once when the duration is 0s
-});
-out.cancel();                          // re-added mid-close: the class comes off, afterExitCallback never runs</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -229,207 +449,14 @@ out.cancel();                          // re-added mid-close: the class comes of
     <script type="module" src="examples-motion-card.ts"></script>
 
     <script type="module">
-        import { animateOut, getPageMotion, readAnimationMs } from '/src/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        await customElements.whenDefined('core-demo-motion');
-        const $ = (id) => document.getElementById(id);
-
-        function log(panelId, tone, name, detail) {
-            const line = document.createElement('div');
-            line.className = tone ? `log-line log-line--${tone}` : 'log-line';
-            const nameCell = document.createElement('span');
-            nameCell.className = 'log-line__name';
-            nameCell.textContent = name;
-            const detailCell = document.createElement('span');
-            detailCell.textContent = detail;
-            line.append(nameCell, detailCell);
-            $(panelId).prepend(line);
-        }
-
-        function slide(cardSelector, panelId) {
-            for (const demo of document.querySelectorAll(`${cardSelector} core-demo-motion`)) {
-                demo.toggle();
-                const { transition, scroll } = demo.durations;
-                log(panelId, transition === '0s' ? 'muted' : 'info', demo.getAttribute('label'),
-                    `transition ${transition}, scroll ${scroll}${demo.dataset.motion ? ` — data-motion="${demo.dataset.motion}"` : ''}`);
-            }
-        }
-
-        // MO01 ------------------------------------------------------------
-        $('mo01-slide').addEventListener('click', () => slide('#mo01-grid', 'mo01-log'));
-
-        // MO02 ------------------------------------------------------------
-        getPageMotion(); // publishes window.components.motion
-        const html = document.documentElement;
-        const section = $('mo02-section-el');
-        const inner = $('mo02-inner-el');
+        // The note on top: does this browser report reduced motion?
         const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-        const LAYER_NAMES = new Map([[section, 'section data-motion'], [inner, 'inner box data-motion']]);
-        const mo02 = ['mo02-a', 'mo02-b', 'mo02-c', 'mo02-d'].map((id) => $(id));
+        const showOsSetting = () => { document.getElementById('os-status').textContent = reduced.matches ? 'yes' : 'no'; };
+        reduced.addEventListener('change', showOsSetting);
+        showOsSetting();
 
-        /** Which layer decides for `el`, walking out exactly the way CSS inheritance does. */
-        function decidedBy(el) {
-            if (reduced.matches) return { level: 'none', by: 'the OS "reduce motion" setting' };
-            if (el.motion !== 'auto') return { level: el.motion, by: `its own motion="${el.motion}"` };
-            for (let node = el.parentElement; node && node !== html; node = node.parentElement) {
-                const level = node.getAttribute('data-motion');
-                if (level) return { level, by: LAYER_NAMES.get(node) ?? `<${node.localName}> data-motion` };
-            }
-            const page = html.getAttribute('data-motion');
-            if (page) {
-                const fromJs = window.components.motion !== 'auto';
-                return { level: page, by: fromJs ? 'the page (window.components.motion)' : 'the page (author <html data-motion>)' };
-            }
-            return { level: 'auto', by: "the component's own speed (no layer set)" };
-        }
-
-        const attr = (el) => el.getAttribute('data-motion');
-        const show = (value) => (value ? `data-motion="${value}"` : '(no data-motion)');
-
-        function render2() {
-            $('mo02-section-tag').textContent = attr(section) ? `data-motion="${attr(section)}"` : '';
-            $('mo02-inner-tag').textContent = attr(inner) ? `data-motion="${attr(inner)}"` : '';
-            $('mo02-table').replaceChildren(...mo02.map((el) => {
-                const { level, by } = decidedBy(el);
-                const row = document.createElement('tr');
-                const tone = level === 'none' ? 'muted' : level === 'auto' ? 'info' : 'ok';
-                row.innerHTML = `<td>${el.getAttribute('label')}</td><td><span class="pill pill--${tone}">${level}</span></td>` +
-                    `<td>${by.replace(/</g, '&lt;')}</td><td class="mono">${el.durations.transition}</td>`;
-                return row;
-            }));
-            $('mo02-dom').textContent = [
-                `<html>     ${show(attr(html))}`,
-                `<section>  ${show(attr(section))}`,
-                `  A        ${show(attr(mo02[0]))}`,
-                `  B        ${show(attr(mo02[1]))}   ← only an element's OWN level is written on it`,
-                `  inner    ${show(attr(inner))}`,
-                `    C      ${show(attr(mo02[2]))}`,
-                `D          ${show(attr(mo02[3]))}`,
-            ].join('\n');
-        }
-
-        function setData(el, value) {
-            if (value) el.setAttribute('data-motion', value);
-            else el.removeAttribute('data-motion');
-        }
-
-        $('mo02-page').addEventListener('change', (e) => {
-            window.components.motion = e.target.value;
-            log('mo02-log', 'action', 'page', `window.components.motion = '${e.target.value}'`);
-            render2();
-        });
-        $('mo02-html').addEventListener('change', (e) => {
-            // An author attribute; while a page level is set, core restores this value on 'auto'.
-            const pageSet = window.components.motion !== 'auto';
-            if (pageSet) {
-                window.components.motion = 'auto';
-                setData(html, e.target.value);
-                window.components.motion = $('mo02-page').value;
-            } else {
-                setData(html, e.target.value);
-            }
-            log('mo02-log', 'action', '<html>', e.target.value ? `data-motion="${e.target.value}" (author)` : 'data-motion removed (author)');
-            render2();
-        });
-        $('mo02-section').addEventListener('change', (e) => {
-            setData(section, e.target.value);
-            log('mo02-log', 'action', 'section', e.target.value ? `data-motion="${e.target.value}"` : 'data-motion removed');
-            render2();
-        });
-        $('mo02-inner').addEventListener('change', (e) => {
-            setData(inner, e.target.value);
-            log('mo02-log', 'action', 'inner box', e.target.value ? `data-motion="${e.target.value}"` : 'data-motion removed');
-            render2();
-        });
-        $('mo02-own').addEventListener('change', (e) => {
-            mo02[1].motion = e.target.value;
-            log('mo02-log', 'action', 'B', `el.motion = '${e.target.value}'`);
-            render2();
-        });
-        $('mo02-slide').addEventListener('click', () => {
-            slide('#mo02-section-el', 'mo02-log');
-            slide('#mo02-d-wrap', 'mo02-log');
-            render2();
-        });
-        const resetMo02 = () => {
-            window.components.motion = 'auto';
-            setData(html, '');
-            setData(section, '');
-            setData(inner, '');
-            mo02[1].motion = 'smooth';
-            for (const [id, value] of [['mo02-page', 'auto'], ['mo02-html', ''], ['mo02-section', ''], ['mo02-inner', ''], ['mo02-own', 'smooth']]) $(id).value = value;
-        };
-        $('mo02-reset').addEventListener('click', () => {
-            resetMo02();
-            log('mo02-log', 'action', 'reset', 'every layer cleared');
-            render2();
-        });
-        // The page level lives on <html>: don't carry it into the next page of the examples.
-        window.addEventListener('pagehide', resetMo02);
-
-        // MO03 ------------------------------------------------------------
-        const list = $('mo03-list');
-        const area = $('mo03-area');
-        /** Items still animating out → their animateOut handle (newest last). */
-        const closing = new Map();
-        let itemSeq = 0;
-        const addItem = () => {
-            const item = document.createElement('div');
-            item.className = 'mo-item';
-            item.textContent = `Item ${++itemSeq}`;
-            list.append(item);
-            return item;
-        };
-        for (let i = 0; i < 4; i++) addItem();
-
-        $('mo03-remove').addEventListener('click', () => {
-            const item = [...list.children].reverse().find((el) => !closing.has(el));
-            if (!item) return;
-            const started = performance.now();
-            const out = animateOut(item, {
-                className: 'mo-item--closing',
-                shouldSetHeightVar: true,
-                afterExitCallback: () => {
-                    closing.delete(item);
-                    item.remove();
-                    const took = Math.round(performance.now() - started);
-                    log('mo03-log', took ? 'ok' : 'muted', item.textContent,
-                        took ? `removed after ${took} ms (afterExitCallback)` : 'removed at once — duration 0s, no waiting');
-                },
-            });
-            if (item.isConnected) {
-                closing.set(item, out);
-                log('mo03-log', 'action', item.textContent, `animating out — readAnimationMs = ${readAnimationMs(item)} ms`);
-            }
-        });
-        $('mo03-add').addEventListener('click', () => {
-            const last = [...closing.keys()].pop();
-            if (last) {
-                closing.get(last).cancel();
-                closing.delete(last);
-                log('mo03-log', 'warn', last.textContent, 'cancel() — back before it left; afterExitCallback never runs');
-            } else {
-                const item = addItem();
-                log('mo03-log', 'info', item.textContent, 'added — the enter keyframe plays on insert (no JS)');
-            }
-        });
-        $('mo03-motion').addEventListener('change', (e) => {
-            setData(area, e.target.value);
-            log('mo03-log', 'action', 'area', e.target.value ? `data-motion="${e.target.value}"` : 'data-motion removed');
-        });
-        $('mo03-off').addEventListener('change', (e) => {
-            area.classList.toggle('mo-off', e.target.checked);
-            log('mo03-log', 'action', 'items', e.target.checked
-                ? '--mo-item-animation-duration: 0s (the knob keeps its speed)'
-                : 'token back to its default (a speed token)');
-        });
-        $('mo03-slide').addEventListener('click', () => {
-            const knob = $('mo03-knob');
-            knob.toggle();
-            log('mo03-log', knob.durations.transition === '0s' ? 'muted' : 'info', 'knob', `transition ${knob.durations.transition}`);
-        });
-
-        const showOs = () => { $('os-status').textContent = reduced.matches ? 'yes' : 'no'; render2(); };
-        reduced.addEventListener('change', showOs);
-        showOs();
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('motion');
     </script>
