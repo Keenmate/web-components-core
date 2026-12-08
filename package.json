@@ -90,13 +90,13 @@
   },
   "devDependencies": {
     "@keenmate/base-css-variables": "^2.3.0",
-    "@keenmate/web-components-devkit": "^1.0.0-rc21",
+    "@keenmate/web-components-devkit": "^1.0.0-rc23",
     "@playwright/test": "^1.65.0",
     "@vitest/coverage-v8": "^5.1.0",
     "happy-dom": "^21.0.4",
     "jsdom": "^31.0.1",
     "typescript": "^5.5.0",
-    "vite": "^7.3.8",
+    "vite": "^8.4.2",
     "vitest": "^5.1.0"
   },
   "allowScripts": {
