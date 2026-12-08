@@ -13,26 +13,67 @@
                 motion level, and take their button texts from <code>labels</code>. Under 480px wide they open as a
                 bottom sheet. Try both rows and compare.
             </p>
-            <div class="controls">
-                <span class="demo-label">Core:</span>
-                <button id="dl01-confirm">confirmDialog (danger)</button>
-                <button id="dl01-prompt">promptDialog (validated URL)</button>
-                <button id="dl01-cz">confirmDialog in Czech</button>
-            </div>
-            <div class="controls">
-                <span class="demo-label">Browser:</span>
-                <button id="dl01-native-confirm" class="btn-outline">window.confirm</button>
-                <button id="dl01-native-prompt" class="btn-outline">window.prompt</button>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Press a button above." id="dl01-log"></div>
-            <div class="code-block" data-language="js"><pre><code>import { confirmDialog, promptDialog } from '@keenmate/web-components-core/dialog';
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="dl01-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <span class="demo-label">Core:</span>
+                    <button type="button" id="dl01-confirm"><code>confirmDialog</code> (danger)</button>
+                    <button type="button" id="dl01-prompt"><code>promptDialog</code> (validated URL)</button>
+                    <button type="button" id="dl01-cz"><code>confirmDialog</code> in Czech</button>
+                </div>
+                <div class="controls">
+                    <span class="demo-label">Browser:</span>
+                    <button type="button" id="dl01-native-confirm" class="btn-outline"><code>window.confirm</code></button>
+                    <button type="button" id="dl01-native-prompt" class="btn-outline"><code>window.prompt</code></button>
+                </div>
+                <div class="log-panel log-panel--dark" id="dl01-log" data-empty="Press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { confirmDialog, promptDialog } from '@keenmate/web-components-core/dialog';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
 
-if (await confirmDialog({ title: 'Delete row?', message: 'This cannot be undone.', isDanger: true, confirmLabel: 'Delete' })) { … }
+                    const log = document.getElementById('dl01-log');
 
-const url = await promptDialog({
-  title: 'Image URL', value: 'https://',
-  validate: (v) => (/^https:\/\/.+/.test(v) ? null : 'Must start with https://'),  // keeps it open
-});                                                                                // null = cancelled</code></pre></div>
+                    document.getElementById('dl01-confirm').addEventListener('click', async (event) => {
+                        const isConfirmed = await confirmDialog({
+                            title: 'Delete row?', message: 'This cannot be undone.', isDanger: true, confirmLabel: 'Delete',
+                            trigger: event.currentTarget, // focus comes back here
+                        });
+                        appendLogLine(log, { name: 'confirmDialog', detail: isConfirmed });
+                    });
+
+                    document.getElementById('dl01-prompt').addEventListener('click', async (event) => {
+                        const url = await promptDialog({
+                            title: 'Image URL', label: 'Address of the image', value: 'https://', inputType: 'url',
+                            trigger: event.currentTarget,
+                            // a message keeps the dialog open; null accepts
+                            validate: (value) => (/^https:\/\/.+/.test(value) ? null : 'Must start with https:// and have something after it'),
+                        });
+                        appendLogLine(log, { name: 'promptDialog', detail: url }); // null = cancelled
+                    });
+
+                    document.getElementById('dl01-cz').addEventListener('click', async (event) => {
+                        const isConfirmed = await confirmDialog({
+                            title: 'Smazat řádek?', message: 'Tuto akci nelze vrátit.', isDanger: true, confirmLabel: 'Smazat',
+                            labels: { cancel: 'Zrušit', close: 'Zavřít' }, trigger: event.currentTarget,
+                        });
+                        appendLogLine(log, { name: 'confirmDialog (cs)', detail: isConfirmed });
+                    });
+
+                    // The browser's own, for comparison
+                    document.getElementById('dl01-native-confirm').addEventListener('click', () => {
+                        appendLogLine(log, { name: 'window.confirm', detail: window.confirm('Delete row?\n\nThis cannot be undone.') });
+                    });
+                    document.getElementById('dl01-native-prompt').addEventListener('click', () => {
+                        appendLogLine(log, { name: 'window.prompt', detail: window.prompt('Image URL', 'https://') });
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -47,23 +88,73 @@ const url = await promptDialog({
                 and a click on the backdrop resolve <code>null</code>; with <code>isDismissible: false</code> only the
                 buttons close it.
             </p>
-            <div class="controls">
-                <button id="dl02-open">Unsaved changes…</button>
-                <button id="dl02-form">Rename (content + beforeCloseCallback)</button>
-                <button id="dl02-locked">isDismissible: false</button>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Press a button above." id="dl02-log"></div>
-            <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>import { openDialog } from '@keenmate/web-components-core/dialog';
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="dl02-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="dl02-open">Unsaved changes…</button>
+                    <button type="button" id="dl02-form">Rename (<code>content</code> + <code>beforeCloseCallback</code>)</button>
+                    <button type="button" id="dl02-locked"><code>isDismissible: false</code></button>
+                </div>
+                <div class="log-panel log-panel--dark" id="dl02-log" data-empty="Press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { openDialog } from '@keenmate/web-components-core/dialog';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
 
-const choice = await openDialog({
-  title: 'Unsaved changes',
-  message: 'Save before closing?',
-  actions: [
-    { value: 'discard', label: 'Discard', isDanger: true },
-    { value: 'cancel', label: 'Keep editing' },
-    { value: 'save', label: 'Save', isPrimary: true },
-  ],
-}).result;                                  // 'save' | 'discard' | 'cancel' | null</code></pre></div>
+                    const log = document.getElementById('dl02-log');
+
+                    document.getElementById('dl02-open').addEventListener('click', async (event) => {
+                        const choice = await openDialog({
+                            title: 'Unsaved changes', message: 'You changed 3 fields.\nSave them before closing?',
+                            trigger: event.currentTarget,
+                            actions: [
+                                { value: 'discard', label: 'Discard', isDanger: true },
+                                { value: 'cancel', label: 'Keep editing' },
+                                { value: 'save', label: 'Save', isPrimary: true },
+                            ],
+                        }).result; // 'save' | 'discard' | 'cancel' | null
+                        appendLogLine(log, { name: 'openDialog', detail: choice });
+                    });
+
+                    document.getElementById('dl02-form').addEventListener('click', async (event) => {
+                        // Your own content node, styled with the dialog's field classes
+                        const field = document.createElement('div');
+                        field.className = 'km-dialog__field';
+                        const label = Object.assign(document.createElement('label'), { htmlFor: 'dl02-name', textContent: 'New name' });
+                        const input = Object.assign(document.createElement('input'), { id: 'dl02-name', className: 'km-dialog__input', value: 'Quarterly report' });
+                        const error = Object.assign(document.createElement('div'), { className: 'km-dialog__error' });
+                        field.append(label, input, error);
+
+                        const dialog = openDialog({
+                            title: 'Rename', content: field, trigger: event.currentTarget, initialFocus: () => input,
+                            actions: [{ value: 'cancel', label: 'Cancel' }, { value: 'save', label: 'Save', isPrimary: true }],
+                            beforeCloseCallback: (value) => {
+                                if (value !== 'save' || input.value.trim()) return true;
+                                error.textContent = 'The name can’t be empty.';
+                                appendLogLine(log, { name: 'beforeCloseCallback("save")', detail: 'false — kept open', variant: 'warning' });
+                                return false;
+                            },
+                        });
+                        input.select();
+                        const choice = await dialog.result;
+                        appendLogLine(log, { name: 'openDialog', detail: choice === 'save' ? { choice, name: input.value } : choice });
+                    });
+
+                    document.getElementById('dl02-locked').addEventListener('click', async (event) => {
+                        const choice = await openDialog({
+                            title: 'Accept the terms', message: 'Escape, the backdrop and Back do nothing here — only a button closes it.',
+                            isDismissible: false, trigger: event.currentTarget,
+                            actions: [{ value: 'decline', label: 'Decline' }, { value: 'accept', label: 'Accept', isPrimary: true }],
+                        }).result;
+                        appendLogLine(log, { name: 'openDialog (isDismissible: false)', detail: choice });
+                    });
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -79,11 +170,27 @@ const choice = await openDialog({
                 the second press. Core never closes anything itself — <code>dismissCallback(reason)</code> tells the
                 component, which closes and calls <code>end()</code>.
             </p>
-            <div class="controls">
-                <label><input type="checkbox" id="dl03-backdrop" checked> <code>backdrop: true</code></label>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Session</h3>
+                    </div>
+                    <div class="controls">
+                        <label title="The demo element's backdrop attribute, passed to startModalSession({ backdrop })">
+                            <input type="checkbox" id="dl03-backdrop" value="true" data-kmwc-unchecked="false" checked
+                                data-kmwc-attribute="dl03-modal:backdrop"> <code>backdrop: true</code></label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="dl03-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <core-demo-modal id="dl03-modal"></core-demo-modal>
-            </div>
-            <div class="log-panel log-panel--dark mt-1" data-empty="Open the panel, then close it any way you like." id="dl03-log"></div>
+                <div class="log-panel log-panel--dark" id="dl03-log" data-empty="Open the panel, then close it any way you like."
+                    data-kmwc-event-log="dl03-modal: panel-open, panel-close, dropdown-close"></div>
+            </kmwc-demo>
+            <p>Inside the component (<code>examples-dialog-card.ts</code>):</p>
             <div class="code-block" data-language="ts"><pre><code>import { startModalSession } from '@keenmate/web-components-core';
 
 open() {
@@ -108,13 +215,38 @@ close() {
             <p>
                 One z-index scale for every overlay. A dialog, a phone full-screen sheet or a drawer is the
                 <strong>modal</strong> tier, so whatever opens inside it — the dropdown in DL03, a tooltip, a toast —
-                is a higher tier and stacks above it with no special case.
+                is a higher tier and stacks above it with no special case. The table is read from <code>Z_INDEX</code> itself.
             </p>
-            <table class="reference-table">
-                <thead><tr><th>Tier</th><th>Token</th><th>Default</th><th>For</th></tr></thead>
-                <tbody id="dl04-tiers"></tbody>
-            </table>
-            <div class="code-block mt-1" data-language="ts"><pre><code>import { Z_INDEX } from '@keenmate/web-components-core';
+            <kmwc-demo markup-hidden>
+                <table class="reference-table">
+                    <thead><tr><th>Tier</th><th>Token</th><th>Default</th><th>For</th></tr></thead>
+                    <tbody id="dl04-tiers"></tbody>
+                </table>
+                <script type="module" data-kmwc-show>
+                    import { Z_INDEX } from '@keenmate/web-components-core';
+
+                    const USES = {
+                        modalBackdrop: 'the dimmed layer under a dialog / sheet',
+                        modal: 'dialogs, phone full-screen sheets, drawers',
+                        dropdown: 'a field’s dropdown panel',
+                        popover: 'other floating panels',
+                        toast: 'notifications (visible over a dialog)',
+                        tooltip: 'hover / focus hints, the top',
+                    };
+                    const rows = Object.entries(Z_INDEX).map(([tier, value]) => {
+                        const [, token, fallback] = /var\((--[a-z-]+), (\d+)\)/.exec(value); // 'var(--base-z-modal, 1000)'
+                        const row = document.createElement('tr');
+                        for (const [text, isCode] of [[tier, true], [token, true], [fallback, false], [USES[tier], false]]) {
+                            const cell = row.insertCell();
+                            if (isCode) cell.append(Object.assign(document.createElement('code'), { textContent: text }));
+                            else cell.textContent = text;
+                        }
+                        return row;
+                    });
+                    document.getElementById('dl04-tiers').replaceChildren(...rows);
+                </script>
+            </kmwc-demo>
+            <div class="code-block" data-language="ts"><pre><code>import { Z_INDEX } from '@keenmate/web-components-core';
 
 const CSS = `.my-sheet { z-index: ${Z_INDEX.modal}; }
              .my-sheet .hint { z-index: calc(${Z_INDEX.tooltip} + 1); }`;   // a sub-layer: never a bare 9999</code></pre></div>
@@ -139,181 +271,12 @@ const CSS = `.my-sheet { z-index: ${Z_INDEX.modal}; }
             </table>
         </div>
 
+    <!-- The demo web component (registers <core-demo-modal>). -->
+    <script type="module" src="examples-dialog-card.ts"></script>
+
     <script type="module">
-        import { startModalSession, Z_INDEX } from '/src/index.ts';
-        import { confirmDialog, promptDialog, openDialog } from '/src/dialog/index.ts';
-        import { createPopover } from '/src/positioning/index.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        const logTo = (id) => (text) => {
-            const panel = document.getElementById(id);
-            const line = document.createElement('div');
-            line.textContent = `${new Date().toLocaleTimeString()}  ${text}`;
-            panel.prepend(line);
-        };
-
-        // ── DL01 ───────────────────────────────────────────────────────────
-        const log1 = logTo('dl01-log');
-        document.getElementById('dl01-confirm').onclick = async (e) => {
-            const ok = await confirmDialog({ title: 'Delete row?', message: 'This cannot be undone.', isDanger: true, confirmLabel: 'Delete', trigger: e.currentTarget });
-            log1(`confirmDialog → ${ok}`);
-        };
-        document.getElementById('dl01-prompt').onclick = async (e) => {
-            const url = await promptDialog({
-                title: 'Image URL', label: 'Address of the image', value: 'https://', inputType: 'url', trigger: e.currentTarget,
-                validate: (v) => (/^https:\/\/.+/.test(v) ? null : 'Must start with https:// and have something after it'),
-            });
-            log1(`promptDialog → ${JSON.stringify(url)}`);
-        };
-        document.getElementById('dl01-cz').onclick = async (e) => {
-            const ok = await confirmDialog({
-                title: 'Smazat řádek?', message: 'Tuto akci nelze vrátit.', isDanger: true, confirmLabel: 'Smazat',
-                labels: { cancel: 'Zrušit', close: 'Zavřít' }, trigger: e.currentTarget,
-            });
-            log1(`confirmDialog (cs) → ${ok}`);
-        };
-        document.getElementById('dl01-native-confirm').onclick = () => log1(`window.confirm → ${window.confirm('Delete row?\n\nThis cannot be undone.')}`);
-        document.getElementById('dl01-native-prompt').onclick = () => log1(`window.prompt → ${JSON.stringify(window.prompt('Image URL', 'https://'))}`);
-
-        // ── DL02 ───────────────────────────────────────────────────────────
-        const log2 = logTo('dl02-log');
-        document.getElementById('dl02-open').onclick = async (e) => {
-            const choice = await openDialog({
-                title: 'Unsaved changes', message: 'You changed 3 fields.\nSave them before closing?', trigger: e.currentTarget,
-                actions: [
-                    { value: 'discard', label: 'Discard', isDanger: true },
-                    { value: 'cancel', label: 'Keep editing' },
-                    { value: 'save', label: 'Save', isPrimary: true },
-                ],
-            }).result;
-            log2(`openDialog → ${JSON.stringify(choice)}`);
-        };
-        document.getElementById('dl02-form').onclick = async (e) => {
-            const field = document.createElement('div');
-            field.className = 'km-dialog__field';
-            field.innerHTML = '<label for="dl02-name">New name</label><input id="dl02-name" class="km-dialog__input" value="Quarterly report"><div class="km-dialog__error" id="dl02-error"></div>';
-            const input = field.querySelector('input');
-            const error = field.querySelector('.km-dialog__error');
-            const handle = openDialog({
-                title: 'Rename', content: field, trigger: e.currentTarget, initialFocus: () => input,
-                actions: [{ value: 'cancel', label: 'Cancel' }, { value: 'save', label: 'Save', isPrimary: true }],
-                beforeCloseCallback: (value) => {
-                    if (value !== 'save' || input.value.trim()) return true;
-                    error.textContent = 'The name can’t be empty.';
-                    log2('beforeCloseCallback("save") → false (kept open)');
-                    return false;
-                },
-            });
-            input.select();
-            const choice = await handle.result;
-            log2(`openDialog → ${JSON.stringify(choice)}${choice === 'save' ? `, name = ${JSON.stringify(input.value)}` : ''}`);
-        };
-        document.getElementById('dl02-locked').onclick = async (e) => {
-            const choice = await openDialog({
-                title: 'Accept the terms', message: 'Escape, the backdrop and Back do nothing here — only a button closes it.',
-                isDismissible: false, trigger: e.currentTarget,
-                actions: [{ value: 'decline', label: 'Decline' }, { value: 'accept', label: 'Accept', isPrimary: true }],
-            }).result;
-            log2(`openDialog (isDismissible: false) → ${JSON.stringify(choice)}`);
-        };
-
-        // ── DL03 ───────────────────────────────────────────────────────────
-        const log3 = logTo('dl03-log');
-        const MODAL_CSS = `
-            /* Fallbacks = the base-css-variables contract (defaults + formulas on the demo's own surface token). */
-            :host { display: inline-block;
-                    --demo-main-bg: var(--base-main-bg, light-dark(#ffffff, #1e293b));
-                    --demo-border-color: var(--base-border-color, light-dark(oklch(from var(--demo-main-bg) calc(l - 0.096) c h), oklch(from var(--demo-main-bg) calc(l + 0.192) c h))); }
-            .panel { position: fixed; top: 50%; left: 50%; translate: -50% -50%; z-index: ${Z_INDEX.modal};
-                     box-sizing: border-box; width: min(26rem, calc(100vw - 2rem)); padding: 1rem;
-                     background: var(--base-elevated-bg, light-dark(oklch(from var(--demo-main-bg) calc(l - 0.03) c h), oklch(from var(--demo-main-bg) calc(l + 0.06) c h))); color: var(--base-text-color-1, light-dark(#334155, #f1f5f9));
-                     border: 1px solid var(--demo-border-color); border-radius: 8px; box-shadow: 0 12px 40px light-dark(rgb(0 0 0 / .25), rgb(0 0 0 / .6)); }
-            .panel[hidden] { display: none; }
-            .panel h3 { margin: 0 0 .75rem; font-size: 1.1rem; }
-            .row { display: flex; gap: .5rem; flex-wrap: wrap; margin-top: .75rem; justify-content: flex-end; }
-            input { width: 100%; box-sizing: border-box; padding: .4rem; font: inherit; }
-            button { font: inherit; padding: .35rem .75rem; }
-            .dropdown { display: none; z-index: ${Z_INDEX.dropdown}; min-width: 12rem; padding: .25rem;
-                        background: var(--base-dropdown-bg, var(--demo-main-bg)); color: inherit;
-                        border: 1px solid var(--demo-border-color); border-radius: 6px; box-shadow: 0 6px 18px light-dark(rgb(0 0 0 / .2), rgb(0 0 0 / .5)); }
-            .dropdown.is-open { display: block; }
-            .dropdown button { display: block; width: 100%; text-align: start; padding: .4rem .6rem; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
-            .dropdown button:hover, .dropdown button:focus-visible { background: var(--base-hover-bg, light-dark(color-mix(in oklch, oklch(from var(--demo-main-bg) calc(l - 0.45) c h) 14%, transparent), color-mix(in oklch, oklch(from var(--demo-main-bg) calc(l + 0.45) c h) 28%, transparent))); }
-        `;
-        class CoreDemoModal extends HTMLElement {
-            #session = null;
-            #popover = null;
-            connectedCallback() {
-                if (this.shadowRoot) return;
-                const root = this.attachShadow({ mode: 'open' });
-                root.innerHTML = `<style>${MODAL_CSS}</style>
-                    <button type="button" id="open">Open the component's panel</button>
-                    <div class="panel" id="panel" hidden aria-labelledby="title">
-                        <h3 id="title">Booking details</h3>
-                        <label>Guest name <input id="name" value="Jana Nováková"></label>
-                        <div class="row">
-                            <button type="button" id="room">Room type ▾</button>
-                            <button type="button" id="cancel">Cancel</button>
-                            <button type="button" id="ok">OK</button>
-                        </div>
-                        <div class="dropdown" id="dropdown" role="listbox">
-                            <button type="button" role="option">Single</button>
-                            <button type="button" role="option">Double</button>
-                            <button type="button" role="option">Suite</button>
-                        </div>
-                    </div>`;
-                const $ = (id) => root.getElementById(id);
-                $('open').onclick = () => this.open();
-                $('cancel').onclick = () => this.close('cancel button');
-                $('ok').onclick = () => this.close('OK button');
-                // the dropdown lives INSIDE the panel, so it isn't made inert
-                this.#popover = createPopover({
-                    reference: $('room'), panel: $('dropdown'), container: $('panel'),
-                    shouldKeepMounted: true, visibleClass: 'is-open', placement: 'bottom-start',
-                    shouldCloseOnEscape: true, shouldCloseOnOutsideClick: true,
-                    onClose: (reason) => log3(`dropdown closed (${reason})`),
-                });
-                $('room').onclick = () => (this.#popover.isOpen ? this.#popover.close() : this.#popover.open());
-                $('dropdown').onclick = (e) => {
-                    const option = e.target.closest('button');
-                    if (!option) return;
-                    $('room').textContent = `${option.textContent} ▾`;
-                    this.#popover.close();
-                    $('room').focus();
-                };
-            }
-            open() {
-                const root = this.shadowRoot;
-                const panel = root.getElementById('panel');
-                panel.hidden = false;
-                this.#session = startModalSession(panel, {
-                    backdrop: document.getElementById('dl03-backdrop').checked,
-                    dismissCallback: (reason) => this.close(`dismissCallback('${reason}')`),
-                    trigger: root.getElementById('open'),
-                });
-                log3('opened — try Tab, Escape, clicking the page');
-            }
-            close(how) {
-                if (!this.#session) return;
-                this.#popover?.close();
-                this.shadowRoot.getElementById('panel').hidden = true;
-                this.#session.end();
-                this.#session = null;
-                log3(`closed by ${how}`);
-            }
-        }
-        customElements.define('core-demo-modal', CoreDemoModal);
-
-        // ── DL04 ───────────────────────────────────────────────────────────
-        const FOR = {
-            modalBackdrop: 'the dimmed layer under a dialog / sheet',
-            modal: 'dialogs, phone full-screen sheets, drawers',
-            dropdown: 'a field’s dropdown panel',
-            popover: 'other floating panels',
-            toast: 'notifications (visible over a dialog)',
-            tooltip: 'hover / focus hints, the top',
-        };
-        document.getElementById('dl04-tiers').innerHTML = Object.entries(Z_INDEX).map(([tier, value]) => {
-            const [, token, fallback] = /var\((--[a-z-]+), (\d+)\)/.exec(value);
-            return `<tr><td><code>${tier}</code></td><td><code>${token}</code></td><td>${fallback}</td><td>${FOR[tier]}</td></tr>`;
-        }).join('');
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('dialog');
     </script>
