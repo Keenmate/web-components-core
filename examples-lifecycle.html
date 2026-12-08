@@ -31,18 +31,48 @@
                 <code>on:'update'</code> input (<code>accent</code>) is patched in place, and in a mixed batch the
                 rebuild wins. <code>ready</code> is only ever announced once per element.
             </p>
-            <div class="controls">
-                <button id="lc01-create">Create + append</button>
-                <button id="lc01-label">label → rebuild (<code>reinit</code>)</button>
-                <button id="lc01-accent">accent → patch (<code>update</code>)</button>
-                <button id="lc01-both">both in one <code>batch()</code></button>
-                <button id="lc01-reset" class="btn-danger" title="destroy() the element, clear the timeline, start over">↺ Reset</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="lc01-reset" title="destroy() the element, clear the timeline, start over">↺ Start over</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="lc01-create">Create + append</button>
+                    <button type="button" id="lc01-label">label → rebuild (<code>reinit</code>)</button>
+                    <button type="button" id="lc01-accent">accent → patch (<code>update</code>)</button>
+                    <button type="button" id="lc01-both">both in one <code>batch()</code></button>
+                </div>
                 <div class="field-row" id="lc01-stage"></div>
                 <div class="css-readout" id="lc01-state"></div>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="lc01-log"></div>
-            </div>
+                <div class="log-panel log-panel--dark" style="--log-max-height: 19rem" id="lc01-log" data-empty="Timeline — press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { bindAction, bindStartOver, createCard, createTimeline, getNextAccent, getNextLabel, showState } from './examples-data/lifecycle-timeline.js';
+
+                    const timeline = createTimeline('lc01');
+                    const stage = document.getElementById('lc01-stage');
+                    let el = null;
+                    const refresh = () => showState('lc01-state', el);
+
+                    bindAction('lc01-create', timeline, () => {
+                        stage.replaceChildren();
+                        el = createCard(timeline); // ready event + onReady twin + whenReady() go to the timeline
+                        stage.append(el);          // reinit() → connect(), synchronously, inside append
+                        timeline.note(`after append (sync): isReady = ${el.isReady}`, el);
+                        const created = el;
+                        Promise.resolve().then(() => timeline.note(`one microtask later: isReady = ${created.isReady}`, created));
+                    }, refresh);
+                    bindAction('lc01-label', timeline, () => { if (el) el.label = getNextLabel(); }, refresh);   // on:'reinit'
+                    bindAction('lc01-accent', timeline, () => { if (el) el.accent = getNextAccent(el); }, refresh); // on:'update'
+                    bindAction('lc01-both', timeline, () => {
+                        if (el) el.batch(() => { el.label = getNextLabel(); el.accent = getNextAccent(el); }); // one reinit(), no update()
+                    }, refresh);
+                    bindStartOver('lc01-reset', timeline, () => el, () => { el = null; }, refresh);
+                    refresh();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>const el = document.createElement('core-demo-lifecycle');
 el.addEventListener('ready', (e) =&gt; log('ready event', e.detail.element === el));
 el.onReady = (detail) =&gt; log('onReady twin');      // same detail object as the event
@@ -72,20 +102,61 @@ el.batch(() =&gt; { el.label = 'B'; el.accent = 'amber'; });   // one reinit(), 
                 nothing. While the gate is closed, <code>whenSettled()</code> stays pending until the release, so
                 release first and await after.
             </p>
-            <div class="controls">
-                <button id="lc02-create">Create with <code>shouldDefer = true</code> + append</button>
-                <button id="lc02-label">set label</button>
-                <button id="lc02-accent">set accent</button>
-                <button id="lc02-release"><code>release()</code></button>
-                <button id="lc02-remove-defer"><code>removeAttribute('defer')</code></button>
-                <button id="lc02-redefer"><code>shouldDefer = true</code> again, then set label</button>
-                <button id="lc02-reset" class="btn-danger" title="destroy() the element, clear the timeline, start over">↺ Reset</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="lc02-reset" title="destroy() the element, clear the timeline, start over">↺ Start over</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="lc02-create">Create with <code>shouldDefer = true</code> + append</button>
+                    <button type="button" id="lc02-label">set label</button>
+                    <button type="button" id="lc02-accent">set accent</button>
+                    <button type="button" id="lc02-release"><code>release()</code></button>
+                    <button type="button" id="lc02-remove-defer"><code>removeAttribute('defer')</code></button>
+                    <button type="button" id="lc02-redefer"><code>shouldDefer = true</code> again, then set label</button>
+                </div>
                 <div class="field-row" id="lc02-stage"></div>
                 <div class="css-readout" id="lc02-state"></div>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="lc02-log"></div>
-            </div>
+                <div class="log-panel log-panel--dark" style="--log-max-height: 19rem" id="lc02-log" data-empty="Timeline — press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { bindAction, bindStartOver, createCard, createTimeline, getNextAccent, getNextLabel, showState } from './examples-data/lifecycle-timeline.js';
+
+                    const timeline = createTimeline('lc02');
+                    const stage = document.getElementById('lc02-stage');
+                    let el = null;
+                    const refresh = () => showState('lc02-state', el, el ? [['shouldDefer', el.shouldDefer]] : []);
+
+                    bindAction('lc02-create', timeline, () => {
+                        stage.replaceChildren();
+                        el = createCard(timeline);
+                        el.shouldDefer = true; // or <core-demo-lifecycle defer> in markup
+                        stage.append(el);
+                        timeline.note('appended with defer — nothing built', el);
+                    }, refresh);
+                    bindAction('lc02-label', timeline, () => {
+                        if (!el) return;
+                        el.label = `Configured ${getNextLabel()}`; // stored — no reinit() yet
+                        timeline.note(`el.label = "${el.label}"`, el);
+                    }, refresh);
+                    bindAction('lc02-accent', timeline, () => {
+                        if (!el) return;
+                        el.accent = getNextAccent(el); // stored — no update() either
+                        timeline.note(`el.accent = "${el.accent}"`, el);
+                    }, refresh);
+                    bindAction('lc02-release', timeline, () => el?.release(), refresh); // ONE reinit() with both, connect(), ready
+                    bindAction('lc02-remove-defer', timeline, () => el?.removeAttribute('defer'), refresh);
+                    bindAction('lc02-redefer', timeline, () => {
+                        if (!el) return;
+                        el.shouldDefer = true; // latched: no effect after the first build
+                        el.batch(() => { el.label = getNextLabel(); });
+                    }, refresh);
+                    bindStartOver('lc02-reset', timeline, () => el, () => { el = null; }, refresh);
+                    refresh();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>&lt;!-- markup: hold the first build until the app has configured it --&gt;
 &lt;core-demo-lifecycle id="card" defer&gt;&lt;/core-demo-lifecycle&gt;
 
@@ -110,28 +181,69 @@ el.shouldDefer = true;                         // latched: no effect after the f
                 while the element is detached is held, and on reconnect it is applied <em>before</em>
                 <code>connect()</code>. That counts as a real rebuild, so the typed text resets.
             </p>
-            <div class="controls">
-                <button id="lc03-move">Move to the other box</button>
-                <button id="lc03-reorder">Reorder (swap with neighbour)</button>
-                <button id="lc03-detach">Detach</button>
-                <button id="lc03-detached-label">Change label while detached</button>
-                <button id="lc03-attach">Re-attach</button>
-                <button id="lc03-reset" class="btn-danger" title="destroy() the element, clear the timeline, start over">↺ Reset</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="lc03-reset" title="destroy() the element, clear the timeline, start over">↺ Start over</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="lc03-move">Move to the other box</button>
+                    <button type="button" id="lc03-reorder">Reorder (swap with neighbour)</button>
+                    <button type="button" id="lc03-detach">Detach</button>
+                    <button type="button" id="lc03-detached-label">Change label while detached</button>
+                    <button type="button" id="lc03-attach">Re-attach</button>
+                </div>
                 <div class="grid" style="--grid-min: 14rem; --grid-gap: 1rem">
                     <div class="lc-box" id="lc03-box-a"><span class="lc-box-title">box A</span><span class="lc-chip" id="lc03-neighbour">neighbour</span></div>
                     <div class="lc-box" id="lc03-box-b"><span class="lc-box-title">box B</span></div>
                 </div>
                 <div class="css-readout" id="lc03-state"></div>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="lc03-log"></div>
-            </div>
-            <div class="code-block" data-language="js"><pre><code>boxB.append(el);                 // disconnect() → connect()   — no reinit(), state kept
-boxA.insertBefore(el, neighbour); // reorder: the same
+                <div class="log-panel log-panel--dark" style="--log-max-height: 19rem" id="lc03-log" data-empty="Timeline — press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { bindAction, bindStartOver, createCard, createTimeline, showState } from './examples-data/lifecycle-timeline.js';
 
-el.remove();
-el.label = 'Changed while detached';  // held (whenSettled() resolves on the next connect)
-boxA.append(el);                  // reinit() (the held change) → connect()</code></pre></div>
+                    const timeline = createTimeline('lc03');
+                    const boxA = document.getElementById('lc03-box-a');
+                    const boxB = document.getElementById('lc03-box-b');
+                    const neighbour = document.getElementById('lc03-neighbour');
+                    let el;
+                    /** The state that lives in the shadow DOM: it survives a move, not a rebuild. */
+                    const getTransientState = () => [
+                        ['typed', `"${el.shadowRoot?.querySelector('.lc-text')?.value ?? ''}"`],
+                        ['clicks', el.shadowRoot?.querySelector('.lc-click')?.textContent ?? ''],
+                        ['builds', el.builds], ['connects', el.connects],
+                    ];
+                    const refresh = () => showState('lc03-state', el, getTransientState());
+                    const setup = () => {
+                        el = createCard(timeline, { label: 'Move me' });
+                        boxA.insertBefore(el, neighbour);
+                        el.shadowRoot?.addEventListener('input', refresh);
+                        el.shadowRoot?.addEventListener('click', () => queueMicrotask(refresh));
+                    };
+                    setup();
+
+                    bindAction('lc03-move', timeline, () => {
+                        (el.parentElement === boxA ? boxB : boxA).append(el); // disconnect() → connect(), no reinit()
+                    }, refresh);
+                    bindAction('lc03-reorder', timeline, () => {
+                        // Exactly one move of the card: before the neighbour, or after it if already there.
+                        const isBefore = el.parentElement === boxA && el.nextElementSibling === neighbour;
+                        boxA.insertBefore(el, isBefore ? neighbour.nextSibling : neighbour);
+                    }, refresh);
+                    bindAction('lc03-detach', timeline, () => el.remove(), refresh);
+                    bindAction('lc03-detached-label', timeline, () => {
+                        if (el.isConnected) return timeline.note('detach it first', el);
+                        el.label = 'Changed while detached'; // held (whenSettled() resolves on the next connect)
+                        timeline.note(`el.label = "${el.label}" — held until reconnect`, el);
+                    }, refresh);
+                    bindAction('lc03-attach', timeline, () => { if (!el.isConnected) boxA.append(el); }, refresh); // reinit() → connect()
+                    bindStartOver('lc03-reset', timeline, () => el, setup, refresh);
+                    refresh();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -149,28 +261,58 @@ boxA.append(el);                  // reinit() (the held change) → connect()</c
                 afterwards is a fresh activation: <code>connect()</code> runs as usual, with no forced
                 <code>reinit()</code>.
             </p>
-            <div class="controls">
-                <button id="lc04-sync">Move to the other side (synchronous)</button>
-                <button id="lc04-remove"><code>el.remove()</code></button>
-                <button id="lc04-readd">Re-add</button>
-                <button id="lc04-reset" class="btn-danger" title="destroy() the element, clear the timeline, start over">↺ Reset</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="lc04-reset" title="destroy() the element, clear the timeline, start over">↺ Start over</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="lc04-sync">Move to the other side (synchronous)</button>
+                    <button type="button" id="lc04-remove"><code>el.remove()</code></button>
+                    <button type="button" id="lc04-readd">Re-add</button>
+                </div>
                 <div class="grid" style="--grid-min: 14rem; --grid-gap: 1rem">
                     <div class="lc-box" id="lc04-left"><span class="lc-box-title">left</span></div>
                     <div class="lc-box" id="lc04-right"><span class="lc-box-title">right</span></div>
                 </div>
                 <div class="css-readout" id="lc04-state"></div>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="lc04-log"></div>
-            </div>
+                <div class="log-panel log-panel--dark" style="--log-max-height: 19rem" id="lc04-log" data-empty="Timeline — press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { bindAction, bindStartOver, createCard, createTimeline, showState } from './examples-data/lifecycle-timeline.js';
+
+                    const timeline = createTimeline('lc04');
+                    const left = document.getElementById('lc04-left');
+                    const right = document.getElementById('lc04-right');
+                    let home = left; // the side the card is on (Re-add puts it back there)
+                    let el;
+                    const refresh = () => showState('lc04-state', el);
+                    const setup = () => {
+                        el = createCard(timeline, { label: 'Remove me' });
+                        home = left;
+                        home.append(el);
+                    };
+                    setup();
+
+                    bindAction('lc04-sync', timeline, () => {
+                        // One append = a synchronous move: disconnect() and connect() in the same task.
+                        home = home === left ? right : left;
+                        home.append(el);
+                        timeline.note(`now on the ${home === left ? 'left' : 'right'}`, el);
+                    }, refresh);
+                    bindAction('lc04-remove', timeline, () => el.remove(), refresh); // disconnect() … next frame: removedCallback()
+                    bindAction('lc04-readd', timeline, () => { if (!el.isConnected) home.append(el); }, refresh);
+                    bindStartOver('lc04-reset', timeline, () => el, setup, refresh);
+                    refresh();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="ts"><pre><code>class MyElement extends BlissElement {
   protected override removedCallback(): void {   // overriding it = opting in
     this.uploads.abortAll();                     // really gone, not just moved
   }
-}
-
-right.append(el);                          // move: disconnect(), connect() in one task; removedCallback never fires
-el.remove();                               // disconnect() … next frame: removedCallback()</code></pre></div>
+}</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -190,24 +332,61 @@ el.remove();                               // disconnect() … next frame: remov
                 back, create a new element. Compare the <b>label</b> chip (the stored value) with
                 <b>rendered</b> (what the card shows) after setting a label on a destroyed element.
             </p>
-            <div class="controls">
-                <button id="lc05-do-destroy"><code>destroy()</code></button>
-                <button id="lc05-destroy-again"><code>destroy()</code> again</button>
-                <button id="lc05-label">set label</button>
-                <button id="lc05-reinsert">Remove + re-insert</button>
-                <button id="lc05-new">Create a new element</button>
-                <button id="lc05-reset" class="btn-danger" title="destroy() the element, clear the timeline, start over">↺ Reset</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="lc05-reset" title="destroy() the element, clear the timeline, start over">↺ Start over</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="lc05-do-destroy"><code>destroy()</code></button>
+                    <button type="button" id="lc05-destroy-again"><code>destroy()</code> again</button>
+                    <button type="button" id="lc05-label">set label</button>
+                    <button type="button" id="lc05-reinsert">Remove + re-insert</button>
+                    <button type="button" id="lc05-new">Create a new element</button>
+                </div>
                 <div class="field-row" id="lc05-stage"></div>
                 <div class="css-readout" id="lc05-state"></div>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="lc05-log"></div>
-            </div>
-            <div class="code-block" data-language="js"><pre><code>el.destroy();       // disconnect() → destroyCallback()
-el.isDestroyed;     // true
-el.destroy();       // idempotent — no hooks run
-el.label = 'x';     // stored (el.label === 'x'), never reaches reinit()
-stage.append(el);   // console warning: "&lt;core-demo-lifecycle&gt; was destroyed — reconnecting it does nothing …"</code></pre></div>
+                <div class="log-panel log-panel--dark" style="--log-max-height: 19rem" id="lc05-log" data-empty="Timeline — press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { bindAction, bindStartOver, createCard, createTimeline, getNextLabel, showState } from './examples-data/lifecycle-timeline.js';
+
+                    const timeline = createTimeline('lc05');
+                    const stage = document.getElementById('lc05-stage');
+                    let el = null;
+                    const getRendered = () => el?.shadowRoot?.querySelector('.lc-label')?.textContent ?? '';
+                    const refresh = () => showState('lc05-state', el, [['rendered', `"${getRendered()}"`]]);
+                    const create = () => {
+                        stage.replaceChildren();
+                        el = createCard(timeline, { label: 'Destroy me' });
+                        stage.append(el);
+                    };
+                    create();
+
+                    bindAction('lc05-do-destroy', timeline, () => el.destroy(), refresh); // disconnect() → destroyCallback()
+                    bindAction('lc05-destroy-again', timeline, () => {
+                        const before = timeline.sequence;
+                        el.destroy(); // idempotent
+                        timeline.note(timeline.sequence === before ? 'no hooks ran' : 'hooks ran', el);
+                    }, refresh);
+                    bindAction('lc05-label', timeline, () => {
+                        el.label = getNextLabel();
+                        timeline.note(`el.label = "${el.label}"`, el);
+                        if (el.isDestroyed) timeline.note(`stored — no reinit() (destroyed: nothing applies it); the card still shows "${getRendered()}"`, el);
+                        el.whenSettled().then(() => timeline.note('whenSettled() resolved', el));
+                    }, refresh);
+                    bindAction('lc05-reinsert', timeline, () => {
+                        el.remove();
+                        stage.append(el); // destroyed: a console warning, no hooks
+                        if (el.isDestroyed) timeline.note('re-inserted — no hooks (see the console warning)', el);
+                    }, refresh);
+                    bindAction('lc05-new', timeline, create, refresh);
+                    bindStartOver('lc05-reset', timeline, () => el, create, refresh);
+                    refresh();
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -224,19 +403,74 @@ stage.append(el);   // console warning: "&lt;core-demo-lifecycle&gt; was destroy
                 <code>update()</code>), and <code>connect()</code> only runs once a build has succeeded, so a
                 structure that never got built is never activated. Arm the toggle, then trigger a rebuild.
             </p>
-            <div class="controls">
-                <label><input type="checkbox" id="lc06-arm"> throw on next <code>reinit()</code></label>
-                <button id="lc06-label">label → <code>batch()</code> (reinit)</button>
-                <button id="lc06-accent">accent → <code>batch()</code> (update-level)</button>
-                <button id="lc06-flush"><code>el.flush()</code></button>
-                <button id="lc06-fresh">Create a fresh element with the throw armed</button>
-                <button id="lc06-reset" class="btn-danger" title="destroy() the element, clear the timeline, start over">↺ Reset</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="controls">
+                        <label><input type="checkbox" id="lc06-arm"> throw on next <code>reinit()</code></label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="lc06-reset" title="destroy() the element, clear the timeline, start over">↺ Start over</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="lc06-label">label → <code>batch()</code> (reinit)</button>
+                    <button type="button" id="lc06-accent">accent → <code>batch()</code> (update-level)</button>
+                    <button type="button" id="lc06-flush"><code>el.flush()</code></button>
+                    <button type="button" id="lc06-fresh">Create a fresh element with the throw armed</button>
+                </div>
                 <div class="field-row" id="lc06-stage"></div>
                 <div class="css-readout" id="lc06-state"></div>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="lc06-log"></div>
-            </div>
+                <div class="log-panel log-panel--dark" style="--log-max-height: 19rem" id="lc06-log" data-empty="Timeline — press a button above."></div>
+                <script type="module" data-kmwc-show>
+                    import { bindAction, bindStartOver, createCard, createTimeline, getNextAccent, getNextLabel, showState } from './examples-data/lifecycle-timeline.js';
+
+                    const timeline = createTimeline('lc06');
+                    const stage = document.getElementById('lc06-stage');
+                    const arm = document.getElementById('lc06-arm');
+                    let el;
+                    const refresh = () => {
+                        arm.checked = el.shouldThrowNextReinit;
+                        showState('lc06-state', el, [['builds', el.builds], ['connects', el.connects]]);
+                    };
+                    const setup = () => {
+                        el = createCard(timeline, { label: 'Fragile' });
+                        stage.append(el);
+                    };
+                    setup();
+
+                    // A demo knob (not an input): the next reinit() throws once.
+                    arm.addEventListener('change', () => { el.shouldThrowNextReinit = arm.checked; });
+                    // A flush inside connectedCallback can't throw to the appender — the browser
+                    // reports it to window 'error' instead.
+                    window.addEventListener('error', (event) => {
+                        if (!String(event.message).includes('demo: reinit() failed')) return;
+                        event.preventDefault();
+                        timeline.error(el, 'window error', event.message);
+                    });
+                    /** A throwing hook is rethrown to whoever flushed: here, the button's handler. */
+                    const catching = (handler) => () => {
+                        try {
+                            handler();
+                        } catch (error) {
+                            timeline.error(el, 'caught', `${error.message} — rethrown to the caller`);
+                        }
+                    };
+                    bindAction('lc06-label', timeline, catching(() => el.batch(() => { el.label = getNextLabel(); })), refresh);
+                    bindAction('lc06-accent', timeline, catching(() => el.batch(() => { el.accent = getNextAccent(el); })), refresh);
+                    bindAction('lc06-flush', timeline, catching(() => el.flush()), refresh); // retries an owed reinit()
+                    bindAction('lc06-fresh', timeline, () => {
+                        stage.replaceChildren();
+                        el = createCard(timeline, { label: 'Fresh, armed' });
+                        el.shouldThrowNextReinit = true;
+                        stage.append(el); // reinit() throws (reported to window 'error'), connect() skipped
+                        timeline.note(`after append: connects = ${el.connects}, isReady pending — try el.flush()`, el);
+                    }, refresh);
+                    bindStartOver('lc06-reset', timeline, () => el, setup, refresh);
+                    refresh();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>el.shouldThrowNextReinit = true;   // demo knob: the next reinit() throws once
 try {
   el.batch(() =&gt; { el.label = 'Will fail'; });   // reinit() throws → rethrown here
@@ -283,334 +517,5 @@ fresh.flush();         // reinit() → connect() → ready</code></pre></div>
             </div>
         </div>
 
-    <script type="module">
-        import { setHookSink } from '/examples-lifecycle-card.ts';
-
-        // ── timeline plumbing ────────────────────────────────────────────────
-        const timelines = new Map();
-        /** Timeline kind → kit log-line tone (callback / event: untoned, the name cell takes the kit name colour). */
-        const KIND_TONE = { action: 'action', note: 'muted', hook: 'info', error: 'err' };
-        class Timeline {
-            constructor(id) {
-                this.id = id;
-                this.list = document.getElementById(`${id}-log`);
-                this.seq = 0;
-                this.t0 = performance.now();
-                timelines.set(id, this);
-            }
-            add(kind, el, what, detail = '') {
-                const li = document.createElement('div');
-                li.className = KIND_TONE[kind] ? `log-line log-line--${KIND_TONE[kind]}` : 'log-line';
-                const ms = (performance.now() - this.t0).toFixed(1);
-                const isMarker = kind === 'action' || kind === 'note';
-                // Kit timeline cells; the LAST child is the detail (a marker's text is its detail).
-                const cells = [
-                    ['log-line__seq', `#${++this.seq}`],
-                    ['log-line__time', kind === 'action' ? '' : `+${ms}ms`],
-                    ['log-line__source', el ? el.id : ''],
-                    ...(isMarker ? [['', what]] : [['log-line__name', kind === 'hook' ? `${what}()` : what], ['', detail]]),
-                ];
-                for (const [cls, text] of cells) {
-                    const span = document.createElement('span');
-                    if (cls) span.className = cls;
-                    span.textContent = text;
-                    li.append(span);
-                }
-                this.list.append(li);
-                this.list.scrollTop = this.list.scrollHeight;
-            }
-            action(text) {
-                this.t0 = performance.now();
-                this.add('action', null, `▶ ${text}`);
-            }
-            /** Empty the timeline (Reset). */
-            clear() {
-                this.list.replaceChildren();
-                this.seq = 0;
-                this.t0 = performance.now();
-            }
-            note(text, el = null) { this.add('note', el, text); }
-            event(el, what, detail) { this.add('event', el, what, detail); }
-            error(el, what, detail) { this.add('error', el, what, detail); }
-        }
-
-        setHookSink((el, hook, detail) => {
-            const tl = timelines.get(el.dataset.log);
-            if (!tl) return;
-            if (hook === 'reinit-threw') tl.error(el, 'reinit() threw', detail);
-            else tl.add('hook', el, hook, detail);
-        });
-
-        let counter = 0;
-        /** Create a card wired to a timeline: ready event + onReady twin + whenReady(). */
-        function makeCard(tl, attrs = {}) {
-            const el = document.createElement('core-demo-lifecycle');
-            el.id = `${tl.id}-${++counter}`;
-            el.dataset.log = tl.id;
-            for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
-            el.addEventListener('ready', (e) => tl.event(el, 'ready event', `detail.element === el: ${e.detail?.element === el}`));
-            el.onReady = () => tl.event(el, 'onReady twin', 'called with the detail');
-            el.whenReady().then(() => tl.event(el, 'whenReady()', 'resolved'));
-            return el;
-        }
-
-        function matchesReady(el) {
-            try { return el.matches(':state(ready)'); } catch { return 'n/a'; }
-        }
-        /** `<b>key</b> value · …` → the kit's `.css-readout` chips. */
-        const chips = (line) => line.split(' · ').filter(Boolean).map((part) => {
-            const m = part.match(/^\s*<b>(.*?)<\/b>\s*(.*)$/);
-            return m ? `<code>${m[1]} <b>${m[2]}</b></code>` : `<code>${part}</code>`;
-        }).join('');
-        function stateLine(el, extra = '') {
-            if (!el) return chips('no element');
-            return chips(`<b>isReady</b> ${el.isReady} · <b>[ready]</b> ${el.hasAttribute('ready')} · <b>:state(ready)</b> ${matchesReady(el)}`
-                + ` · <b>isDestroyed</b> ${el.isDestroyed} · <b>isConnected</b> ${el.isConnected}`
-                + ` · <b>label</b> "${el.label}" · <b>accent</b> ${el.accent}${extra}`);
-        }
-
-        /** Run a button handler: action marker, the sync part, a "returned" note, then refresh the readout. */
-        function bind(id, tl, fn, refresh) {
-            document.getElementById(id).addEventListener('click', () => {
-                tl.action(document.getElementById(id).textContent.trim());
-                fn();
-                tl.note('— handler returned (sync part done) —');
-                refresh();
-                // After the microtask (ready, coalesced writes) and a frame (removedCallback).
-                queueMicrotask(refresh);
-                requestAnimationFrame(() => requestAnimationFrame(refresh));
-            });
-        }
-        /** ↺ Reset: destroy() the card (silently — its hooks would log), clear the timeline, run the card's setup again. */
-        function bindReset(id, tl, getEl, setup, refresh) {
-            document.getElementById(id).addEventListener('click', () => {
-                const old = getEl();
-                if (old) {
-                    delete old.dataset.log;   // its teardown hooks no longer reach the timeline
-                    old.destroy();
-                    old.remove();
-                }
-                tl.clear();
-                setup();
-                refresh();
-                queueMicrotask(refresh);   // ready lands on the microtask
-            });
-        }
-        const labels = ['Rebuilt', 'Renamed', 'Fresh label', 'Another one'];
-        let li = 0;
-        const nextLabel = () => labels[li++ % labels.length];
-        const nextAccent = (el) => ({ blue: 'green', green: 'amber', amber: 'blue' })[el.accent];
-
-        // ── LC01 · build once, activate many ─────────────────────────────────
-        {
-            const tl = new Timeline('lc01');
-            const stage = document.getElementById('lc01-stage');
-            const state = document.getElementById('lc01-state');
-            let el = null;
-            const refresh = () => { state.innerHTML = stateLine(el); };
-            bind('lc01-create', tl, () => {
-                stage.replaceChildren();
-                el = makeCard(tl);
-                stage.append(el);
-                tl.note(`after append (sync): isReady = ${el.isReady}`, el);
-                const cur = el;
-                Promise.resolve().then(() => tl.note(`one microtask later: isReady = ${cur.isReady}`, cur));
-            }, refresh);
-            bind('lc01-label', tl, () => { if (el) el.label = nextLabel(); }, refresh);
-            bind('lc01-accent', tl, () => { if (el) el.accent = nextAccent(el); }, refresh);
-            bind('lc01-both', tl, () => {
-                if (el) el.batch(() => { el.label = nextLabel(); el.accent = nextAccent(el); });
-            }, refresh);
-            bindReset('lc01-reset', tl, () => el, () => { el = null; }, refresh);
-            refresh();
-        }
-
-        // ── LC02 · defer / release() ─────────────────────────────────────────
-        {
-            const tl = new Timeline('lc02');
-            const stage = document.getElementById('lc02-stage');
-            const state = document.getElementById('lc02-state');
-            let el = null;
-            const refresh = () => { state.innerHTML = stateLine(el, el ? ` · <b>shouldDefer</b> ${el.shouldDefer}` : ''); };
-            bind('lc02-create', tl, () => {
-                stage.replaceChildren();
-                el = makeCard(tl);
-                el.shouldDefer = true;
-                stage.append(el);
-                tl.note('appended with defer — nothing built', el);
-            }, refresh);
-            bind('lc02-label', tl, () => {
-                if (!el) return;
-                el.label = `Configured ${nextLabel()}`;
-                tl.note(`el.label = "${el.label}"`, el);
-            }, refresh);
-            bind('lc02-accent', tl, () => {
-                if (!el) return;
-                el.accent = nextAccent(el);
-                tl.note(`el.accent = "${el.accent}"`, el);
-            }, refresh);
-            bind('lc02-release', tl, () => el?.release(), refresh);
-            bind('lc02-remove-defer', tl, () => el?.removeAttribute('defer'), refresh);
-            bind('lc02-redefer', tl, () => {
-                if (!el) return;
-                el.shouldDefer = true;
-                el.batch(() => { el.label = nextLabel(); });
-            }, refresh);
-            bindReset('lc02-reset', tl, () => el, () => { el = null; }, refresh);
-            refresh();
-        }
-
-        // ── LC03 · DOM moves ─────────────────────────────────────────────────
-        {
-            const tl = new Timeline('lc03');
-            const boxA = document.getElementById('lc03-box-a');
-            const boxB = document.getElementById('lc03-box-b');
-            const neighbour = document.getElementById('lc03-neighbour');
-            const state = document.getElementById('lc03-state');
-            let el;
-            const transient = () => {
-                const root = el.shadowRoot;
-                if (!root) return '';
-                const text = root.querySelector('.lc-text')?.value ?? '';
-                const clicks = root.querySelector('.lc-click')?.textContent ?? '';
-                return ` · <b>typed</b> "${text}" · <b>${clicks}</b> · <b>builds</b> ${el.builds} · <b>connects</b> ${el.connects}`;
-            };
-            const refresh = () => { state.innerHTML = stateLine(el, transient()); };
-            const setup = () => {
-                el = makeCard(tl, { label: 'Move me' });
-                boxA.insertBefore(el, neighbour);
-                el.shadowRoot?.addEventListener('input', refresh);
-                el.shadowRoot?.addEventListener('click', () => queueMicrotask(refresh));
-            };
-            setup();
-            bind('lc03-move', tl, () => {
-                (el.parentElement === boxA ? boxB : boxA).append(el);
-            }, refresh);
-            bind('lc03-reorder', tl, () => {
-                // Exactly one move of the card: before the neighbour, or after it if already there.
-                const isBefore = el.parentElement === boxA && el.nextElementSibling === neighbour;
-                boxA.insertBefore(el, isBefore ? neighbour.nextSibling : neighbour);
-            }, refresh);
-            bind('lc03-detach', tl, () => el.remove(), refresh);
-            bind('lc03-detached-label', tl, () => {
-                if (el.isConnected) {
-                    tl.note('detach it first', el);
-                    return;
-                }
-                el.label = `Changed while detached`;
-                tl.note(`el.label = "${el.label}" — held until reconnect`, el);
-            }, refresh);
-            bind('lc03-attach', tl, () => { if (!el.isConnected) boxA.append(el); }, refresh);
-            bindReset('lc03-reset', tl, () => el, setup, refresh);
-            refresh();
-            // Rebuilds replace the shadow content; keep the readout listeners on the (persistent) shadow root.
-        }
-
-        // ── LC04 · removedCallback() ─────────────────────────────────────────
-        {
-            const tl = new Timeline('lc04');
-            const left = document.getElementById('lc04-left');
-            const right = document.getElementById('lc04-right');
-            let home = left;   // the side the card is on (Re-add puts it back there)
-            const state = document.getElementById('lc04-state');
-            let el;
-            const refresh = () => { state.innerHTML = stateLine(el); };
-            const setup = () => {
-                el = makeCard(tl, { label: 'Remove me' });
-                home = left;
-                home.append(el);
-            };
-            setup();
-            bind('lc04-sync', tl, () => {
-                // One append = a synchronous move: disconnect() and connect() in the same task.
-                home = home === left ? right : left;
-                home.append(el);
-                tl.note(`now on the ${home === left ? 'left' : 'right'}`, el);
-            }, refresh);
-            bind('lc04-remove', tl, () => el.remove(), refresh);
-            bind('lc04-readd', tl, () => { if (!el.isConnected) home.append(el); }, refresh);
-            bindReset('lc04-reset', tl, () => el, setup, refresh);
-            refresh();
-        }
-
-        // ── LC05 · destroy() ─────────────────────────────────────────────────
-        {
-            const tl = new Timeline('lc05');
-            const stage = document.getElementById('lc05-stage');
-            const state = document.getElementById('lc05-state');
-            let el = null;
-            const rendered = () => el?.shadowRoot?.querySelector('.lc-label')?.textContent ?? '';
-            const refresh = () => { state.innerHTML = stateLine(el, ` · <b>rendered</b> "${rendered()}"`); };
-            const create = () => {
-                stage.replaceChildren();
-                el = makeCard(tl, { label: 'Destroy me' });
-                stage.append(el);
-            };
-            create();
-            bind('lc05-do-destroy', tl, () => el.destroy(), refresh);
-            bind('lc05-destroy-again', tl, () => {
-                const before = tl.seq;
-                el.destroy();
-                tl.note(tl.seq === before ? 'no hooks ran' : 'hooks ran', el);
-            }, refresh);
-            bind('lc05-label', tl, () => {
-                el.label = nextLabel();
-                tl.note(`el.label = "${el.label}"`, el);
-                if (el.isDestroyed) tl.note(`stored — no reinit() (destroyed: nothing applies it); the card still shows "${rendered()}"`, el);
-                el.whenSettled().then(() => tl.note('whenSettled() resolved', el));
-            }, refresh);
-            bind('lc05-reinsert', tl, () => {
-                el.remove();
-                stage.append(el);
-                if (el.isDestroyed) tl.note('re-inserted — no hooks (see the console warning)', el);
-            }, refresh);
-            bind('lc05-new', tl, create, refresh);
-            bindReset('lc05-reset', tl, () => el, create, refresh);
-            refresh();
-        }
-
-        // ── LC06 · hook errors ───────────────────────────────────────────────
-        {
-            const tl = new Timeline('lc06');
-            const stage = document.getElementById('lc06-stage');
-            const state = document.getElementById('lc06-state');
-            const arm = document.getElementById('lc06-arm');
-            let el;
-            const refresh = () => {
-                arm.checked = el.shouldThrowNextReinit;
-                state.innerHTML = stateLine(el, ` · <b>builds</b> ${el.builds} · <b>connects</b> ${el.connects}`);
-            };
-            const setup = () => {
-                el = makeCard(tl, { label: 'Fragile' });
-                stage.append(el);
-            };
-            setup();
-            arm.addEventListener('change', () => { el.shouldThrowNextReinit = arm.checked; });
-            // A flush inside connectedCallback can't throw to the appender — the browser
-            // reports it to window 'error' instead.
-            window.addEventListener('error', (e) => {
-                if (!String(e.message).includes('demo: reinit() failed')) return;
-                e.preventDefault();
-                tl.error(el, 'window error', e.message);
-            });
-            const guarded = (fn) => () => {
-                try {
-                    fn();
-                } catch (err) {
-                    tl.error(el, 'caught', `${err.message} — rethrown to the caller`);
-                }
-            };
-            bind('lc06-label', tl, guarded(() => el.batch(() => { el.label = nextLabel(); })), refresh);
-            bind('lc06-accent', tl, guarded(() => el.batch(() => { el.accent = nextAccent(el); })), refresh);
-            bind('lc06-flush', tl, guarded(() => el.flush()), refresh);
-            bind('lc06-fresh', tl, () => {
-                stage.replaceChildren();
-                el = makeCard(tl, { label: 'Fresh, armed' });
-                el.shouldThrowNextReinit = true;
-                stage.append(el);
-                tl.note(`after append: connects = ${el.connects}, isReady pending — try el.flush()`, el);
-            }, refresh);
-            bindReset('lc06-reset', tl, () => el, setup, refresh);
-            refresh();
-        }
-    </script>
+    <!-- The demo web component (registers <core-demo-lifecycle>); the timeline is examples-data/lifecycle-timeline.js. -->
+    <script type="module" src="examples-lifecycle-card.ts"></script>
