@@ -2,8 +2,9 @@
 <meta name="kmwc:subtitle" content="Dark / light detected <strong>once per page</strong> and mirrored onto every <code>BlissElement</code> host as <code>data-context-theme</code> — so component CSS uses plain <code>:host([data-context-theme=&quot;dark&quot;])</code> instead of <code>:host-context(.dark)</code>, which Firefox doesn't support and Safari only partly. Force it globally with <code>window.components.theme</code>, per component with <code>data-theme</code>, or point a component at a section with <code>theme-source</code>. See <strong>SPEC §12.10</strong>.">
 <meta name="kmwc:entry" content="none">
 <!-- Count the theme context's MutationObservers (classic script → runs before the
-     modules load core). Only observers watching the theme signal attributes count,
-     so other page scripts don't inflate the number. -->
+     modules load core). Only observers watching all three theme signal attributes
+     (class, data-theme, data-bs-theme — core's filter) count, so other page scripts
+     and the kit's data-kmwc-attribute follow-back (data-bs-theme only) don't inflate it. -->
 <script>
     (function () {
         const Original = window.MutationObserver;
@@ -13,7 +14,7 @@
         const notify = () => listeners.forEach((fn) => fn());
         window.MutationObserver = class extends Original {
             observe(target, opts) {
-                if (opts && opts.attributeFilter && opts.attributeFilter.includes('data-bs-theme')) {
+                if (opts && opts.attributeFilter && ['class', 'data-theme', 'data-bs-theme'].every((name) => opts.attributeFilter.includes(name))) {
                     if (!this.__theme) { this.__theme = true; created += 1; }
                     live.add(this);
                     notify();
