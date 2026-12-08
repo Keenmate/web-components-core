@@ -4,7 +4,7 @@
  *
  * `<core-demo-sortable>` — a list inside an `overflow: hidden` box, reordered with `createPointerDrag`
  * (mouse + touch long press + auto-scroll, Escape cancels); the drag ghost is a `createLayer` so the box
- * can't clip it.
+ * can't clip it. Events: `drag-start`, `drag-end` (`isMoved`, `from`, `to`), `drag-cancel`.
  * `<core-demo-drop>` — lights up while files are dragged anywhere over the page (`observePageDrag` +
  * `setDropActiveState` → `drop-active` attribute + `:state(drop-active)`), and lists what's dropped on it.
  * `<core-demo-counter>` — its `controller` is a `createControllerFacade` over a private engine.
@@ -38,7 +38,7 @@ const GHOST_CSS = `
 /** A reorderable list whose box clips its overflow — the ghost is a layer, so it isn't clipped. */
 export class CoreDemoSortable extends BlissElement {
   protected static override inputs: readonly InputDef[] = [];
-  protected static override events = ['drag-log'];
+  protected static override events = ['drag-start', 'drag-end', 'drag-cancel'];
 
   #items = ['Inbox', 'Today', 'Upcoming', 'Projects', 'Someday', 'Waiting', 'Reference', 'Archive', 'Trash',
     'Reading list', 'Ideas', 'Errands'];
@@ -73,7 +73,7 @@ export class CoreDemoSortable extends BlissElement {
         this.#ghost = createLayer(this, { css: GHOST_CSS, className: 'ghost', isInteractive: false });
         this.#ghost.element.textContent = source.textContent;
         this.#placeGhost(x, y);
-        this.emit('drag-log', { text: `start "${source.textContent}" (${pointerType})`, tone: 'info' });
+        this.emit('drag-start', { item: source.textContent, pointerType });
       },
       onDragMove: ({ target, x, y }) => {
         this.#placeGhost(x, y);
@@ -89,14 +89,14 @@ export class CoreDemoSortable extends BlissElement {
         const to = this.#over ? Number(this.#over.dataset.i) : -1;
         const from = Number(source.dataset.i);
         this.#end(source);
-        if (to < 0 || to === from) return this.emit('drag-log', { text: 'drop outside the list — nothing moved', tone: 'muted' });
+        if (to < 0 || to === from) return this.emit('drag-end', { item: source.textContent, isMoved: false });
         this.#items.splice(to, 0, ...this.#items.splice(from, 1));
         this.#render();
-        this.emit('drag-log', { text: `drop "${this.#items[to]}" ${from} → ${to}`, tone: 'ok' });
+        this.emit('drag-end', { item: this.#items[to], isMoved: true, from, to });
       },
       onDragCancel: ({ source }) => {
         this.#end(source);
-        this.emit('drag-log', { text: 'cancelled (Escape)', tone: 'warn' });
+        this.emit('drag-cancel', { item: source.textContent });
       },
     });
   }
