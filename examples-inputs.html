@@ -66,15 +66,137 @@
                 <code>default</code> (absent == default). <code>formatLabelCallback</code> is a property-only callback input
                 (<code>toFunction()</code>; <code>null</code> clears it).
             </p>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="in01-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <core-demo-inputs id="in01-el"></core-demo-inputs>
                 <table class="reference-table table-compact mt-1">
                     <thead><tr><th>configKey</th><th>attribute</th><th>converter</th><th>write</th><th><code>el[configKey]</code></th><th><code>getAttribute()</code></th></tr></thead>
-                    <tbody id="in01-rows"></tbody>
+                    <tbody id="in01-rows">
+                        <tr data-key="label">
+                            <td><code>label</code></td><td><code>label</code></td><td><code>toText({ default: 'Inbox' })</code></td>
+                            <td><input type="text" class="w-md" id="in01-label" aria-label="label" value="Updates">
+                                <button type="button" data-act="attr">setAttribute</button> <button type="button" data-act="prop">el.label =</button> <button type="button" data-act="remove">removeAttribute</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                        <tr data-key="count">
+                            <td><code>count</code></td><td><code>count</code></td><td><code>toInt({ min: 0, max: 10, default: 3 })</code></td>
+                            <td><input type="text" class="w-md" id="in01-count" aria-label="count" value="7">
+                                <button type="button" data-act="attr">setAttribute</button> <button type="button" data-act="prop">el.count =</button> <button type="button" data-act="remove">removeAttribute</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                        <tr data-key="limit">
+                            <td><code>limit</code> <small>(no reflect)</small></td><td><code>limit</code></td><td><code>toInt({ min: 1, max: 100, default: 50 })</code></td>
+                            <td><input type="text" class="w-md" id="in01-limit" aria-label="limit" value="20">
+                                <button type="button" data-act="attr">setAttribute</button> <button type="button" data-act="prop">el.limit =</button> <button type="button" data-act="remove">removeAttribute</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                        <tr data-key="isCompact">
+                            <td><code>isCompact</code></td><td><code>compact</code></td><td><code>toBool('presence')</code></td>
+                            <td><select class="w-md" id="in01-compact" aria-label="isCompact"><option>true</option><option>false</option></select>
+                                <button type="button" data-act="attr">setAttribute</button> <button type="button" data-act="prop">el.isCompact =</button> <button type="button" data-act="remove">removeAttribute</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                        <tr data-key="tone">
+                            <td><code>tone</code></td><td><code>tone</code></td><td><code>toEnum(['info','success','warning'])</code></td>
+                            <td><select class="w-md" id="in01-tone" aria-label="tone"><option>success</option><option>warning</option><option>info</option></select>
+                                <button type="button" data-act="attr">setAttribute</button> <button type="button" data-act="prop">el.tone =</button> <button type="button" data-act="remove">removeAttribute</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                        <tr data-key="tags">
+                            <td><code>tags</code></td><td><code>tags</code></td><td><code>toList({ default: ['mail','work'] })</code></td>
+                            <td><input type="text" class="w-md" id="in01-tags" aria-label="tags" value="urgent, q4">
+                                <button type="button" data-act="attr">setAttribute</button> <button type="button" data-act="prop">el.tags =</button> <button type="button" data-act="remove">removeAttribute</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                        <tr data-key="formatLabelCallback">
+                            <td><code>formatLabelCallback</code></td><td><em>property-only</em></td><td><code>toFunction()</code></td>
+                            <td><button type="button" data-act="callback-set">el.formatLabelCallback = (l, c) =&gt; …</button> <button type="button" data-act="callback-clear">= null</button></td>
+                            <td class="prop"></td><td class="attr"></td>
+                        </tr>
+                    </tbody>
                 </table>
-                <label class="demo-label mt-1">Write log:</label>
-                <div class="log-panel" id="in01-log"></div>
-            </div>
+                <div class="log-panel" id="in01-log" data-empty="Write an input — what the property and the attribute read afterwards shows here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { formatAttribute, formatValue } from './examples-data/inputs-hooks.js';
+
+                    const el = document.getElementById('in01-el');
+                    const rows = document.getElementById('in01-rows');
+                    const log = document.getElementById('in01-log');
+                    /** Each row's attribute name and how its text becomes a property value (an attribute stays text). */
+                    const INPUTS = {
+                        label: { attribute: 'label', toProperty: (text) => text },
+                        count: { attribute: 'count', toProperty: Number },
+                        limit: { attribute: 'limit', toProperty: Number },
+                        isCompact: { attribute: 'compact', toProperty: (text) => text === 'true', toAttribute: (text) => (text === 'true' ? '' : null) },
+                        tone: { attribute: 'tone', toProperty: (text) => text },
+                        tags: { attribute: 'tags', toProperty: (text) => text.split(',').map((tag) => tag.trim()) },
+                        formatLabelCallback: { attribute: null },
+                    };
+
+                    const showValues = (changedKey) => {
+                        for (const row of rows.rows) {
+                            const { key } = row.dataset;
+                            const { attribute } = INPUTS[key];
+                            row.querySelector('.prop').textContent = formatValue(el[key]);
+                            row.querySelector('.attr').textContent = attribute ? formatAttribute(el.getAttribute(attribute)) : '—';
+                            row.classList.toggle('is-highlight', key === changedKey);
+                        }
+                    };
+
+                    rows.addEventListener('click', (event) => {
+                        const button = event.target.closest('button');
+                        if (!button) return;
+                        const { key } = button.closest('tr').dataset;
+                        const { attribute, toProperty, toAttribute } = INPUTS[key];
+                        const text = button.closest('tr').querySelector('input, select')?.value;
+                        let operation;
+                        switch (button.dataset.act) {
+                            case 'attr': {
+                                const value = toAttribute ? toAttribute(text) : text;
+                                if (value === null) {
+                                    el.removeAttribute(attribute);
+                                    operation = `removeAttribute('${attribute}')`;
+                                } else {
+                                    el.setAttribute(attribute, value);
+                                    operation = `setAttribute('${attribute}', ${JSON.stringify(value)})`;
+                                }
+                                break;
+                            }
+                            case 'prop':
+                                el[key] = toProperty(text);
+                                operation = `el.${key} = ${formatValue(toProperty(text))}`;
+                                break;
+                            case 'remove':
+                                el.removeAttribute(attribute); // absent == default
+                                operation = `removeAttribute('${attribute}')`;
+                                break;
+                            case 'callback-set':
+                                el.formatLabelCallback = (label, count) => `${label} (${count} new)`;
+                                operation = 'el.formatLabelCallback = (label, count) => `${label} (${count} new)`';
+                                break;
+                            case 'callback-clear':
+                                el.formatLabelCallback = null; // a callback input: null clears it
+                                operation = 'el.formatLabelCallback = null';
+                                break;
+                        }
+                        el.whenSettled().then(() => {
+                            showValues(key);
+                            appendLogLine(log, {
+                                name: operation,
+                                detail: `el.${key} = ${formatValue(el[key])}${attribute ? ` · attribute ${formatAttribute(el.getAttribute(attribute))}` : ''}`,
+                            });
+                        });
+                    });
+                    customElements.whenDefined('core-demo-inputs').then(() => el.whenSettled()).then(() => showValues());
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>import { BlissElement, define, toBool, toEnum, toFunction, toInt, toList, toText } from '@keenmate/web-components-core';
 
 class CoreDemoInputs extends BlissElement {
@@ -90,11 +212,7 @@ class CoreDemoInputs extends BlissElement {
   reinit() { this.#render(); }          // reads the merged this.config
   update() { this.#render(); }          // on defaults to 'update'
 }
-define('core-demo-inputs', CoreDemoInputs);
-
-el.setAttribute('count', '7');   // fromAttribute('7') → 7
-el.count = 7;                    // validate(7) → ok → reflected: count="7"
-el.removeAttribute('count');     // → default 3</code></pre></div>
+define('core-demo-inputs', CoreDemoInputs);</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -108,7 +226,7 @@ el.removeAttribute('count');     // → default 3</code></pre></div>
                 <code>fromAttribute</code>'s <code>reportInvalid</code> argument; a <strong>reflected</strong> input then writes
                 its current value back, so the DOM shows what the element really uses — a non-reflected one leaves your
                 markup alone. Warnings go through the element's logger (<code>[CORE:ELEMENT] tag#id</code>, default level
-                <code>warn</code>); the log below captures them from the console.
+                <code>warn</code>); the log below captures them with core's <code>captureConsole()</code>.
             </p>
             <p>
                 The page is told too: every refused write fires <strong><code>input-rejected</code></strong> (twin
@@ -118,43 +236,86 @@ el.removeAttribute('count');     // → default 3</code></pre></div>
                 anything (the browser's API), so a framework wrapper listens for the event to surface the error or
                 revert its own bound value to <code>kept</code>.
             </p>
-            <div class="grid-2">
-                <div>
-                    <core-demo-inputs id="in02-el" count="5"></core-demo-inputs>
-                    <div class="controls mt-1" id="in02-buttons">
-                        <button data-op="attr-count-abc"><code>setAttribute('count', 'abc')</code> — reflected</button>
-                        <button data-op="attr-count-42"><code>setAttribute('count', '42')</code> — out of range</button>
-                        <button data-op="attr-limit-abc"><code>setAttribute('limit', 'abc')</code> — not reflected</button>
-                        <button data-op="attr-tone-purple"><code>setAttribute('tone', 'purple')</code></button>
-                        <button data-op="prop-count-99"><code>el.count = 99</code></button>
-                        <button data-op="prop-tone-purple"><code>el.tone = 'purple'</code></button>
-                        <button data-op="prop-tags-string"><code>el.tags = 'a,b'</code> — not an array</button>
-                        <button data-op="prop-label-empty"><code>el.label = ''</code></button>
-                        <button data-op="attr-count-8"><code>setAttribute('count', '8')</code> — valid</button>
-                        <button data-op="set-attributes"><code>setProperties({ count: 3, limit: 'x', colour: 'red' })</code></button>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="in02-log">Clear log</button>
+                        </div>
                     </div>
                 </div>
-                <div>
-                    <label class="demo-label">Warnings + resulting state:</label>
-                    <div class="log-panel log-panel--dark" id="in02-log" style="--log-max-height: 360px"></div>
+                <div class="controls" id="in02-buttons">
+                    <button type="button" id="in02-attr-count-abc" data-op="attr-count-abc"><code>setAttribute('count', 'abc')</code> — reflected</button>
+                    <button type="button" id="in02-attr-count-42" data-op="attr-count-42"><code>setAttribute('count', '42')</code> — out of range</button>
+                    <button type="button" id="in02-attr-limit-abc" data-op="attr-limit-abc"><code>setAttribute('limit', 'abc')</code> — not reflected</button>
+                    <button type="button" id="in02-attr-tone-purple" data-op="attr-tone-purple"><code>setAttribute('tone', 'purple')</code></button>
+                    <button type="button" id="in02-prop-count-99" data-op="prop-count-99"><code>el.count = 99</code></button>
+                    <button type="button" id="in02-prop-tone-purple" data-op="prop-tone-purple"><code>el.tone = 'purple'</code></button>
+                    <button type="button" id="in02-prop-tags-string" data-op="prop-tags-string"><code>el.tags = 'a,b'</code> — not an array</button>
+                    <button type="button" id="in02-prop-label-empty" data-op="prop-label-empty"><code>el.label = ''</code></button>
+                    <button type="button" id="in02-attr-count-8" data-op="attr-count-8"><code>setAttribute('count', '8')</code> — valid</button>
+                    <button type="button" id="in02-set-properties" data-op="set-properties"><code>setProperties({ count: 3, limit: 'x', colour: 'red' })</code></button>
                 </div>
-            </div>
+                <core-demo-inputs id="in02-el" count="5"></core-demo-inputs>
+                <div class="log-panel log-panel--dark" id="in02-log" style="--log-max-height: 360px" data-empty="Press a write — the warnings, the input-rejected events and the resulting state show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { captureConsole } from '@keenmate/web-components-core/testing';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { formatAttribute, formatValue } from './examples-data/inputs-hooks.js';
+
+                    const el = document.getElementById('in02-el');
+                    const log = document.getElementById('in02-log');
+                    let returned = null;
+                    const OPERATIONS = {
+                        'attr-count-abc': { code: "setAttribute('count', 'abc')", key: 'count', attribute: 'count', run: () => el.setAttribute('count', 'abc') },
+                        'attr-count-42': { code: "setAttribute('count', '42')", key: 'count', attribute: 'count', run: () => el.setAttribute('count', '42') },
+                        'attr-limit-abc': { code: "setAttribute('limit', 'abc')", key: 'limit', attribute: 'limit', run: () => el.setAttribute('limit', 'abc') },
+                        'attr-tone-purple': { code: "setAttribute('tone', 'purple')", key: 'tone', attribute: 'tone', run: () => el.setAttribute('tone', 'purple') },
+                        'prop-count-99': { code: 'el.count = 99', key: 'count', attribute: 'count', run: () => { el.count = 99; } },
+                        'prop-tone-purple': { code: "el.tone = 'purple'", key: 'tone', attribute: 'tone', run: () => { el.tone = 'purple'; } },
+                        'prop-tags-string': { code: "el.tags = 'a,b'", key: 'tags', attribute: 'tags', run: () => { el.tags = 'a,b'; } },
+                        'prop-label-empty': { code: "el.label = ''", key: 'label', attribute: 'label', run: () => { el.label = ''; } },
+                        'attr-count-8': { code: "setAttribute('count', '8')", key: 'count', attribute: 'count', run: () => el.setAttribute('count', '8') },
+                        'set-properties': {
+                            code: "setProperties({ count: 3, limit: 'x', colour: 'red' })", key: 'count', attribute: 'count',
+                            run: () => { returned = el.setProperties({ count: 3, limit: 'x', colour: 'red' }); }, // returns the refused writes
+                        },
+                    };
+
+                    // What the page hears: input-rejected, synchronously, before the write returns.
+                    let rejections = [];
+                    el.addEventListener('input-rejected', (event) => rejections.push(event.detail));
+
+                    document.getElementById('in02-buttons').addEventListener('click', (event) => {
+                        const operation = OPERATIONS[event.target.closest('button')?.dataset.op];
+                        if (!operation) return;
+                        const before = el[operation.key];
+                        rejections = [];
+                        returned = null;
+                        const warnings = captureConsole(['warn']);
+                        operation.run();
+                        warnings.restore();
+                        el.whenSettled().then(() => {
+                            appendLogLine(log, { name: `› ${operation.code}` });
+                            for (const line of warnings.lines()) appendLogLine(log, { name: '⚠ warn', detail: line, variant: 'warning' });
+                            for (const rejection of rejections) appendLogLine(log, { name: '◆ input-rejected', detail: rejection, variant: 'info' });
+                            if (returned) appendLogLine(log, { name: '↩ returned', detail: returned.map((rejection) => rejection.configKey), variant: 'info' });
+                            if (!warnings.lines().length) appendLogLine(log, { name: '✓ accepted', detail: 'no warning, no event', variant: 'success' });
+                            appendLogLine(log, {
+                                name: `el.${operation.key}`,
+                                detail: `${formatValue(before)} → ${formatValue(el[operation.key])} · attribute ${formatAttribute(el.getAttribute(operation.attribute))}`,
+                            });
+                        });
+                    });
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>// A custom converter reports a bad attribute string the same way the to* factories do:
 const toPercent = toCustom((raw, reportInvalid) =&gt; {
   if (raw === null) return 100;
   const n = Number(raw);
   if (!Number.isFinite(n) || n &lt; 0 || n &gt; 100) reportInvalid?.('expected 0..100');
   return n;                     // ignored when reported invalid — the previous value stays
-}, { validate: (v) =&gt; typeof v === 'number' &amp;&amp; v &gt;= 0 &amp;&amp; v &lt;= 100, toAttribute: String });
-
-el.setAttribute('count', 'abc'); // warn · count stays 5 · reflected → attribute rewritten to "5"
-el.count = 99;                   // warn · count stays 5 (max: 10)
-
-// The page hears every refusal — synchronously, before the write returns:
-el.addEventListener('input-rejected', (e) =&gt; {
-  e.detail; // { configKey: 'count', value: 99, kept: 5, source: 'property' }
-});
-el.setProperties({ count: 3, limit: 'x' }); // → [{ configKey: 'limit', value: 'x', kept: 50, … }]</code></pre></div>
+}, { validate: (v) =&gt; typeof v === 'number' &amp;&amp; v &gt;= 0 &amp;&amp; v &lt;= 100, toAttribute: String });</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -169,41 +330,91 @@ el.setProperties({ count: 3, limit: 'x' }); // → [{ configKey: 'limit', value:
                 stamp); <code>'none'</code> inputs are stored only. A <strong>mixed batch</strong> runs <code>reinit()</code>
                 alone — the rebuild absorbs the update keys, so no partial is sent.
             </p>
-            <div class="grid-2">
-                <div>
-                    <core-demo-reactivity id="in03-el"></core-demo-reactivity>
-                    <div class="controls">
-                        <span class="pill" id="in03-reinits">reinit() × 0</span>
-                        <span class="pill" id="in03-updates">update() × 0</span>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend><code>on: 'update'</code></legend>
+                            <label><code>caption</code>
+                                <input type="text" id="in03-caption" value="Quarterly" class="w-md"></label>
+                            <button type="button" id="in03-caption-set">el.caption =</button>
+                            <label><code>accent</code>
+                                <select id="in03-accent"><option>blue</option><option>green</option><option>red</option></select></label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend><code>on: 'reinit'</code></legend>
+                            <label><code>layout</code>
+                                <select id="in03-layout"><option>list</option><option>grid</option></select></label>
+                            <label><code>page-size</code>
+                                <input type="number" id="in03-pagesize" value="4" min="1" max="12" class="w-xs"></label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend><code>on: 'none'</code></legend>
+                            <label><code>note</code>
+                                <input type="text" id="in03-note" value="draft" class="w-sm"></label>
+                            <button type="button" id="in03-note-set">el.note =</button>
+                        </fieldset>
                     </div>
-                    <div class="controls">
-                        <label><code>caption</code> <small>(update)</small>
-                            <input type="text" id="in03-caption" value="Quarterly" class="w-md"></label>
-                        <button id="in03-caption-set">el.caption =</button>
-                    </div>
-                    <div class="controls">
-                        <label><code>accent</code> <small>(update)</small>
-                            <select id="in03-accent"><option>blue</option><option>green</option><option>red</option></select></label>
-                        <label><code>layout</code> <small>(reinit)</small>
-                            <select id="in03-layout"><option>list</option><option>grid</option></select></label>
-                    </div>
-                    <div class="controls">
-                        <label><code>page-size</code> <small>(reinit)</small>
-                            <input type="number" id="in03-pagesize" value="4" min="1" max="12" class="w-xs"></label>
-                        <label><code>note</code> <small>(none)</small>
-                            <input type="text" id="in03-note" value="draft" class="w-sm"></label>
-                        <button id="in03-note-set">el.note =</button>
-                    </div>
-                    <div class="controls">
-                        <button id="in03-two-updates">2 update keys, one batch</button>
-                        <button id="in03-mixed">Mixed batch (update + reinit key)</button>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="in03-log">Clear log</button>
+                        </div>
                     </div>
                 </div>
-                <div>
-                    <label class="demo-label">Hook calls:</label>
-                    <div class="log-panel log-panel--dark" id="in03-log" style="--log-max-height: 360px"></div>
+                <div class="controls">
+                    <button type="button" id="in03-two-updates">2 update keys, one batch</button>
+                    <button type="button" id="in03-mixed">Mixed batch (update + reinit key)</button>
                 </div>
-            </div>
+                <core-demo-reactivity id="in03-el"></core-demo-reactivity>
+                <div class="field-row">
+                    <span class="pill" id="in03-reinits">reinit() × 0</span>
+                    <span class="pill" id="in03-updates">update() × 0</span>
+                </div>
+                <div class="log-panel log-panel--dark" id="in03-log" style="--log-max-height: 360px" data-empty="Change an input — the hook calls show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { describeHook, recordHooks } from './examples-data/inputs-hooks.js';
+
+                    const $ = (id) => document.getElementById(id);
+                    const el = $('in03-el');
+                    const log = $('in03-log');
+                    const showCounts = () => {
+                        $('in03-reinits').textContent = `reinit() × ${el.reinitCount}`;
+                        $('in03-updates').textContent = `update() × ${el.updateCount}`;
+                    };
+                    el.addEventListener('hook', (event) => appendLogLine(log, { name: `◆ ${describeHook(event.detail)}`, variant: 'info' }));
+
+                    const write = async (code, assign) => {
+                        appendLogLine(log, { name: `› ${code}` });
+                        const calls = await recordHooks(el, async () => { assign(); await el.whenSettled(); });
+                        if (!calls.length) appendLogLine(log, { name: '(no hook — stored only)' });
+                        showCounts();
+                    };
+                    $('in03-caption-set').addEventListener('click', () => {
+                        const caption = $('in03-caption').value;
+                        write(`el.caption = ${JSON.stringify(caption)}`, () => { el.caption = caption; });
+                    });
+                    $('in03-accent').addEventListener('change', (event) => write(`el.accent = '${event.target.value}'`, () => { el.accent = event.target.value; }));
+                    $('in03-layout').addEventListener('change', (event) => write(`el.layout = '${event.target.value}'`, () => { el.layout = event.target.value; }));
+                    $('in03-pagesize').addEventListener('change', (event) => write(`el.setAttribute('page-size', '${event.target.value}')`, () => el.setAttribute('page-size', event.target.value)));
+                    $('in03-note-set').addEventListener('click', () => {
+                        const note = $('in03-note').value;
+                        write(`el.note = ${JSON.stringify(note)}`, () => { el.note = note; });
+                    });
+                    let batchNumber = 0;
+                    $('in03-two-updates').addEventListener('click', () => {
+                        const accent = ['green', 'red', 'blue'][++batchNumber % 3];
+                        write(`el.caption = 'Batch ${batchNumber}'; el.accent = '${accent}'`, () => { el.caption = `Batch ${batchNumber}`; el.accent = accent; });
+                    });
+                    $('in03-mixed').addEventListener('click', () => {
+                        const layout = el.layout === 'list' ? 'grid' : 'list';
+                        batchNumber += 1;
+                        write(`el.setProperties({ caption: 'Mixed ${batchNumber}', layout: '${layout}' })`, () => el.setProperties({ caption: `Mixed ${batchNumber}`, layout }));
+                    });
+                    // The first connect is always a full build: the reinit() the log starts with.
+                    customElements.whenDefined('core-demo-reactivity').then(showCounts);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>static inputs = [
   { configKey: 'caption',  attribute: 'caption',   converter: toText({ default: 'Report' }), on: 'update' },
   { configKey: 'accent',   attribute: 'accent',    converter: toEnum(['blue', 'green', 'red'], { default: 'blue' }), on: 'update' },
@@ -212,9 +423,7 @@ el.setProperties({ count: 3, limit: 'x' }); // → [{ configKey: 'limit', value:
   { configKey: 'note',     attribute: 'note',      converter: toText(), on: 'none' },
 ];
 reinit()        { /* rebuild everything from this.config */ }
-update(partial) { /* patch only partial's keys — e.g. { caption: 'Quarterly' } */ }
-
-el.setProperties({ caption: 'Mixed', layout: 'grid' });  // → reinit() only, no update partial</code></pre></div>
+update(partial) { /* patch only partial's keys — e.g. { caption: 'Quarterly' } */ }</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -232,40 +441,119 @@ el.setProperties({ caption: 'Mixed', layout: 'grid' });  // → reinit() only, n
             </p>
             <!-- Animated diagram (examples-whensettled-anim.ts): without vs with await whenSettled(). -->
             <div class="demo-area" id="anim-settled"></div>
-            <div class="grid-2">
-                <div>
-                    <core-demo-reactivity id="in04-el"></core-demo-reactivity>
-                    <div class="controls mt-1">
-                        <button id="in04-loose">3 loose writes, same tick</button>
-                        <button id="in04-ticks">3 writes across ticks</button>
-                        <button id="in04-setattrs"><code>setProperties({…})</code></button>
-                        <button id="in04-batch"><code>batch(() =&gt; {…})</code></button>
-                        <button id="in04-settled"><code>await whenSettled()</code> before reading</button>
-                        <button id="in04-flush">Imperative method: without vs with <code>flush()</code></button>
-                        <button id="in04-builds">Builds: in-DOM-then-configure vs detached-then-append</button>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="in04-log">Clear log</button>
+                        </div>
                     </div>
-                    <div id="in04-sandbox" hidden></div>
                 </div>
-                <div>
-                    <label class="demo-label">What happened:</label>
-                    <div class="log-panel log-panel--dark" id="in04-log" style="--log-max-height: 420px"></div>
+                <div class="controls">
+                    <button type="button" id="in04-loose">3 loose writes, same tick</button>
+                    <button type="button" id="in04-ticks">3 writes across ticks</button>
+                    <button type="button" id="in04-setattrs"><code>setProperties({…})</code></button>
+                    <button type="button" id="in04-batch"><code>batch(() =&gt; {…})</code></button>
+                    <button type="button" id="in04-settled"><code>await whenSettled()</code> before reading</button>
+                    <button type="button" id="in04-flush">Imperative method: without vs with <code>flush()</code></button>
+                    <button type="button" id="in04-builds">Builds: in-DOM-then-configure vs detached-then-append</button>
                 </div>
-            </div>
-            <div class="code-block" data-language="js"><pre><code>el.caption = 'A'; el.accent = 'green'; el.caption = 'B';
-// nothing has run yet — one microtask flush is queued
-await el.whenSettled();                 // → ONE update({ caption: 'B', accent: 'green' })
+                <core-demo-reactivity id="in04-el"></core-demo-reactivity>
+                <div id="in04-sandbox" hidden></div>
+                <div class="log-panel log-panel--dark" id="in04-log" style="--log-max-height: 420px" data-empty="Press a button — what ran, and when, shows here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { describeHook, recordHooks } from './examples-data/inputs-hooks.js';
 
-el.setProperties({ caption: 'C', 'page-size': 6 });   // configKey or attribute name; flushed now
-el.batch(() =&gt; { el.caption = 'D'; el.accent = 'red'; });  // one flush, synchronous
+                    const $ = (id) => document.getElementById(id);
+                    const el = $('in04-el');
+                    const log = $('in04-log');
+                    const ACCENTS = ['blue', 'green', 'red'];
+                    const getNextAccent = () => ACCENTS[(ACCENTS.indexOf(el.accent) + 1) % 3];
+                    let runNumber = 0;
+                    const logTitle = (title) => appendLogLine(log, { name: `▶ ${title}` });
+                    const logLine = (text, variant) => appendLogLine(log, { name: text, variant });
+                    const logHooks = (calls) => calls.forEach((call) => appendLogLine(log, { name: `◆ ${describeHook(call)}`, variant: 'info' }));
 
-// Inside the component — imperative methods flush first:
-readRendered() { this.flush(); return { ...this.#rendered }; }
-el.pageSize = 8; el.readRendered().pageSize;          // 8, no await needed
-
-// Pay for the build once: configure detached, then append
-const fresh = document.createElement('core-demo-reactivity');
-fresh.setProperties({ layout: 'grid', pageSize: 8 });
-document.body.append(fresh);            // ONE reinit() with the full config</code></pre></div>
+                    $('in04-loose').addEventListener('click', async () => {
+                        runNumber += 1;
+                        logTitle('3 loose writes in one tick');
+                        const accent = getNextAccent();
+                        const calls = await recordHooks(el, async (calls) => {
+                            el.caption = `Loose ${runNumber}a`; el.accent = accent; el.caption = `Loose ${runNumber}b`;
+                            logLine(`right after the writes: ${calls.length} hook calls`); // one microtask flush is queued
+                            await el.whenSettled();
+                        });
+                        logLine(`after await whenSettled(): ${calls.length} hook call(s)`, 'success');
+                        logHooks(calls);
+                    });
+                    $('in04-ticks').addEventListener('click', async () => {
+                        runNumber += 1;
+                        logTitle('3 writes, each in its own tick');
+                        const calls = await recordHooks(el, async () => {
+                            el.caption = `Tick ${runNumber}.1`; await el.whenSettled();
+                            el.caption = `Tick ${runNumber}.2`; await el.whenSettled();
+                            el.caption = `Tick ${runNumber}.3`; await el.whenSettled();
+                        });
+                        logLine(`${calls.length} hook calls — one flush per tick`, 'success');
+                        logHooks(calls);
+                    });
+                    $('in04-setattrs').addEventListener('click', async () => {
+                        runNumber += 1;
+                        logTitle("setProperties({ caption, 'page-size' })"); // configKey or attribute name; flushed now
+                        const pageSize = el.pageSize === 6 ? 4 : 6;
+                        const calls = await recordHooks(el, (calls) => {
+                            el.setProperties({ caption: `Set ${runNumber}`, 'page-size': pageSize });
+                            logLine(`synchronously after the call: ${calls.length} hook call(s)`, 'success');
+                        });
+                        logHooks(calls);
+                    });
+                    $('in04-batch').addEventListener('click', async () => {
+                        runNumber += 1;
+                        logTitle('batch(() => { caption; accent })');
+                        const accent = getNextAccent();
+                        const calls = await recordHooks(el, (calls) => {
+                            el.batch(() => { el.caption = `Batch ${runNumber}`; el.accent = accent; }); // one flush, synchronous
+                            logLine(`synchronously after the call: ${calls.length} hook call(s)`, 'success');
+                        });
+                        logHooks(calls);
+                    });
+                    $('in04-settled').addEventListener('click', async () => {
+                        logTitle('el.layout = …; await el.whenSettled()');
+                        el.layout = el.layout === 'list' ? 'grid' : 'list';
+                        logLine(`rendered layout right after the write: ${el.readRenderedWithoutFlush().layout}`);
+                        await el.whenSettled();
+                        logLine(`after await whenSettled(): ${el.readRenderedWithoutFlush().layout}`, 'success');
+                    });
+                    $('in04-flush').addEventListener('click', () => {
+                        logTitle('el.pageSize = …; el.method()');
+                        const first = el.pageSize >= 11 ? 3 : el.pageSize + 1;
+                        el.pageSize = first;
+                        logLine(`el.pageSize = ${first}; el.readRenderedWithoutFlush().pageSize → ${el.readRenderedWithoutFlush().pageSize} (stale)`, 'warning');
+                        const second = first >= 11 ? 3 : first + 1;
+                        el.pageSize = second;
+                        // readRendered() calls this.flush() first — no await needed
+                        logLine(`el.pageSize = ${second}; el.readRendered().pageSize → ${el.readRendered().pageSize} (this.flush() first)`, 'success');
+                    });
+                    $('in04-builds').addEventListener('click', async () => {
+                        logTitle('How many reinit() builds?');
+                        const sandbox = $('in04-sandbox');
+                        sandbox.replaceChildren();
+                        const inDom = document.createElement('core-demo-reactivity');
+                        sandbox.append(inDom);                       // builds with defaults
+                        inDom.layout = 'grid'; inDom.pageSize = 8;   // + one batch
+                        await inDom.whenSettled();
+                        logLine(`append, then configure: ${inDom.reinitCount} reinit() (defaults + your batch)`, 'warning');
+                        const detached = document.createElement('core-demo-reactivity');
+                        detached.layout = 'grid'; detached.pageSize = 8;   // held while detached
+                        sandbox.append(detached);                          // ONE reinit() with the full config
+                        logLine(`configure detached, then append: ${detached.reinitCount} reinit() (full config)`, 'success');
+                        sandbox.replaceChildren();
+                    });
+                </script>
+            </kmwc-demo>
+            <div class="code-block" data-language="js"><pre><code>// Inside the component — imperative methods flush first:
+readRendered() { this.flush(); return { ...this.#rendered }; }</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -278,29 +566,71 @@ document.body.append(fresh);            // ONE reinit() with the full config</co
                 <code>simple</code> and <code>excel</code> also set <code>editTrigger</code> and <code>hasGridLines</code>,
                 and the component sees ONE <code>update</code> with all three keys. Each preset value goes through its own
                 converter and reflects. An input you set <strong>explicitly</strong> in the same batch wins over the preset.
+                Pick <code>excel</code>: one write, three inputs change, one <code>update</code> in the log; <code>custom</code>
+                sets nothing else. The <code>setProperties</code> button asks for the excel preset with <code>editTrigger:
+                'none'</code>: the explicit value wins, <code>hasGridLines</code> still comes from the preset.
             </p>
-            <div class="grid-2">
-                <div>
-                    <core-demo-presets id="in05-el"></core-demo-presets>
-                    <div class="controls mt-1">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="controls">
                         <label><code>el.mode =</code>
                             <select id="in05-mode"><option>simple</option><option>excel</option><option>custom</option></select></label>
-                        <span class="muted">Pick <code>excel</code>: one write, three inputs change, one <code>update</code> in the log. <code>custom</code> sets nothing else.</span>
                     </div>
-                    <div class="controls">
-                        <button id="in05-explicit"><code>setProperties({ mode: 'excel', editTrigger: 'none' })</code></button>
-                        <span class="muted">The excel preset says <code>dblclick</code>, but <code>editTrigger</code> stays <code>none</code> — the explicit value wins. <code>hasGridLines</code> still comes from the preset.</span>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="in05-log">Clear log</button>
+                        </div>
                     </div>
-                    <table class="reference-table table-compact table-scroll mt-1">
-                        <thead><tr><th>read</th><th>value</th><th>attribute</th></tr></thead>
-                        <tbody id="in05-state"></tbody>
-                    </table>
                 </div>
-                <div>
-                    <label class="demo-label">Hook calls:</label>
-                    <div class="log-panel log-panel--dark" id="in05-log" style="--log-max-height: 420px"></div>
+                <div class="controls">
+                    <button type="button" id="in05-explicit"><code>setProperties({ mode: 'excel', editTrigger: 'none' })</code></button>
                 </div>
-            </div>
+                <core-demo-presets id="in05-el"></core-demo-presets>
+                <table class="reference-table table-compact table-scroll mt-1">
+                    <thead><tr><th>read</th><th>value</th><th>attribute</th></tr></thead>
+                    <tbody id="in05-state"></tbody>
+                </table>
+                <div class="log-panel log-panel--dark" id="in05-log" style="--log-max-height: 420px" data-empty="Pick a mode — the hook calls show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { describeHook, formatAttribute, formatValue } from './examples-data/inputs-hooks.js';
+
+                    const el = document.getElementById('in05-el');
+                    const log = document.getElementById('in05-log');
+                    const modeSelect = document.getElementById('in05-mode');
+
+                    const showState = () => {
+                        document.getElementById('in05-state').replaceChildren(...[
+                            ['el.mode', el.mode, 'mode'],
+                            ['el.editTrigger', el.editTrigger, 'edit-trigger'],
+                            ['el.hasGridLines', el.hasGridLines, 'grid-lines'],
+                        ].map(([read, value, attribute]) => {
+                            const row = document.createElement('tr');
+                            row.dataset.read = read;
+                            for (const text of [read, formatValue(value), formatAttribute(el.getAttribute(attribute))]) {
+                                const cell = document.createElement('td');
+                                cell.append(Object.assign(document.createElement('code'), { textContent: text }));
+                                row.append(cell);
+                            }
+                            return row;
+                        }));
+                    };
+                    el.addEventListener('hook', (event) => appendLogLine(log, { name: `◆ ${describeHook(event.detail)}`, variant: 'info' }));
+
+                    modeSelect.addEventListener('change', () => {
+                        appendLogLine(log, { name: `› el.mode = '${modeSelect.value}'` });
+                        el.mode = modeSelect.value; // → ONE update({ mode, editTrigger, hasGridLines })
+                        el.whenSettled().then(showState);
+                    });
+                    document.getElementById('in05-explicit').addEventListener('click', () => {
+                        appendLogLine(log, { name: "› el.setProperties({ mode: 'excel', editTrigger: 'none' })" });
+                        el.setProperties({ mode: 'excel', editTrigger: 'none' }); // the explicit editTrigger wins
+                        modeSelect.value = 'excel';
+                        showState();
+                    });
+                    customElements.whenDefined('core-demo-presets').then(() => el.whenSettled()).then(showState);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>static inputs = [
   { configKey: 'mode', attribute: 'mode', converter: toEnum(['simple', 'excel', 'custom'], { default: 'simple' }),
     shouldReflect: true,
@@ -310,10 +640,7 @@ document.body.append(fresh);            // ONE reinit() with the full config</co
     })[mode] ?? null },                                   // null / {} → set nothing else
   { configKey: 'editTrigger',  attribute: 'edit-trigger', converter: toEnum(['click', 'dblclick', 'none']), shouldReflect: true },
   { configKey: 'hasGridLines', attribute: 'grid-lines',   converter: toBool('presence'), shouldReflect: true },
-];
-
-el.mode = 'excel';                  // → ONE update({ mode, editTrigger: 'dblclick', hasGridLines: true })
-el.setProperties({ mode: 'excel', editTrigger: 'none' });   // explicit editTrigger wins</code></pre></div>
+];</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -327,37 +654,81 @@ el.setProperties({ mode: 'excel', editTrigger: 'none' });   // explicit editTrig
                 while <code>this.config.items</code> keeps the array you assigned. The setter is unchanged. Right after an
                 assignment (still staged, not built yet) the getter returns what you just assigned.
             </p>
-            <div class="grid-2">
-                <div>
-                    <core-demo-presets id="in06-el"></core-demo-presets>
-                    <div class="controls mt-1">
-                        <button id="in06-assign">1 · <code>el.items = ['Alpha', 'Beta']</code></button>
-                        <span class="muted">A plain assignment: both rows of the table below show the same two items.</span>
+            <ol>
+                <li><strong>1 ·</strong> A plain assignment: both rows of the table show the same two items.</li>
+                <li><strong>2 ·</strong> Click <strong>+ Add row</strong> inside the component, then compare the table rows:
+                    <code>el.items</code> has the new row, <code>this.config.items</code> does not.</li>
+                <li><strong>3 ·</strong> Before the flush runs, the getter returns <code>['Fresh']</code> (what you assigned),
+                    not the old live rows.</li>
+            </ol>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="in06-log">Clear log</button>
+                        </div>
                     </div>
-                    <div class="controls">
-                        <span class="muted"><strong>2 ·</strong> Click <strong>+ Add row</strong> inside the component above, then compare the last two table rows: <code>el.items</code> has the new row, <code>this.config.items</code> does not.</span>
-                    </div>
-                    <div class="controls">
-                        <button id="in06-staged">3 · <code>el.items = ['Fresh']</code>, read <code>el.items</code> at once</button>
-                        <span class="muted">Before the flush runs, the getter returns <code>['Fresh']</code> (what you assigned), not the old live rows.</span>
-                    </div>
-                    <table class="reference-table table-compact table-scroll mt-1">
-                        <thead><tr><th>read</th><th>value</th></tr></thead>
-                        <tbody id="in06-state"></tbody>
-                    </table>
                 </div>
-                <div>
-                    <label class="demo-label">Reads:</label>
-                    <div class="log-panel log-panel--dark" id="in06-log" style="--log-max-height: 420px"></div>
+                <div class="controls">
+                    <button type="button" id="in06-assign">1 · <code>el.items = ['Alpha', 'Beta']</code></button>
+                    <button type="button" id="in06-staged">3 · <code>el.items = ['Fresh']</code>, read <code>el.items</code> at once</button>
                 </div>
-            </div>
+                <core-demo-presets id="in06-el"></core-demo-presets>
+                <table class="reference-table table-compact table-scroll mt-1">
+                    <thead><tr><th>read</th><th>value</th></tr></thead>
+                    <tbody id="in06-state"></tbody>
+                </table>
+                <div class="log-panel log-panel--dark" id="in06-log" style="--log-max-height: 420px" data-empty="Assign the items — the reads show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { formatValue } from './examples-data/inputs-hooks.js';
+
+                    const el = document.getElementById('in06-el');
+                    const log = document.getElementById('in06-log');
+
+                    const showState = () => {
+                        document.getElementById('in06-state').replaceChildren(...[
+                            ['el.items (live getter)', el.items],
+                            ['this.config.items (assigned)', el.assignedItems], // the demo's window on this.config
+                        ].map(([read, value]) => {
+                            const row = document.createElement('tr');
+                            row.dataset.read = read;
+                            for (const text of [read, formatValue(value)]) {
+                                const cell = document.createElement('td');
+                                cell.append(Object.assign(document.createElement('code'), { textContent: text }));
+                                row.append(cell);
+                            }
+                            return row;
+                        }));
+                    };
+
+                    document.getElementById('in06-assign').addEventListener('click', async () => {
+                        appendLogLine(log, { name: "› el.items = ['Alpha', 'Beta']" });
+                        el.items = ['Alpha', 'Beta'];
+                        await el.whenSettled();
+                        appendLogLine(log, { name: 'the same', detail: `el.items → ${formatValue(el.items)}, this.config.items → ${formatValue(el.assignedItems)}`, variant: 'success' });
+                        showState();
+                    });
+                    document.getElementById('in06-staged').addEventListener('click', async () => {
+                        appendLogLine(log, { name: "› el.items = ['Fresh']; el.items" });
+                        el.items = ['Fresh'];
+                        appendLogLine(log, { name: 'read while staged', detail: `${formatValue(el.items)} (what you just assigned)`, variant: 'success' });
+                        await el.whenSettled();
+                        showState();
+                    });
+                    // The component's own "+ Add row" button lives in its shadow DOM; the click is composed.
+                    el.addEventListener('click', (event) => {
+                        if (!event.composedPath().some((node) => node.classList?.contains('add-row'))) return;
+                        appendLogLine(log, { name: 'component added a row', detail: `el.items has ${el.items.length}, this.config.items still ${el.assignedItems.length}` });
+                        showState();
+                    });
+                    customElements.whenDefined('core-demo-presets').then(() => el.whenSettled()).then(showState);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>static inputs = [
   { configKey: 'items', converter: toObjectArray(), default: [], on: 'reinit',
     getLiveValue: (el) =&gt; el.liveRows },                 // undefined → falls back to the stored value
-];
-
-el.items = ['Alpha', 'Beta'];       // setter: stored in this.config.items, as always
-el.items;                           // getter: the component's live rows (user-added ones included)</code></pre></div>
+];</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -392,349 +763,3 @@ el.items;                           // getter: the component's live rows (user-a
     <script type="module" src="examples-inputs-card.ts"></script>
     <!-- IN04 animated diagram (page illustration, no core APIs). -->
     <script type="module" src="examples-whensettled-anim.ts"></script>
-
-    <script type="module">
-        import { escapeHtml } from '/src/index.ts';
-
-        await customElements.whenDefined('core-demo-presets');
-
-        // ── shared helpers ───────────────────────────────────────────────────
-        const $ = (id) => document.getElementById(id);
-        const fmt = (v) => {
-            if (typeof v === 'function') return 'ƒ (callback)';
-            if (v === undefined) return 'undefined';
-            return JSON.stringify(v);
-        };
-        const fmtAttr = (v) => (v === null ? 'null (absent)' : JSON.stringify(v));
-        const fmtPartial = (p) => '{ ' + Object.entries(p).map(([k, v]) => `${k}: ${fmt(v)}`).join(', ') + ' }';
-        /** One log line; `tone` is a kit log-line tone (ok / info / warn / err / muted / action). */
-        const log = (panel, html, tone = '') => {
-            const line = document.createElement('div');
-            line.className = tone ? `log-line log-line--${tone}` : 'log-line';
-            line.innerHTML = html;
-            panel.appendChild(line);
-            panel.scrollTop = panel.scrollHeight;
-            return line;
-        };
-        /** Run fn and collect the console.warn lines it produced (`%c` styling stripped). */
-        const captureWarnings = (fn) => {
-            const lines = [];
-            const original = console.warn;
-            console.warn = (...args) => {
-                original.apply(console, args);
-                const [first, ...rest] = args;
-                if (typeof first === 'string' && first.includes('%c')) {
-                    const cssCount = first.split('%c').length - 1;
-                    lines.push(`${first.replace(/%c/g, '')} ${rest[cssCount] ?? ''}`.trim());
-                } else lines.push(args.map(String).join(' '));
-            };
-            try { fn(); } finally { console.warn = original; }
-            return lines;
-        };
-        /** Record the `hook` events an element emits while `fn` (sync or async) runs. */
-        const recordHooks = async (el, fn) => {
-            const calls = [];
-            const onHook = (e) => calls.push(e.detail);
-            el.addEventListener('hook', onHook);
-            try { await fn(calls); } finally { el.removeEventListener('hook', onHook); }
-            return calls;
-        };
-        const describeHook = (d) => d.hook === 'reinit' ? 'reinit()' : `update(${fmtPartial(d.partial)})`;
-
-        // ── IN01 · one input table ───────────────────────────────────────────
-        const el1 = $('in01-el');
-        const log1 = $('in01-log');
-        const INPUTS = [
-            { key: 'label', attr: 'label', conv: "toText({ default: 'Inbox' })", control: 'text', value: 'Updates', toProp: (s) => s },
-            { key: 'count', attr: 'count', conv: 'toInt({ min: 0, max: 10, default: 3 })', control: 'text', value: '7', toProp: (s) => Number(s) },
-            { key: 'limit', attr: 'limit', conv: 'toInt({ min: 1, max: 100, default: 50 })', control: 'text', value: '20', toProp: (s) => Number(s), note: 'no reflect' },
-            { key: 'isCompact', attr: 'compact', conv: "toBool('presence')", control: 'select', options: ['true', 'false'], toProp: (s) => s === 'true', toAttr: (s) => (s === 'true' ? '' : null) },
-            { key: 'tone', attr: 'tone', conv: "toEnum(['info','success','warning'])", control: 'select', options: ['success', 'warning', 'info'], toProp: (s) => s },
-            { key: 'tags', attr: 'tags', conv: "toList({ default: ['mail','work'] })", control: 'text', value: 'urgent, q4', toProp: (s) => s.split(',').map((t) => t.trim()) },
-            { key: 'formatLabelCallback', attr: null, conv: 'toFunction()', control: 'callback' },
-        ];
-        const rows1 = $('in01-rows');
-        for (const def of INPUTS) {
-            const tr = document.createElement('tr');
-            tr.dataset.key = def.key;
-            let control;
-            if (def.control === 'text') control = `<input type="text" class="in-value w-md" value="${escapeHtml(def.value)}">`;
-            else if (def.control === 'select') control = `<select class="in-value w-md">${def.options.map((o) => `<option>${o}</option>`).join('')}</select>`;
-            else control = '';
-            const buttons = def.control === 'callback'
-                ? `<button data-act="cb-set">el.${def.key} = (l, c) =&gt; …</button> <button data-act="cb-clear">= null</button>`
-                : `<button data-act="attr">setAttribute</button> <button data-act="prop">el.${def.key} =</button> <button data-act="remove">removeAttribute</button>`;
-            tr.innerHTML = `<td><code>${def.key}</code>${def.note ? ` <small>(${def.note})</small>` : ''}</td>
-                <td>${def.attr ? `<code>${def.attr}</code>` : '<em>property-only</em>'}</td>
-                <td><code>${escapeHtml(def.conv)}</code></td>
-                <td>${control} ${buttons}</td>
-                <td class="prop"></td><td class="attr"></td>`;
-            rows1.appendChild(tr);
-        }
-        const render1 = (changedKey) => {
-            for (const tr of rows1.rows) {
-                const def = INPUTS.find((d) => d.key === tr.dataset.key);
-                const p = tr.querySelector('.prop');
-                const a = tr.querySelector('.attr');
-                p.innerHTML = `<code>${escapeHtml(fmt(el1[def.key]))}</code>`;
-                a.innerHTML = def.attr ? `<code>${escapeHtml(fmtAttr(el1.getAttribute(def.attr)))}</code>` : '—';
-                tr.classList.toggle('is-highlight', def.key === changedKey);
-            }
-        };
-        rows1.addEventListener('click', async (e) => {
-            const btn = e.target.closest('button');
-            if (!btn) return;
-            const tr = btn.closest('tr');
-            const def = INPUTS.find((d) => d.key === tr.dataset.key);
-            const raw = tr.querySelector('.in-value')?.value;
-            let op;
-            switch (btn.dataset.act) {
-                case 'attr': {
-                    const attrVal = def.toAttr ? def.toAttr(raw) : raw;
-                    if (attrVal === null) { el1.removeAttribute(def.attr); op = `removeAttribute('${def.attr}')`; }
-                    else { el1.setAttribute(def.attr, attrVal); op = `setAttribute('${def.attr}', ${JSON.stringify(attrVal)})`; }
-                    break;
-                }
-                case 'prop': { const v = def.toProp(raw); el1[def.key] = v; op = `el.${def.key} = ${fmt(v)}`; break; }
-                case 'remove': el1.removeAttribute(def.attr); op = `removeAttribute('${def.attr}')`; break;
-                case 'cb-set': el1.formatLabelCallback = (label, count) => `${label} (${count} new)`; op = 'el.formatLabelCallback = (label, count) => `${label} (${count} new)`'; break;
-                case 'cb-clear': el1.formatLabelCallback = null; op = 'el.formatLabelCallback = null'; break;
-            }
-            await el1.whenSettled();
-            render1(def.key);
-            log(log1, `<code>${escapeHtml(op)}</code> → el.${def.key} = <strong>${escapeHtml(fmt(el1[def.key]))}</strong>`
-                + (def.attr ? ` · attribute ${escapeHtml(fmtAttr(el1.getAttribute(def.attr)))}` : ''));
-        });
-        await el1.whenSettled();
-        render1();
-
-        // ── IN02 · invalid values ────────────────────────────────────────────
-        const el2 = $('in02-el');
-        const log2 = $('in02-log');
-        const OPS2 = {
-            'attr-count-abc': { code: "setAttribute('count', 'abc')", key: 'count', attr: 'count', run: () => el2.setAttribute('count', 'abc') },
-            'attr-count-42': { code: "setAttribute('count', '42')", key: 'count', attr: 'count', run: () => el2.setAttribute('count', '42') },
-            'attr-limit-abc': { code: "setAttribute('limit', 'abc')", key: 'limit', attr: 'limit', run: () => el2.setAttribute('limit', 'abc') },
-            'attr-tone-purple': { code: "setAttribute('tone', 'purple')", key: 'tone', attr: 'tone', run: () => el2.setAttribute('tone', 'purple') },
-            'prop-count-99': { code: 'el.count = 99', key: 'count', attr: 'count', run: () => { el2.count = 99; } },
-            'prop-tone-purple': { code: "el.tone = 'purple'", key: 'tone', attr: 'tone', run: () => { el2.tone = 'purple'; } },
-            'prop-tags-string': { code: "el.tags = 'a,b'", key: 'tags', attr: 'tags', run: () => { el2.tags = 'a,b'; } },
-            'prop-label-empty': { code: "el.label = ''", key: 'label', attr: 'label', run: () => { el2.label = ''; } },
-            'attr-count-8': { code: "setAttribute('count', '8')", key: 'count', attr: 'count', run: () => el2.setAttribute('count', '8') },
-            'set-attributes': {
-                code: "setProperties({ count: 3, limit: 'x', colour: 'red' })",
-                key: 'count',
-                attr: 'count',
-                run: () => { lastReturn2 = el2.setProperties({ count: 3, limit: 'x', colour: 'red' }); },
-            },
-        };
-        // What the page hears: the input-rejected event (detail = { configKey, attribute?, value, reason?, kept, source }).
-        let rejected2 = [];
-        let lastReturn2 = null;
-        el2.addEventListener('input-rejected', (e) => rejected2.push(e.detail));
-        const fmtRejection = (r) =>
-            `{ configKey: '${r.configKey}'${r.attribute ? `, attribute: '${r.attribute}'` : ''}, value: ${fmt(r.value)}${r.reason ? `, reason: '${r.reason}'` : ''}, kept: ${fmt(r.kept)}, source: '${r.source}' }`;
-        $('in02-buttons').addEventListener('click', async (e) => {
-            const btn = e.target.closest('button');
-            if (!btn) return;
-            const op = OPS2[btn.dataset.op];
-            const before = el2[op.key];
-            rejected2 = [];
-            lastReturn2 = null;
-            const warnings = captureWarnings(op.run);
-            await el2.whenSettled();
-            log(log2, `› <code>${escapeHtml(op.code)}</code>`, 'action');
-            for (const w of warnings) log(log2, `  ⚠ ${escapeHtml(w)}`, 'warn');
-            for (const r of rejected2) log(log2, `  ◆ input-rejected ${escapeHtml(fmtRejection(r))}`, 'info');
-            if (lastReturn2) log(log2, `  ↩ returned [${lastReturn2.map((r) => `'${r.configKey}'`).join(', ')}]`, 'info');
-            if (!warnings.length) log(log2, '  ✓ accepted (no warning, no event)', 'ok');
-            log(log2, `  el.${op.key}: ${escapeHtml(fmt(before))} → <strong>${escapeHtml(fmt(el2[op.key]))}</strong> · attribute ${escapeHtml(fmtAttr(el2.getAttribute(op.attr)))}`, 'muted');
-        });
-
-        // ── IN03 · update vs reinit ──────────────────────────────────────────
-        const el3 = $('in03-el');
-        const log3 = $('in03-log');
-        const counters3 = () => {
-            $('in03-reinits').textContent = `reinit() × ${el3.reinitCount}`;
-            $('in03-updates').textContent = `update() × ${el3.updateCount}`;
-        };
-        el3.addEventListener('hook', (e) => log(log3, `◆ ${escapeHtml(describeHook(e.detail))}`, 'info'));
-        log(log3, `◆ reinit()  <span class="muted">— first connect is always a full build</span>`, 'info');
-        const run3 = async (code, fn) => {
-            log(log3, `› <code>${escapeHtml(code)}</code>`, 'action');
-            const calls = await recordHooks(el3, async () => { fn(); await el3.whenSettled(); });
-            if (!calls.length) log(log3, '  (no hook — stored only)', 'muted');
-            counters3();
-        };
-        $('in03-caption-set').addEventListener('click', () => {
-            const v = $('in03-caption').value;
-            run3(`el.caption = ${JSON.stringify(v)}`, () => { el3.caption = v; });
-        });
-        $('in03-accent').addEventListener('change', (e) => run3(`el.accent = '${e.target.value}'`, () => { el3.accent = e.target.value; }));
-        $('in03-layout').addEventListener('change', (e) => run3(`el.layout = '${e.target.value}'`, () => { el3.layout = e.target.value; }));
-        $('in03-pagesize').addEventListener('change', (e) => run3(`el.setAttribute('page-size', '${e.target.value}')`, () => el3.setAttribute('page-size', e.target.value)));
-        $('in03-note-set').addEventListener('click', () => {
-            const v = $('in03-note').value;
-            run3(`el.note = ${JSON.stringify(v)}`, () => { el3.note = v; });
-        });
-        let n3 = 0;
-        $('in03-two-updates').addEventListener('click', () => {
-            n3 += 1;
-            const accent = ['green', 'red', 'blue'][n3 % 3];
-            run3(`el.caption = 'Batch ${n3}'; el.accent = '${accent}'`, () => { el3.caption = `Batch ${n3}`; el3.accent = accent; });
-        });
-        $('in03-mixed').addEventListener('click', () => {
-            n3 += 1;
-            const layout = el3.layout === 'list' ? 'grid' : 'list';
-            run3(`el.setProperties({ caption: 'Mixed ${n3}', layout: '${layout}' })`, () => el3.setProperties({ caption: `Mixed ${n3}`, layout }));
-        });
-        counters3();
-
-        // ── IN04 · batching ──────────────────────────────────────────────────
-        const el4 = $('in04-el');
-        const log4 = $('in04-log');
-        const ACCENTS = ['blue', 'green', 'red'];
-        const nextAccent = () => ACCENTS[(ACCENTS.indexOf(el4.accent) + 1) % 3];
-        let n4 = 0;
-        const head4 = (title) => log(log4, `<strong>${escapeHtml(title)}</strong>`, 'action');
-        const hooks4 = (calls, prefix = '  ') => {
-            for (const c of calls) log(log4, `${prefix}◆ ${escapeHtml(describeHook(c))}`, 'info');
-        };
-        $('in04-loose').addEventListener('click', async () => {
-            n4 += 1;
-            head4('3 loose writes in one tick');
-            const accent = nextAccent();
-            const calls = await recordHooks(el4, async (calls) => {
-                el4.caption = `Loose ${n4}a`; el4.accent = accent; el4.caption = `Loose ${n4}b`;
-                log(log4, `  right after the writes: ${calls.length} hook calls`);
-                await el4.whenSettled();
-            });
-            log(log4, `  after await whenSettled(): ${calls.length} hook call(s)`, 'ok');
-            hooks4(calls);
-        });
-        $('in04-ticks').addEventListener('click', async () => {
-            n4 += 1;
-            head4('3 writes, each in its own tick');
-            const calls = await recordHooks(el4, async () => {
-                el4.caption = `Tick ${n4}.1`; await el4.whenSettled();
-                el4.caption = `Tick ${n4}.2`; await el4.whenSettled();
-                el4.caption = `Tick ${n4}.3`; await el4.whenSettled();
-            });
-            log(log4, `  ${calls.length} hook calls — one flush per tick`, 'ok');
-            hooks4(calls);
-        });
-        $('in04-setattrs').addEventListener('click', async () => {
-            n4 += 1;
-            head4("setProperties({ caption, 'page-size' })");
-            const size = el4.pageSize === 6 ? 4 : 6;
-            const calls = await recordHooks(el4, (calls) => {
-                el4.setProperties({ caption: `Set ${n4}`, 'page-size': size });
-                log(log4, `  synchronously after the call: ${calls.length} hook call(s)`, 'ok');
-            });
-            hooks4(calls);
-        });
-        $('in04-batch').addEventListener('click', async () => {
-            n4 += 1;
-            head4('batch(() => { caption; accent })');
-            const accent = nextAccent();
-            const calls = await recordHooks(el4, (calls) => {
-                el4.batch(() => { el4.caption = `Batch ${n4}`; el4.accent = accent; });
-                log(log4, `  synchronously after the call: ${calls.length} hook call(s)`, 'ok');
-            });
-            hooks4(calls);
-        });
-        $('in04-settled').addEventListener('click', async () => {
-            head4('el.layout = …; await el.whenSettled()');
-            const layout = el4.layout === 'list' ? 'grid' : 'list';
-            el4.layout = layout;
-            log(log4, `  rendered layout right after the write: ${escapeHtml(el4.readRenderedWithoutFlush().layout)}`);
-            await el4.whenSettled();
-            log(log4, `  after await whenSettled(): ${escapeHtml(el4.readRenderedWithoutFlush().layout)}`, 'ok');
-        });
-        $('in04-flush').addEventListener('click', () => {
-            head4('el.pageSize = …; el.method()');
-            const a = el4.pageSize >= 11 ? 3 : el4.pageSize + 1;
-            el4.pageSize = a;
-            const stale = el4.readRenderedWithoutFlush().pageSize;
-            log(log4, `  el.pageSize = ${a}; el.readRenderedWithoutFlush().pageSize → ${stale} (stale)`, 'warn');
-            const b = a >= 11 ? 3 : a + 1;
-            el4.pageSize = b;
-            const fresh = el4.readRendered().pageSize;
-            log(log4, `  el.pageSize = ${b}; el.readRendered().pageSize → ${fresh} (this.flush() first)`, 'ok');
-        });
-        $('in04-builds').addEventListener('click', async () => {
-            head4('How many reinit() builds?');
-            const sandbox = $('in04-sandbox');
-            sandbox.replaceChildren();
-            const inDom = document.createElement('core-demo-reactivity');
-            sandbox.append(inDom);                       // builds with defaults
-            inDom.layout = 'grid'; inDom.pageSize = 8;   // + one batch
-            await inDom.whenSettled();
-            log(log4, `  append, then configure: ${inDom.reinitCount} reinit() (defaults + your batch)`, 'warn');
-            const detached = document.createElement('core-demo-reactivity');
-            detached.layout = 'grid'; detached.pageSize = 8;   // held while detached
-            sandbox.append(detached);
-            log(log4, `  configure detached, then append: ${detached.reinitCount} reinit() (full config)`, 'ok');
-            sandbox.replaceChildren();
-        });
-
-        // ── IN05 · presets ───────────────────────────────────────────────────
-        const el5 = $('in05-el');
-        const log5 = $('in05-log');
-        const state5 = () => {
-            const rows = [
-                ['el.mode', fmt(el5.mode), fmtAttr(el5.getAttribute('mode'))],
-                ['el.editTrigger', fmt(el5.editTrigger), fmtAttr(el5.getAttribute('edit-trigger'))],
-                ['el.hasGridLines', fmt(el5.hasGridLines), fmtAttr(el5.getAttribute('grid-lines'))],
-            ];
-            $('in05-state').innerHTML = rows.map(([k, v, a]) => `<tr data-read="${escapeHtml(k)}"><td><code>${escapeHtml(k)}</code></td><td><code>${escapeHtml(v)}</code></td><td><code>${escapeHtml(a)}</code></td></tr>`).join('');
-        };
-        el5.addEventListener('hook', (e) => log(log5, `◆ ${escapeHtml(describeHook(e.detail))}`, 'info'));
-        $('in05-mode').addEventListener('change', async (e) => {
-            log(log5, `› <code>el.mode = '${escapeHtml(e.target.value)}'</code>`, 'action');
-            el5.mode = e.target.value;
-            await el5.whenSettled();
-            state5();
-        });
-        $('in05-explicit').addEventListener('click', () => {
-            log(log5, "› <code>el.setProperties({ mode: 'excel', editTrigger: 'none' })</code>", 'action');
-            el5.setProperties({ mode: 'excel', editTrigger: 'none' });
-            $('in05-mode').value = 'excel';
-            state5();
-        });
-        await el5.whenSettled();
-        state5();
-
-        // ── IN06 · live getters ──────────────────────────────────────────────
-        const el6 = $('in06-el');
-        const log6 = $('in06-log');
-        const state6 = () => {
-            const rows = [
-                ['el.items (live getter)', fmt(el6.items)],
-                ['this.config.items (assigned)', fmt(el6.assignedItems)],
-            ];
-            $('in06-state').innerHTML = rows.map(([k, v]) => `<tr data-read="${escapeHtml(k)}"><td><code>${escapeHtml(k)}</code></td><td><code>${escapeHtml(v)}</code></td></tr>`).join('');
-        };
-        $('in06-assign').addEventListener('click', async () => {
-            log(log6, "› <code>el.items = ['Alpha', 'Beta']</code>", 'action');
-            el6.items = ['Alpha', 'Beta'];
-            await el6.whenSettled();
-            log(log6, `  el.items → ${escapeHtml(fmt(el6.items))}, this.config.items → ${escapeHtml(fmt(el6.assignedItems))} (the same)`, 'ok');
-            state6();
-        });
-        $('in06-staged').addEventListener('click', async () => {
-            log(log6, "› <code>el.items = ['Fresh']; el.items</code>", 'action');
-            el6.items = ['Fresh'];
-            log(log6, `  read while staged → ${escapeHtml(fmt(el6.items))} (what you just assigned)`, 'ok');
-            await el6.whenSettled();
-            state6();
-        });
-        // The component's own "+ Add row" button lives in its shadow DOM; the click is composed.
-        el6.addEventListener('click', (e) => {
-            if (!e.composedPath().some((n) => n.classList?.contains('add-row'))) return;
-            log(log6, `  component added a row → el.items has ${el6.items.length}, this.config.items still ${el6.assignedItems.length}`, 'muted');
-            state6();
-        });
-        await el6.whenSettled();
-        state6();
-    </script>
