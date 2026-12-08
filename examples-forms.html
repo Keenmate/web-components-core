@@ -35,10 +35,14 @@
                 one named by its <code>form="id"</code> attribute. So <code>FormData</code>, submit and reset all
                 include Extra, as they would a native <code>&lt;input form="…"&gt;</code> placed anywhere on the page.
             </p>
-            <div class="controls">
-                <button id="fo01-demo-reset" class="btn-danger" title="Reset the form (values back to their value attributes), clear the log">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="fo01-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="grid" style="--grid-min: 17rem; --grid-gap: 1rem">
                     <form class="fo-form" id="do-fo01-form" action="#">
                         <span class="demo-label"><code>&lt;form id="do-fo01-form"&gt;</code></span>
@@ -54,12 +58,50 @@
                         <core-demo-field id="demo-fo01-out" name="extra" value="7" label="Extra (outside the &lt;form&gt;)" form="do-fo01-form"></core-demo-field>
                     </div>
                 </div>
-                <div class="output"><pre id="fo01-readout"></pre></div>
                 <div class="output">
-                    <div class="output-label">Log (submit, reset, delegated <code>change</code>):</div>
-                    <div class="log-panel" id="fo01-log"></div>
+                    <div class="output-label"><code>el.form</code> vs <code>closest('form')</code>, and the hidden input each field submits:</div>
+                    <pre id="fo01-readout"></pre>
                 </div>
-            </div>
+                <div class="log-panel" id="fo01-log" data-empty="Submit, reset or type — submit, reset and the delegated change show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const form = document.getElementById('do-fo01-form');
+                    const inside = document.getElementById('demo-fo01-in');
+                    const outside = document.getElementById('demo-fo01-out');
+                    const log = document.getElementById('fo01-log');
+
+                    const describe = (el) => [
+                        el.id.padEnd(16),
+                        `form ${el.form ? `#${el.form.id}` : 'null'}`, // follows form="do-fo01-form"
+                        `closest('form') ${el.closest('form') ? `#${el.closest('form').id}` : 'null'}`, // the DOM only
+                        el.hiddenInput ? `hidden name="${el.hiddenInput.name}" value="${el.hiddenInput.value}"` : '',
+                    ].filter(Boolean).join(' · ');
+                    const showMembership = () => {
+                        document.getElementById('fo01-readout').textContent = [inside, outside].map(describe).join('\n');
+                    };
+
+                    form.addEventListener('submit', (event) => {
+                        event.preventDefault();
+                        appendLogLine(log, { name: 'submit', detail: JSON.stringify([...new FormData(form)]), variant: 'success' });
+                    });
+                    form.addEventListener('reset', () => appendLogLine(log, { name: 'reset' }));
+                    form.addEventListener('change', (event) => {
+                        appendLogLine(log, { name: `change on <${event.target.localName}>`, detail: `event.target.form === form: ${event.target.form === form}` });
+                    });
+                    // The outside field's change doesn't bubble into the form element — listen on it directly.
+                    outside.addEventListener('change', (event) => {
+                        appendLogLine(log, { name: `change on #${event.target.id}`, detail: `outside the <form>, a member via form= · event.target.form === form: ${event.target.form === form}` });
+                    });
+                    for (const el of [inside, outside]) {
+                        el.addEventListener('field-log', (event) => {
+                            if (event.detail.kind === 'formResetCallback') appendLogLine(log, { name: `${el.id}: formResetCallback()`, detail: event.detail.text, variant: 'info' });
+                            showMembership();
+                        });
+                    }
+                    customElements.whenDefined('core-demo-field').then(showMembership);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>class CoreDemoField extends BlissElement {
   static formAssociated = true;               // el.form, formDisabledCallback, validity API
   reinit() {
@@ -70,12 +112,7 @@
   formResetCallback() {                       // the component's own — core has none
     this.value = this.getAttribute('value') ?? '';
   }
-}
-
-el.form;                                      // &lt;form id="do-fo01-form"&gt; — also via form="do-fo01-form"
-el.closest('form');                           // null for the outside field
-form.addEventListener('change', (e) =&gt; e.target.form);   // resolves like a native input
-[...new FormData(form)];                      // [['qty','3'], ['note','hi'], ['extra','7']]</code></pre></div>
+}</code></pre></div>
         </div>
 
         <!-- ============================================================= -->
@@ -107,14 +144,20 @@ form.addEventListener('change', (e) =&gt; e.target.form);   // resolves like a n
                 The host's <code>disabled</code> attribute doesn't disable its children, so the demo disables its
                 light-DOM hidden input itself, in <code>disabledChanged</code>.
             </p>
-            <div class="controls">
-                <button id="fo02-prop">toggle <code>el.isDisabled</code></button>
-                <button id="fo02-attr">toggle the <code>disabled</code> attribute</button>
-                <button id="fo02-fs">toggle <code>fieldset.disabled</code></button>
-                <button id="fo02-bad">construct a class with a non-reflecting <code>disabled</code> input</button>
-                <button id="fo02-demo-reset" class="btn-danger" title="Enable the field and the fieldset, clear the log">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="fo02-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="fo02-prop">toggle <code>el.isDisabled</code></button>
+                    <button type="button" id="fo02-attr">toggle the <code>disabled</code> attribute</button>
+                    <button type="button" id="fo02-fs">toggle <code>fieldset.disabled</code></button>
+                    <button type="button" id="fo02-bad">construct a class with a non-reflecting <code>disabled</code> input</button>
+                </div>
                 <form class="fo-form" id="do-fo02-form" action="#">
                     <fieldset id="do-fo02-fs">
                         <legend>Shipping (fieldset)</legend>
@@ -122,11 +165,59 @@ form.addEventListener('change', (e) =&gt; e.target.form);   // resolves like a n
                     </fieldset>
                 </form>
                 <div class="output"><pre id="fo02-readout"></pre></div>
-                <div class="output">
-                    <div class="output-label">Hook log:</div>
-                    <div class="log-panel" id="fo02-log"></div>
-                </div>
-            </div>
+                <div class="log-panel" id="fo02-log" data-empty="Toggle one — the hooks show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { BlissElement, define, toBool } from '@keenmate/web-components-core';
+                    import { captureConsole } from '@keenmate/web-components-core/testing';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const el = document.getElementById('demo-fo02-el');
+                    const fieldset = document.getElementById('do-fo02-fs');
+                    const form = document.getElementById('do-fo02-form');
+                    const log = document.getElementById('fo02-log');
+
+                    const showDisabledState = () => {
+                        const { isFormDisabled, isEffectivelyDisabled } = el.debugDisabled; // the protected getters, for the demo
+                        document.getElementById('fo02-readout').textContent = [
+                            `el.isDisabled ${el.isDisabled} · [disabled] ${el.hasAttribute('disabled')} · fieldset.disabled ${fieldset.disabled}`,
+                            `isFormDisabled ${isFormDisabled} · isEffectivelyDisabled ${isEffectivelyDisabled} · :disabled ${el.matches(':disabled')}`,
+                            `hidden input disabled ${el.hiddenInput?.disabled} · FormData ${JSON.stringify([...new FormData(form)])}`,
+                        ].join('\n');
+                    };
+                    el.addEventListener('field-log', (event) => {
+                        if (event.detail.kind === 'disabledChanged') appendLogLine(log, { name: `disabledChanged${event.detail.text}`, variant: 'info' });
+                        showDisabledState();
+                    });
+
+                    const bindToggle = (buttonId, getText, toggle) => {
+                        document.getElementById(buttonId).addEventListener('click', () => {
+                            appendLogLine(log, { name: `▶ ${getText()}` });
+                            toggle();
+                            el.whenSettled().then(showDisabledState);
+                        });
+                    };
+                    bindToggle('fo02-prop', () => `el.isDisabled = ${!el.isDisabled}`, () => { el.isDisabled = !el.isDisabled; });
+                    bindToggle('fo02-attr', () => (el.hasAttribute('disabled') ? "removeAttribute('disabled')" : "setAttribute('disabled', '')"),
+                        () => el.toggleAttribute('disabled'));
+                    bindToggle('fo02-fs', () => `fieldset.disabled = ${!fieldset.disabled}`, () => { fieldset.disabled = !fieldset.disabled; });
+
+                    // isDisabled must reflect: the input-table check warns when it doesn't.
+                    class BadDisabledField extends BlissElement {
+                        static formAssociated = true;
+                        static inputs = [{ configKey: 'isDisabled', attribute: 'disabled', converter: toBool('presence') }]; // no shouldReflect
+                    }
+                    document.getElementById('fo02-bad').addEventListener('click', () => {
+                        define('core-demo-bad-disabled', BadDisabledField);
+                        appendLogLine(log, { name: "▶ document.createElement('core-demo-bad-disabled')" });
+                        const warnings = captureConsole(['warn']);
+                        document.createElement('core-demo-bad-disabled');
+                        warnings.restore();
+                        if (!warnings.lines().length) appendLogLine(log, { name: '(no warning — the table is checked once per class)' });
+                        for (const line of warnings.lines()) appendLogLine(log, { name: 'warn', detail: line, variant: 'warning' });
+                    });
+                    customElements.whenDefined('core-demo-field').then(showDisabledState);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>static inputs = [
   { configKey: 'isDisabled', attribute: 'disabled', converter: toBool('presence'),
     default: false, shouldReflect: true },             // must reflect (SPEC §6.4)
@@ -156,25 +247,33 @@ el.isDisabled = true;       // reflects disabled="" → still disabled → no se
                 clears it — only <code>customError</code>: other flags (a <code>valueMissing</code>, FO05) stay. While invalid, <code>:invalid</code> matches and the form
                 fires <code>invalid</code> instead of <code>submit</code> — unless it is <code>&lt;form novalidate&gt;</code>.
                 Type something that isn't a whole number (<code>abc</code>) into either field, then submit both.
-                The buttons call <code>setFormatError()</code> directly and override the field's own check until the next
+                The buttons call <code>setFormatError()</code> directly (through the demo field's
+                <code>demoSetFormatError()</code>, as the method is protected) and override the field's own check until the next
                 keystroke. So after <code>setFormatError(null)</code> the field can still hold <code>abc</code> and its hint
                 still says invalid, while the readout says valid.
             </p>
-            <div class="controls">
-                <button id="fo03-check"><code>checkValidity()</code></button>
-                <button id="fo03-report"><code>reportValidity()</code></button>
-                <button id="fo03-err"><code>setFormatError(new Error('boom'))</code></button>
-                <button id="fo03-str"><code>setFormatError('string error')</code></button>
-                <button id="fo03-msg"><code>setFormatError(err, 'Custom message')</code></button>
-                <button id="fo03-obj"><code>setFormatError({})</code></button>
-                <button id="fo03-foreign">anchor outside the host</button>
-                <button id="fo03-null"><code>setFormatError(null)</code></button>
-                <button id="fo03-demo-reset" class="btn-danger" title="Reset both forms, clear the format errors and the log">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="fo03-demo-reset" title="Reset both forms and clear the format errors">↺ Start over</button>
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="fo03-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="fo03-check" data-kmwc-call="demo-fo03-el: checkValidity()" data-kmwc-call-output="fo03-log"><code>checkValidity()</code></button>
+                    <button type="button" id="fo03-report" data-kmwc-call="demo-fo03-el: reportValidity()" data-kmwc-call-output="fo03-log"><code>reportValidity()</code></button>
+                    <button type="button" id="fo03-err"><code>setFormatError(new Error('boom'))</code></button>
+                    <button type="button" id="fo03-str" data-kmwc-call="demo-fo03-el: demoSetFormatError('string error')" data-kmwc-call-output="fo03-log"><code>setFormatError('string error')</code></button>
+                    <button type="button" id="fo03-msg"><code>setFormatError(err, 'Custom message')</code></button>
+                    <button type="button" id="fo03-obj" data-kmwc-call="demo-fo03-el: demoSetFormatError({})" data-kmwc-call-output="fo03-log"><code>setFormatError({})</code></button>
+                    <button type="button" id="fo03-foreign">anchor outside the host</button>
+                    <button type="button" id="fo03-null" data-kmwc-call="demo-fo03-el: demoSetFormatError(null)" data-kmwc-call-output="fo03-log"><code>setFormatError(null)</code></button>
+                </div>
                 <div class="grid" style="--grid-min: 17rem; --grid-gap: 1rem">
                     <form class="fo-form" id="do-fo03-form" action="#">
-                        <span class="demo-label"><code>&lt;form&gt;</code> (validates)</span>
+                        <span class="demo-label"><code>&lt;form&gt;</code> (validates) — the buttons act on this field</span>
                         <core-demo-field id="demo-fo03-el" name="qty" value="5" label="Quantity"></core-demo-field>
                         <div class="field-row"><button type="submit" id="fo03-submit">Submit</button></div>
                         <div class="output"><pre id="fo03-readout"></pre></div>
@@ -191,11 +290,71 @@ el.isDisabled = true;       // reflects disabled="" → still disabled → no se
                         <div class="output"><pre id="fo03-plain-readout"></pre></div>
                     </form>
                 </div>
-                <div class="output">
-                    <div class="output-label">Log (the buttons act on the left field):</div>
-                    <div class="log-panel" id="fo03-log"></div>
-                </div>
-            </div>
+                <div class="log-panel" id="fo03-log" data-empty="Press a button, or type and submit"></div>
+                <script type="module" data-kmwc-show>
+                    import { captureConsole } from '@keenmate/web-components-core/testing';
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const $ = (id) => document.getElementById(id);
+                    const field = $('demo-fo03-el');
+                    const novalidateField = $('demo-fo03-nvel');
+                    const plain = $('demo-fo03-plain');
+                    const log = $('fo03-log');
+                    const show = (value) => (value === undefined ? 'undefined' : JSON.stringify(value));
+
+                    const describeValidity = (el) => [
+                        `validity.valid ${show(el.validity?.valid)} · customError ${show(el.validity?.customError)}`,
+                        `validationMessage ${JSON.stringify(el.validationMessage)}`,
+                        `willValidate ${el.willValidate} · :invalid ${el.matches(':invalid')}`,
+                        el.hiddenInput
+                            ? `hidden value ${JSON.stringify(el.hiddenInput.value)}`
+                            // Not form-associated: no constraint, and el.form is null even inside a <form>.
+                            : `checkValidity() ${el.checkValidity()} · reportValidity() ${el.reportValidity()}\nform ${show(el.form)} · closest('form') #${el.closest('form')?.id}`,
+                    ].join('\n');
+                    const showValidity = () => {
+                        $('fo03-readout').textContent = describeValidity(field);
+                        $('fo03-nv-readout').textContent = describeValidity(novalidateField);
+                        $('fo03-plain-readout').textContent = describeValidity(plain);
+                    };
+
+                    // Wire up once both demo elements are defined (el.form, the validity API).
+                    const whenDefined = Promise.all(['core-demo-field', 'core-demo-plain'].map((tag) => customElements.whenDefined(tag)));
+                    whenDefined.then(() => [field, novalidateField].forEach((el) => {
+                        el.addEventListener('field-log', (event) => {
+                            if (event.detail.kind === 'setFormatError') appendLogLine(log, { name: `#${el.id}: setFormatError`, detail: event.detail.text, variant: 'info' });
+                            showValidity();
+                        });
+                        el.addEventListener('invalid', () => appendLogLine(log, { name: `invalid on #${el.id}`, detail: el.validationMessage, variant: 'warning' }));
+                        el.form.addEventListener('submit', (event) => {
+                            event.preventDefault();
+                            appendLogLine(log, { name: `submit on #${el.form.id}`, detail: JSON.stringify([...new FormData(el.form)]), variant: 'success' });
+                        });
+                    }));
+
+                    // An Error object isn't a literal a data-kmwc-call can pass: these buttons are script.
+                    const bindCall = (buttonId, text, call) => $(buttonId).addEventListener('click', () => {
+                        appendLogLine(log, { name: `▶ ${text}` });
+                        call();
+                        showValidity();
+                    });
+                    bindCall('fo03-err', "setFormatError(new Error('boom'))", () => field.demoSetFormatError(new Error('boom')));
+                    bindCall('fo03-msg', "setFormatError(new Error('boom'), 'Custom message')", () => field.demoSetFormatError(new Error('boom'), 'Custom message'));
+                    bindCall('fo03-foreign', "setFormatError(new Error('boom'), undefined, document.body)", () => {
+                        const warnings = captureConsole(['warn']);
+                        field.demoSetFormatError(new Error('boom'), undefined, 'foreign');
+                        warnings.restore();
+                        for (const line of warnings.lines()) appendLogLine(log, { name: 'warn', detail: line, variant: 'warning' });
+                    });
+                    $('fo03-demo-reset').addEventListener('click', () => {
+                        for (const el of [field, novalidateField]) {
+                            el.form.reset();             // back to value="5" → the field's own check passes
+                            el.demoSetFormatError(null); // and drop an error a button set on a valid value
+                        }
+                        Promise.all([field.whenSettled(), novalidateField.whenSettled()]).then(showValidity);
+                    });
+                    whenDefined.then(showValidity);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>#produceValue() {
   const raw = this.config.value.trim();
   if (raw === '' || /^-?\d+$/.test(raw)) {
@@ -230,28 +389,67 @@ plain.form;                // null — even inside a &lt;form&gt;: no associatio
                 <code>setValidityFlag</code>, so a format error (type <code>abc</code>) and a missing value never clear each
                 other. It also keeps <code>aria-required</code> on the host AND on the inner input (focus sits there, so a
                 screen reader announces "required") and <code>:state(required)</code> (the native <code>:required</code>
-                doesn't match a custom element). Clear the field and submit; toggle <code>required</code> /
+                doesn't match a custom element). Clear the field and submit; switch <code>required</code> /
                 <code>readonly</code> / <code>disabled</code> and watch the readout.
             </p>
-            <div class="controls">
-                <button id="fo05-required">toggle <code>required</code></button>
-                <button id="fo05-readonly">toggle <code>readonly</code></button>
-                <button id="fo05-disabled">toggle <code>disabled</code></button>
-                <button id="fo05-report"><code>reportValidity()</code></button>
-                <button id="fo05-demo-reset" class="btn-danger" title="Reset the form and the log">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Field</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><input type="checkbox" id="fo05-required" checked data-kmwc-attribute="demo-fo05-el:required"> <code>required</code></label>
+                        <label><input type="checkbox" id="fo05-readonly" data-kmwc-attribute="demo-fo05-el:readonly"> <code>readonly</code></label>
+                        <label><input type="checkbox" id="fo05-disabled" data-kmwc-attribute="demo-fo05-el:disabled"> <code>disabled</code></label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="fo05-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="fo05-report" data-kmwc-call="demo-fo05-el: reportValidity()" data-kmwc-call-output="fo05-log"><code>reportValidity()</code></button>
+                </div>
                 <form class="fo-form" id="do-fo05-form" action="#">
                     <span class="demo-label"><code>&lt;form&gt;</code> with a required field</span>
                     <core-demo-field id="demo-fo05-el" name="qty" label="Quantity" required></core-demo-field>
                     <div class="field-row"><button type="submit" id="fo05-submit">Submit</button></div>
-                    <div class="output"><pre id="fo05-readout"></pre></div>
                 </form>
-                <div class="output">
-                    <div class="output-label">Log:</div>
-                    <div class="log-panel" id="fo05-log"></div>
-                </div>
-            </div>
+                <div class="output"><pre id="fo05-readout"></pre></div>
+                <div class="log-panel" id="fo05-log" data-empty="Clear the field and submit"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+
+                    const el = document.getElementById('demo-fo05-el');
+                    const form = document.getElementById('do-fo05-form');
+                    const log = document.getElementById('fo05-log');
+
+                    const showRequiredState = () => {
+                        const { isStateRequired, hostAriaRequired, innerAriaRequired } = el.debugRequired; // demo access to internals
+                        document.getElementById('fo05-readout').textContent = [
+                            `required ${el.isRequired} · readonly ${el.isReadonly} · disabled ${el.isDisabled}`,
+                            `validity.valueMissing ${!!el.validity?.valueMissing} · customError ${!!el.validity?.customError} · valid ${el.validity?.valid}`,
+                            `validationMessage ${JSON.stringify(el.validationMessage)}`,
+                            `:state(required) ${isStateRequired} · internals.ariaRequired ${hostAriaRequired} · inner input aria-required ${innerAriaRequired}`,
+                        ].join('\n');
+                    };
+                    // The field reports every update / disabledChanged — the readout follows the switches and the
+                    // typing, once core has re-checked required after the flush.
+                    el.addEventListener('field-log', () => el.whenSettled().then(showRequiredState));
+                    el.addEventListener('invalid', () => appendLogLine(log, { name: 'invalid', detail: el.validationMessage, variant: 'warning' }));
+                    form.addEventListener('submit', (event) => {
+                        event.preventDefault();
+                        appendLogLine(log, { name: 'submit', detail: JSON.stringify([...new FormData(form)]), variant: 'success' });
+                    });
+                    // A form's interactive validation doesn't show a custom element's bubble: ask for it.
+                    document.getElementById('fo05-submit').addEventListener('click', () => { if (!form.noValidate) el.reportValidity(); });
+                    customElements.whenDefined('core-demo-field').then(() => el.whenReady()).then(showRequiredState);
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>static formAssociated = true;
 static inputs = [
   { configKey: 'isRequired', attribute: 'required', converter: toBool('presence'), default: false, shouldReflect: true, on: 'update' },
@@ -309,222 +507,8 @@ el.isReadonly = true;              // → valid: a readonly field is never "miss
     <script type="module" src="examples-forms-card.ts"></script>
 
     <script type="module">
-        import { BlissElement, define, escapeHtml, toBool } from '/src/index.ts';
-        await customElements.whenDefined('core-demo-field');
-        await customElements.whenDefined('core-demo-plain');
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        const $ = (id) => document.getElementById(id);
-        /** One log line; `tone` is a kit log-line tone (ok / info / warn / err / muted / action). */
-        const log = (panel, text, tone = '') => {
-            const line = document.createElement('div');
-            line.className = tone ? `log-line log-line--${tone}` : 'log-line';
-            line.textContent = text;
-            panel.appendChild(line);
-            panel.scrollTop = panel.scrollHeight;
-        };
-        const fmtEntries = (form) => JSON.stringify([...new FormData(form)]);
-        /** Run fn and collect the console.warn lines it produced (`%c` styling stripped). */
-        const captureWarnings = (fn) => {
-            const lines = [];
-            const original = console.warn;
-            console.warn = (...args) => {
-                original.apply(console, args);
-                const [first, ...rest] = args;
-                if (typeof first === 'string' && first.includes('%c')) {
-                    const cssCount = first.split('%c').length - 1;
-                    lines.push(`${first.replace(/%c/g, '')} ${rest.slice(cssCount).map(String).join(' ')}`.trim());
-                } else lines.push(args.map(String).join(' '));
-            };
-            try { fn(); } finally { console.warn = original; }
-            return lines;
-        };
-
-        // ── FO01 · form association ──────────────────────────────────────────
-        {
-            const form = $('do-fo01-form');
-            const inEl = $('demo-fo01-in');
-            const outEl = $('demo-fo01-out');
-            const panel = $('fo01-log');
-            const line = (el) => `${el.id.padEnd(16)} <b>form</b> ${el.form ? '#' + el.form.id : 'null'} · <b>closest('form')</b> ${el.closest('form') ? '#' + el.closest('form').id : 'null'}`
-                + (el.hiddenInput ? ` · <b>hidden</b> name="${escapeHtml(el.hiddenInput.name)}" value="${escapeHtml(el.hiddenInput.value)}"` : '');
-            const render = () => {
-                $('fo01-readout').innerHTML = [inEl, outEl].map(line).join('\n');
-            };
-            form.addEventListener('submit', (e) => {
-                e.preventDefault();
-                log(panel, `submit → FormData ${fmtEntries(form)}`, 'ok');
-            });
-            form.addEventListener('reset', () => log(panel, 'reset event', 'action'));
-            form.addEventListener('change', (e) => {
-                log(panel, `change on <${e.target.localName}> · e.target.form === form: ${e.target.form === form}`);
-            });
-            // The outside field's change doesn't bubble into the form element — listen on it directly.
-            outEl.addEventListener('change', (e) => log(panel, `change on #${e.target.id} (outside the <form>, member via form=) · e.target.form === form: ${e.target.form === form}`));
-            for (const el of [inEl, outEl]) {
-                el.addEventListener('field-log', (e) => {
-                    if (e.detail.kind === 'formResetCallback') log(panel, `${el.id}: formResetCallback() ${e.detail.text}`, 'info');
-                    render();
-                });
-            }
-            $('fo01-demo-reset').addEventListener('click', async () => {
-                form.reset();   // both fields: the outside one is a member via form="do-fo01-form"
-                await Promise.all([inEl.whenSettled(), outEl.whenSettled()]);
-                panel.replaceChildren();
-                render();
-            });
-            render();
-        }
-
-        // ── FO02 · disabled ──────────────────────────────────────────────────
-        {
-            const el = $('demo-fo02-el');
-            const fs = $('do-fo02-fs');
-            const form = $('do-fo02-form');
-            const panel = $('fo02-log');
-            const render = () => {
-                const d = el.debugDisabled;
-                $('fo02-readout').innerHTML = [
-                    `<b>el.isDisabled</b> ${el.isDisabled} · <b>[disabled]</b> ${el.hasAttribute('disabled')} · <b>fieldset.disabled</b> ${fs.disabled}`,
-                    `<b>isFormDisabled</b> ${d.isFormDisabled} · <b>isEffectivelyDisabled</b> ${d.isEffectivelyDisabled} · <b>:disabled</b> ${el.matches(':disabled')}`,
-                    `<b>hidden input disabled</b> ${el.hiddenInput?.disabled} · <b>FormData</b> ${fmtEntries(form)}`,
-                ].join('\n');
-            };
-            el.addEventListener('field-log', (e) => {
-                if (e.detail.kind === 'disabledChanged') log(panel, `disabledChanged${e.detail.text}`, 'info');
-                render();
-            });
-            const act = (id, text, fn) => $(id).addEventListener('click', async () => {
-                log(panel, `▶ ${text()}`, 'action');
-                fn();
-                await el.whenSettled();
-                render();
-            });
-            act('fo02-prop', () => `el.isDisabled = ${!el.isDisabled}`, () => { el.isDisabled = !el.isDisabled; });
-            act('fo02-attr', () => (el.hasAttribute('disabled') ? "removeAttribute('disabled')" : "setAttribute('disabled', '')"),
-                () => el.toggleAttribute('disabled'));
-            act('fo02-fs', () => `fieldset.disabled = ${!fs.disabled}`, () => { fs.disabled = !fs.disabled; });
-
-            class BadDisabledField extends BlissElement {
-                static formAssociated = true;
-                static inputs = [{ configKey: 'isDisabled', attribute: 'disabled', converter: toBool('presence') }]; // no shouldReflect
-            }
-            $('fo02-bad').addEventListener('click', () => {
-                define('core-demo-bad-disabled', BadDisabledField);
-                log(panel, '▶ document.createElement(\'core-demo-bad-disabled\')', 'action');
-                const lines = captureWarnings(() => document.createElement('core-demo-bad-disabled'));
-                if (lines.length === 0) log(panel, '(no warning — the table is checked once per class)');
-                for (const l of lines) log(panel, l, 'warn');
-            });
-            $('fo02-demo-reset').addEventListener('click', async () => {
-                el.isDisabled = false;
-                fs.disabled = false;
-                await el.whenSettled();
-                panel.replaceChildren();
-                render();
-            });
-            render();
-        }
-
-        // ── FO05 · required ──────────────────────────────────────────────────
-        {
-            const el = $('demo-fo05-el');
-            const form = $('do-fo05-form');
-            const panel = $('fo05-log');
-            const render = () => {
-                const r = el.debugRequired;
-                $('fo05-readout').innerHTML = [
-                    `<b>required</b> ${el.isRequired} · <b>readonly</b> ${el.isReadonly} · <b>disabled</b> ${el.isDisabled}`,
-                    `<b>validity.valueMissing</b> ${!!el.validity?.valueMissing} · <b>customError</b> ${!!el.validity?.customError} · <b>valid</b> ${el.validity?.valid}`,
-                    `<b>validationMessage</b> ${escapeHtml(JSON.stringify(el.validationMessage))}`,
-                    `<b>:state(required)</b> ${r.isStateRequired} · <b>internals.ariaRequired</b> ${r.hostAriaRequired} · <b>inner input aria-required</b> ${r.innerAriaRequired}`,
-                ].join('\n');
-            };
-            el.addEventListener('field-log', render);
-            el.addEventListener('invalid', () => log(panel, `'invalid' event — "${el.validationMessage}"`, 'warn'));
-            form.addEventListener('submit', (e) => {
-                e.preventDefault();
-                log(panel, `'submit' → FormData ${fmtEntries(form)}`, 'ok');
-            });
-            $('fo05-submit').addEventListener('click', () => { if (!form.noValidate) el.reportValidity(); });
-            const toggle = (id, key) => $(id).addEventListener('click', async () => {
-                el[key] = !el[key];
-                await el.whenSettled();
-                log(panel, `▶ el.${key} = ${el[key]}`, 'action');
-                render();
-            });
-            toggle('fo05-required', 'isRequired');
-            toggle('fo05-readonly', 'isReadonly');
-            toggle('fo05-disabled', 'isDisabled');
-            $('fo05-report').addEventListener('click', () => log(panel, `reportValidity() → ${el.reportValidity()}`, 'info'));
-            $('fo05-demo-reset').addEventListener('click', async () => {
-                el.isRequired = true;
-                el.isReadonly = false;
-                el.isDisabled = false;
-                form.reset();
-                await el.whenSettled();
-                panel.replaceChildren();
-                render();
-            });
-            await el.whenReady();
-            render();
-        }
-
-        // ── FO03 · validity ──────────────────────────────────────────────────
-        {
-            const el = $('demo-fo03-el');
-            const nv = $('demo-fo03-nvel');
-            const plain = $('demo-fo03-plain');
-            const panel = $('fo03-log');
-            const v = (x) => (x === undefined ? 'undefined' : JSON.stringify(x));
-            const readout = (f) => [
-                `<b>validity.valid</b> ${v(f.validity?.valid)} · <b>customError</b> ${v(f.validity?.customError)}`,
-                `<b>validationMessage</b> ${escapeHtml(JSON.stringify(f.validationMessage))}`,
-                `<b>willValidate</b> ${f.willValidate} · <b>:invalid</b> ${f.matches(':invalid')}`,
-                f.hiddenInput ? `<b>hidden value</b> ${escapeHtml(JSON.stringify(f.hiddenInput.value))}` : `<b>checkValidity()</b> ${f.checkValidity()} · <b>reportValidity()</b> ${f.reportValidity()}`,
-                // Not form-associated: el.form is null even inside a <form> (closest('form') still finds it).
-                f.hiddenInput ? null : `<b>form</b> ${v(f.form)} · <b>closest('form')</b> #${f.closest('form')?.id}`,
-            ].filter(Boolean).join('\n');
-            const render = () => {
-                $('fo03-readout').innerHTML = readout(el);
-                $('fo03-nv-readout').innerHTML = readout(nv);
-                $('fo03-plain-readout').innerHTML = readout(plain);
-            };
-            for (const f of [el, nv]) {
-                f.addEventListener('field-log', (e) => {
-                    if (e.detail.kind === 'setFormatError') log(panel, `#${f.id}: setFormatError ${e.detail.text}`, 'info');
-                    render();
-                });
-                f.addEventListener('invalid', () => log(panel, `'invalid' event on #${f.id} — "${f.validationMessage}"`, 'warn'));
-                f.form.addEventListener('submit', (e) => {
-                    e.preventDefault();
-                    log(panel, `'submit' on #${f.form.id} → FormData ${fmtEntries(f.form)}`, 'ok');
-                });
-            }
-            const act = (id, text, fn) => $(id).addEventListener('click', () => {
-                log(panel, `▶ ${text}`, 'action');
-                fn();
-                render();
-            });
-            act('fo03-check', 'el.checkValidity()', () => log(panel, `→ ${el.checkValidity()}`));
-            act('fo03-report', 'el.reportValidity()', () => log(panel, `→ ${el.reportValidity()}`));
-            act('fo03-err', "setFormatError(new Error('boom'))", () => el.demoSetFormatError(new Error('boom')));
-            act('fo03-str', "setFormatError('string error')", () => el.demoSetFormatError('string error'));
-            act('fo03-msg', "setFormatError(new Error('boom'), 'Custom message')", () => el.demoSetFormatError(new Error('boom'), 'Custom message'));
-            act('fo03-obj', 'setFormatError({}) — no message anywhere', () => el.demoSetFormatError({}));
-            act('fo03-foreign', "setFormatError(new Error('boom'), undefined, document.body)", () => {
-                const lines = captureWarnings(() => el.demoSetFormatError(new Error('boom'), undefined, 'foreign'));
-                for (const l of lines) log(panel, l, 'warn');
-            });
-            act('fo03-null', 'setFormatError(null)', () => el.demoSetFormatError(null));
-            $('fo03-demo-reset').addEventListener('click', async () => {
-                for (const f of [el, nv]) {
-                    f.form.reset();              // back to value="5" → the field's own check passes
-                    f.demoSetFormatError(null);  // and drop an error a button set on a valid value
-                }
-                await Promise.all([el.whenSettled(), nv.whenSettled()]);
-                panel.replaceChildren();
-                render();
-            });
-            render();
-        }
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('forms');
     </script>
