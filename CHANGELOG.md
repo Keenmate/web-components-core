@@ -7,11 +7,56 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed — example pages follow the devkit's building blocks (2026-12-08)
+Example site only — nothing here ships in the package. Every demo chapter is a `.card` + `<kmwc-demo>` (its markup
+and a shown script under it, tabbed); switches and buttons sit above the demo, read-outs and logs below; logs are
+kit log panels (`appendLogLine` / `data-kmwc-event-log`) with Clear log in a control-panel footer; controls have
+page-prefixed ids. Shown scripts import `@keenmate/web-components-core` (and its subpaths) by name — the example
+site's Vite config resolves them to `src/`. Hand-written snippets that only repeated a demo are gone; reference
+snippets of component-side code and the API summary tables stay.
+- Inputs: IN01–IN06 are demos; writes above the element, tables and logs below (the two-column layouts are gone);
+  IN03's inputs are a control panel grouped by `on: 'update' | 'reinit' | 'none'`; the console.warn patch is core's
+  `captureConsole`.
+- Lifecycle: LC01–LC06 share one timeline module; actions above the stage, state chips and timeline below; the
+  per-chapter Reset is "↺ Start over" in the panel footer.
+- Responsive: RS01–RS08 each have their own shown script (was one page script); hook logs are kit log panels;
+  RS04's Reset is `data-kmwc-reset`, RS06's sliders are CSS-variable controls, RS07 uses resize frames with width
+  read-outs (its sidebar slider is gone); RS01 / RS05 apply on change (no Apply / Reassign buttons).
+- Events & interaction: IA01–IA04 have control panels (Reset, Clear log) instead of the "Reset demo" buttons;
+  IA01's `fire()` buttons are `data-kmwc-call`, IA04's `menu-presentation` / `menu-side` are `data-kmwc-attribute`.
+- Forms: FO01–FO03 / FO05 are demos; FO03's `checkValidity()` / `reportValidity()` are `data-kmwc-call` buttons
+  logging to a panel; FO05's required / readonly / disabled are `data-kmwc-attribute` checkboxes with Reset.
+- Page-wide controls: PG01–PG07 are demos (the page's top-level-await script is gone); one page-wide-change signal
+  keeps every read-out current when another demo changes `window.components`.
+- Motion: MO02's layers are a control panel (`data-kmwc-attribute` selects for the section / box / element levels);
+  MO03's `animateOut()` snippet is its shown script.
+- Theme: TH01–TH05 are demos, read-outs below the cards; TH04's panel signal is a `data-kmwc-attribute` select.
+- Tooltip: TT01–TT05 / TT07 are demos; TT03's switches are `data-kmwc-attribute`; TT07's Escape log is a log panel.
+- Message: MS01 / MS02 have control panels; MS02's width and sizes are CSS-variable controls; MS04 is drag-resized
+  in a frame with a width read-out instead of a width slider.
+- Popover: PO01's options are a control panel (Placement / matchWidth / Spacing, Reset) above the reference; PO02's
+  onClose log is a log panel below the trigger.
+- Anchor: AN01–AN03 are demos; AN03's ancestor-CSS select is `data-kmwc-attribute`, its button above the box and
+  the drift report below.
+- Scroll: SC01–SC04 are demos; row / block inputs in a control panel, the calls above the lists, the log below;
+  SC02's scroll-padding switch is `data-kmwc-attribute`.
+- Lists: LI01–LI05 log through `data-kmwc-event-log`; LI02's `dir` and LI03's selection mode are
+  `data-kmwc-attribute`; LI04's jump is `data-kmwc-call` with a `#id` argument.
+- Dialog: DL01–DL04 are demos; DL03's modal demo element moved into `examples-dialog-card.ts`; DL04's tier table is
+  built from `Z_INDEX`.
+- DOM helpers: every chapter is a demo (DH03 in three named tabs); `<core-demo-sortable>` emits `drag-start` /
+  `drag-end` / `drag-cancel` events for the log; the Lucide hook moved to `examples-data/lucide-icons.js`.
+- Search: SE01–SE06 are demos (SE05 / SE06 snippets replaced by their shown scripts); SE06 suggests a postal-code
+  prefix the data has (`35`, not `335`).
+- Null-clear: NC02 / NC03 are demos; NC03's class switch is a `data-kmwc-attribute` select (empty removes it).
+- Controls persistence on every page except theme (page-wide theme state), lifecycle and inputs (a replayed control
+  would re-arm LC06's throw / fill the hook logs).
+
 ### Internal
 
 - Dev tooling: devkit `^1.0.0-rc23` and Vite 8 (devkit rc23 requires `vite ^8.4.1`; the examples image's fresh
   `npm install` failed with ERESOLVE); `allowScripts` dropped — Vite 8 no longer installs esbuild. `kmwc sync` adds `.github/workflows/release.yml` (a GitHub Release per
-  pushed version tag).
+  pushed version tag). The example pages' Vite config aliases the package name to `src/`.
 
 ## [1.1.1] - 2026-12-07
 
