@@ -16,7 +16,7 @@
                                        border: 1px dashed var(--kmwc-border-color-strong); color: var(--kmwc-text-color-3); }
     core-demo-pg-early:not(:defined)::before { content: 'core-demo-pg-early — not defined yet'; }
 </style>
-            <div class="controls"><button id="pg-reset">Reset page-wide state</button></div>
+            <div class="controls"><button type="button" id="pg-reset">Reset page-wide state</button></div>
 
         <!-- ============================================================= -->
         <!-- PG01 · window.components                                      -->
@@ -40,20 +40,69 @@
                 <code>&lt;core-demo-pg&gt;</code> elements too.
                 <strong>Remove the last one</strong> removes only elements added here, so it does nothing until you add one.
             </p>
-            <div class="controls">
-                <button id="pg01-add">Add a <code>&lt;core-demo-pg&gt;</code></button>
-                <button id="pg01-remove">Remove the last one</button>
-                <button id="pg01-move">Move the first one to the end</button>
-                <button id="pg01-register"><code>window.components['core-demo-pg-early'].register()</code></button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="controls">
+                    <button type="button" id="pg01-add">Add a <code>&lt;core-demo-pg&gt;</code></button>
+                    <button type="button" id="pg01-remove">Remove the last one</button>
+                    <button type="button" id="pg01-move">Move the first one to the end</button>
+                    <button type="button" id="pg01-register"><code>window.components['core-demo-pg-early'].register()</code></button>
+                </div>
                 <div class="field-row" id="pg01-stage">
                     <core-demo-pg id="demo-pg-a" label="Instance A" tone="info"></core-demo-pg>
                     <core-demo-pg id="demo-pg-b" label="Instance B"></core-demo-pg>
                     <core-demo-pg-early id="demo-pg-early" data-kmwc-undefined></core-demo-pg-early>
                 </div>
                 <div class="output"><pre id="pg01-readout"></pre></div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml, getConnectedTags, getInstances } from '@keenmate/web-components-core';
+                    import { notifyPageWideChange, onPageWideChange } from './examples-data/page-wide.js';
+
+                    const registry = window.components;
+                    const stage = document.getElementById('pg01-stage');
+                    const early = document.getElementById('demo-pg-early');
+                    const markupIds = ['demo-pg-a', 'demo-pg-b'];
+                    let addedCount = 0;
+
+                    const listIds = (elements) => '[' + elements.map((element) => '#' + element.id).join(', ') + ']';
+                    const showRegistry = () => {
+                        const entry = registry['core-demo-pg'];
+                        const earlyEntry = registry['core-demo-pg-early'];
+                        document.getElementById('pg01-readout').innerHTML = [
+                            `<b>Object.keys(window.components)</b> ${escapeHtml(JSON.stringify(Object.keys(registry)))}`,
+                            `<b>'logging' in</b> ${'logging' in registry} · <b>'renderLoadingCallback' in</b> ${'renderLoadingCallback' in registry}  (non-enumerable)`,
+                            `<b>getConnectedTags()</b> ${escapeHtml(JSON.stringify(getConnectedTags()))}`,
+                            `<b>['core-demo-pg'].version()</b> ${escapeHtml(entry.version())} · <b>config.name</b> ${escapeHtml(entry.config.name)} · <b>logging</b> ${entry.logging ? 'controls' : 'none'}`,
+                            `<b>['core-demo-pg'].getInstances()</b> ${listIds(entry.getInstances())}`,
+                            // window.__pgEarlyEntry: the object the page's early inline script created
+                            `<b>early entry adopted</b> ${earlyEntry === window.__pgEarlyEntry} · <b>.note</b> ${escapeHtml(JSON.stringify(earlyEntry.note))} · <b>logging</b> ${earlyEntry.logging ? 'controls' : 'none'}`,
+                            `<b>customElements.get('core-demo-pg-early')</b> ${customElements.get('core-demo-pg-early') ? 'defined' : 'undefined'} · <b>getInstances('core-demo-pg-early')</b> ${listIds(getInstances('core-demo-pg-early'))}`,
+                        ].join('\n');
+                    };
+
+                    document.getElementById('pg01-add').addEventListener('click', () => {
+                        const element = document.createElement('core-demo-pg');
+                        element.id = `demo-pg-x${++addedCount}`;
+                        element.setAttribute('label', `Added ${addedCount}`);
+                        stage.insertBefore(element, early);
+                        showRegistry();
+                    });
+                    document.getElementById('pg01-remove').addEventListener('click', () => {
+                        [...stage.querySelectorAll('core-demo-pg')].filter((element) => !markupIds.includes(element.id)).at(-1)?.remove();
+                        showRegistry();
+                    });
+                    document.getElementById('pg01-move').addEventListener('click', () => {
+                        const first = stage.querySelector('core-demo-pg');
+                        if (first) stage.insertBefore(first, early); // a DOM move: the same element, re-tracked
+                        showRegistry();
+                    });
+                    document.getElementById('pg01-register').addEventListener('click', () => {
+                        registry['core-demo-pg-early'].register(); // customElements.define now → the markup upgrades
+                        notifyPageWideChange();
+                    });
+                    onPageWideChange(showRegistry);
+                    showRegistry();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>&lt;script&gt;  // before any module
   window.components = { 'core-demo-pg-early': { note: 'set by the page before core loaded' } };
 &lt;/script&gt;
@@ -93,38 +142,91 @@ window.components['core-demo-pg-early'].register();  // customElements.define no
                 explicit <code>logger.setLevel(x)</code> writes <code>localStorage</code>. The log below captures the
                 console lines each button produced.
             </p>
-            <div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="pg02-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <div class="controls"><strong class="muted">emit</strong>
-                    <button id="pg02-sample-a">A.logSample()</button>
-                    <button id="pg02-sample-b">B.logSample()</button>
-                    <button id="pg02-core-a">A: <code>tone="nope"</code> (core INIT warning)</button>
-                    <button id="pg02-core-early">early: <code>tone="nope"</code> (CORE fallback)</button>
+                    <button type="button" id="pg02-sample-a">A.logSample()</button>
+                    <button type="button" id="pg02-sample-b">B.logSample()</button>
+                    <button type="button" id="pg02-core-a">A: <code>tone="nope"</code> (core INIT warning)</button>
+                    <button type="button" id="pg02-core-early">early: <code>tone="nope"</code> (CORE fallback)</button>
                 </div>
                 <div class="controls"><strong class="muted">page-wide</strong>
-                    <button id="pg02-g-enable"><code>logging.enableLogging()</code></button>
-                    <button id="pg02-g-info"><code>logging.setLogLevel('info')</code></button>
-                    <button id="pg02-g-disable"><code>logging.disableLogging()</code></button>
-                    <button id="pg02-g-reset"><code>logging.resetLogging()</code></button>
+                    <button type="button" id="pg02-g-enable"><code>logging.enableLogging()</code></button>
+                    <button type="button" id="pg02-g-info"><code>logging.setLogLevel('info')</code></button>
+                    <button type="button" id="pg02-g-disable"><code>logging.disableLogging()</code></button>
+                    <button type="button" id="pg02-g-reset"><code>logging.resetLogging()</code></button>
                 </div>
                 <div class="controls"><strong class="muted">per tag</strong>
-                    <button id="pg02-t-error"><code>['core-demo-pg'].logging.setLogLevel('error')</code></button>
-                    <button id="pg02-t-cat"><code>setCategoryLevel('PGDEMO:DATA', 'debug')</code></button>
-                    <button id="pg02-t-reset"><code>['core-demo-pg'].logging.resetLogging()</code></button>
+                    <button type="button" id="pg02-t-error"><code>['core-demo-pg'].logging.setLogLevel('error')</code></button>
+                    <button type="button" id="pg02-t-cat"><code>setCategoryLevel('PGDEMO:DATA', 'debug')</code></button>
+                    <button type="button" id="pg02-t-reset"><code>['core-demo-pg'].logging.resetLogging()</code></button>
                 </div>
                 <div class="controls"><strong class="muted">per instance</strong>
-                    <button id="pg02-i-enable"><code>A.enableLogging('debug')</code></button>
-                    <button id="pg02-i-error"><code>A.enableLogging('error')</code></button>
-                    <button id="pg02-i-disable"><code>A.disableLogging()</code></button>
-                    <button id="pg02-i-reset"><code>A.resetLogging()</code></button>
+                    <button type="button" id="pg02-i-enable"><code>A.enableLogging('debug')</code></button>
+                    <button type="button" id="pg02-i-error"><code>A.enableLogging('error')</code></button>
+                    <button type="button" id="pg02-i-disable"><code>A.disableLogging()</code></button>
+                    <button type="button" id="pg02-i-reset"><code>A.resetLogging()</code></button>
                 </div>
-            </div>
-            <div class="demo-area">
                 <div class="output"><pre id="pg02-readout"></pre></div>
-                <div class="output">
-                    <div class="output-label">Captured console lines:</div>
-                    <div class="log-panel" id="pg02-log"></div>
-                </div>
-            </div>
+                <div class="log-panel" id="pg02-log" data-empty="The console lines each button produced show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml, getCoreLogging, LOG_LEVELS } from '@keenmate/web-components-core';
+                    import { logConsoleOf, notifyPageWideChange, onPageWideChange, pgLogging } from './examples-data/page-wide.js';
+
+                    const registry = window.components;
+                    const log = document.getElementById('pg02-log');
+                    const elementA = document.getElementById('demo-pg-a'); // PG01's instances
+                    const elementB = document.getElementById('demo-pg-b');
+                    const early = document.getElementById('demo-pg-early');
+
+                    const getLevelName = (rank) => Object.keys(LOG_LEVELS).find((name) => LOG_LEVELS[name] === rank)?.toLowerCase() ?? String(rank);
+                    const listLevels = (bundle) => bundle.LOGGING_CATEGORIES.map((category) => `${category} ${getLevelName(bundle.loggers[category].getLevel())}`).join(' · ');
+                    const showLevels = () => {
+                        document.getElementById('pg02-readout').innerHTML = [
+                            `<b>PGDEMO</b> ${listLevels(pgLogging)}`,
+                            `<b>CORE</b>   ${listLevels(getCoreLogging())}`,
+                            `<b>A.isLoggingEnabled</b> ${elementA.isLoggingEnabled} · <b>B.isLoggingEnabled</b> ${elementB.isLoggingEnabled}`,
+                            `<b>logging.getCategories()</b> ${escapeHtml(JSON.stringify(registry.logging.getCategories()))}`,
+                        ].join('\n');
+                    };
+
+                    // Each button: run the call, log the console lines it produced.
+                    const ACTIONS = {
+                        'pg02-sample-a': ['A.logSample()', () => elementA.logSample()],
+                        'pg02-sample-b': ['B.logSample()', () => elementB.logSample()],
+                        'pg02-core-a': ["A.setAttribute('tone', 'nope')", () => elementA.setAttribute('tone', 'nope')],
+                        'pg02-core-early': ["early.setAttribute('tone', 'nope')", () => {
+                            if (!customElements.get('core-demo-pg-early')) return console.info('not defined yet — press register() in PG01 first');
+                            early.setAttribute('tone', 'nope');
+                        }],
+                        'pg02-g-enable': ['window.components.logging.enableLogging()', () => registry.logging.enableLogging()],
+                        'pg02-g-info': ["window.components.logging.setLogLevel('info')", () => registry.logging.setLogLevel('info')],
+                        'pg02-g-disable': ['window.components.logging.disableLogging()', () => registry.logging.disableLogging()],
+                        'pg02-g-reset': ['window.components.logging.resetLogging()', () => registry.logging.resetLogging()],
+                        'pg02-t-error': ["window.components['core-demo-pg'].logging.setLogLevel('error')", () => registry['core-demo-pg'].logging.setLogLevel('error')],
+                        'pg02-t-cat': ["…logging.setCategoryLevel('PGDEMO:DATA', 'debug')", () => registry['core-demo-pg'].logging.setCategoryLevel('PGDEMO:DATA', 'debug')],
+                        'pg02-t-reset': ["window.components['core-demo-pg'].logging.resetLogging()", () => registry['core-demo-pg'].logging.resetLogging()],
+                        'pg02-i-enable': ["A.enableLogging('debug')", () => elementA.enableLogging('debug')],
+                        'pg02-i-error': ["A.enableLogging('error')", () => elementA.enableLogging('error')],
+                        'pg02-i-disable': ['A.disableLogging()', () => elementA.disableLogging()],
+                        'pg02-i-reset': ['A.resetLogging()', () => elementA.resetLogging()],
+                    };
+                    for (const [id, [text, fn]] of Object.entries(ACTIONS)) {
+                        document.getElementById(id).addEventListener('click', () => {
+                            logConsoleOf(log, text, fn);
+                            notifyPageWideChange();
+                        });
+                    }
+                    onPageWideChange(showLevels);
+                    showLevels();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>const pgLogging = createLoggers('PGDEMO');          // INIT / DATA / UI, each at 'warn'
 class CoreDemoPg extends BlissElement {
   logSample() {
@@ -163,20 +265,6 @@ window.components.logging.getCategories();          // ['CORE:ELEMENT', …, 'PG
                 non-enumerable accessor shared by every bundled core copy; a plain value assigned before any component
                 loaded is adopted.
             </p>
-            <div>
-                <div class="controls"><strong class="muted">loading</strong>
-                    <button id="pg03-start">start on A + B</button>
-                    <button id="pg03-stop">stop (<code>remove()</code>)</button>
-                </div>
-                <div class="controls"><strong class="muted">page hook</strong>
-                    <label><input type="checkbox" id="pg03-page"> <code>window.components.renderLoadingCallback</code> = dots</label>
-                </div>
-                <div class="controls"><strong class="muted">B's instance hook</strong>
-                    <label><input type="radio" name="pg03-inst" value="none" checked> none</label>
-                    <label><input type="radio" name="pg03-inst" value="bar"> progress bar (with cleanup)</label>
-                    <label><input type="radio" name="pg03-inst" value="throw"> throws</label>
-                </div>
-            </div>
             <div class="note info">
                 <div class="note-title">What "throws" simulates</div>
                 A broken app hook — e.g. B's <code>renderLoadingCallback</code> calls a spinner library that didn't load,
@@ -187,14 +275,133 @@ window.components.logging.getCategories();          // ['CORE:ELEMENT', …, 'PG
                 default, <strong>not</strong> to the page hook: only the highest hook that's set runs, so with "page hook"
                 ticked, A shows the dots while B shows the default spinner.
             </div>
-            <div class="demo-area">
-                <div class="field-row" id="pg03-stage"></div>
-                <div class="output"><pre id="pg03-readout"></pre></div>
-                <div class="output">
-                    <div class="output-label">Log:</div>
-                    <div class="log-panel" id="pg03-log"></div>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend>Page hook</legend>
+                            <label><input type="checkbox" id="pg03-page"> <code>window.components.renderLoadingCallback</code> = dots</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>B's instance hook</legend>
+                            <label><input type="radio" name="pg03-inst" id="pg03-inst-none" value="none" checked> none</label>
+                            <label><input type="radio" name="pg03-inst" id="pg03-inst-bar" value="bar"> progress bar (with cleanup)</label>
+                            <label><input type="radio" name="pg03-inst" id="pg03-inst-throw" value="throw"> throws</label>
+                        </fieldset>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="pg03-log">Clear log</button>
+                        </div>
+                    </div>
                 </div>
-            </div>
+                <div class="controls">
+                    <button type="button" id="pg03-start">start on A + B</button>
+                    <button type="button" id="pg03-stop">stop (<code>remove()</code>)</button>
+                </div>
+                <div class="field-row" id="pg03-stage">
+                    <core-demo-pg id="demo-pg-load-a" label="A — no instance hook"></core-demo-pg>
+                    <core-demo-pg id="demo-pg-load-b" label="B — instance hook"></core-demo-pg>
+                </div>
+                <div class="output"><pre id="pg03-readout"></pre></div>
+                <div class="log-panel" id="pg03-log" data-empty="Start the loaders — what each hook did shows here"></div>
+                <script type="module" data-kmwc-show>
+                    import { appendLogLine } from '@keenmate/web-components-devkit/examples';
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import { captureConsole, logAction, notifyPageWideChange, onPageWideChange } from './examples-data/page-wide.js';
+
+                    const registry = window.components;
+                    const log = document.getElementById('pg03-log');
+                    const loaderA = document.getElementById('demo-pg-load-a');
+                    const loaderB = document.getElementById('demo-pg-load-b');
+
+                    // The page hook: three animated dots for every component's loaders.
+                    const DOTS = '<svg data-hook="page" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" fill="currentColor">'
+                        + [4, 14, 24].map((x, i) => `<circle cx="${x}" cy="5" r="3"><animate attributeName="opacity" values="1;.2;1" dur="1s" begin="${i * 0.2}s" repeatCount="indefinite"/></circle>`).join('')
+                        + '</svg>';
+                    const drawDots = ({ component, context, containerElement, label }) => {
+                        appendLogLine(log, { name: 'page hook', detail: { component, context, label } });
+                        containerElement.insertAdjacentHTML('beforeend', DOTS);
+                    };
+                    // B's instance hook: a progress bar; the returned cleanup runs on remove().
+                    const drawBar = ({ containerElement, label }) => {
+                        appendLogLine(log, { name: 'B renderLoadingCallback', detail: 'drawing a progress bar' });
+                        const bar = document.createElement('span');
+                        bar.dataset.hook = 'instance';
+                        bar.style.cssText = 'display:inline-block;width:6rem;height:.45rem;border-radius:999px;background:color-mix(in srgb,currentColor 20%,transparent);overflow:hidden';
+                        const fill = document.createElement('span');
+                        fill.style.cssText = 'display:block;height:100%;width:0;background:currentColor;transition:width .1s';
+                        bar.append(fill);
+                        containerElement.append(bar, ` ${label}`);
+                        let percent = 0;
+                        const timer = setInterval(() => { percent = (percent + 7) % 107; fill.style.width = `${Math.min(percent, 100)}%`; }, 100);
+                        return () => {
+                            clearInterval(timer);
+                            appendLogLine(log, { name: 'B cleanup ran', detail: 'timer cleared', variant: 'success' });
+                        };
+                    };
+                    const INSTANCE_HOOKS = { none: null, bar: drawBar, throw: () => { throw new Error('demo: hook failed'); } };
+
+                    const getDrawnBy = (element) => {
+                        const status = element.statusElement;
+                        if (!status || !element.isLoading) return '—';
+                        if (status.querySelector('[data-hook="instance"]')) return 'instance hook';
+                        if (status.querySelector('[data-hook="page"]')) return 'page hook';
+                        if (status.querySelector('.pgd__loader')) return 'default <span class="pgd__loader">';
+                        return '?';
+                    };
+                    const showLoaders = () => {
+                        const describe = (element) => {
+                            const status = element.statusElement;
+                            return `#${element.id.padEnd(15)} <b>isLoading</b> ${element.isLoading} · <b>drawn by</b> ${escapeHtml(getDrawnBy(element))} · `
+                                + `<b>role</b> ${escapeHtml(JSON.stringify(status?.getAttribute('role')))} · <b>aria-label</b> ${escapeHtml(JSON.stringify(status?.getAttribute('aria-label')))} · <b>children</b> ${status?.childNodes.length}`;
+                        };
+                        document.getElementById('pg03-readout').innerHTML = [
+                            describe(loaderA), describe(loaderB),
+                            `<b>typeof window.components.renderLoadingCallback</b> ${typeof registry.renderLoadingCallback} · <b>B.renderLoadingCallback</b> ${loaderB.renderLoadingCallback ? 'ƒ' : 'null'}`,
+                        ].join('\n');
+                    };
+
+                    const startLoading = () => {
+                        // A hook that throws is logged by core (console) and the default loader is drawn.
+                        const lines = captureConsole(() => { loaderA.startLoading(); loaderB.startLoading(); });
+                        for (const { level, text } of lines) appendLogLine(log, { name: level, detail: text, variant: level === 'error' ? 'danger' : 'warning' });
+                    };
+                    // A hook change shows on the next start: restart what is loading.
+                    const restartLoading = () => {
+                        if (!loaderA.isLoading && !loaderB.isLoading) return;
+                        loaderA.stopLoading();
+                        loaderB.stopLoading();
+                        startLoading();
+                    };
+
+                    document.getElementById('pg03-start').addEventListener('click', () => { logAction(log, 'start'); startLoading(); showLoaders(); });
+                    document.getElementById('pg03-stop').addEventListener('click', () => {
+                        logAction(log, 'remove()');
+                        loaderA.stopLoading();
+                        loaderB.stopLoading();
+                        showLoaders();
+                    });
+                    document.getElementById('pg03-page').addEventListener('change', (event) => {
+                        if ((registry.renderLoadingCallback === drawDots) === event.target.checked) return; // no change
+                        registry.renderLoadingCallback = event.target.checked ? drawDots : null;
+                        logAction(log, `window.components.renderLoadingCallback = ${event.target.checked ? 'dots' : 'null'}`);
+                        restartLoading();
+                        notifyPageWideChange();
+                    });
+                    for (const radio of document.querySelectorAll('input[name="pg03-inst"]')) {
+                        radio.addEventListener('change', () => {
+                            if (loaderB.renderLoadingCallback === INSTANCE_HOOKS[radio.value]) return; // no change
+                            loaderB.renderLoadingCallback = INSTANCE_HOOKS[radio.value];
+                            logAction(log, `B.renderLoadingCallback = ${radio.value === 'none' ? 'null' : radio.value}`);
+                            restartLoading();
+                            showLoaders();
+                        });
+                    }
+                    onPageWideChange(showLoaders);
+                    showLoaders();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>// component side
 startLoading() {
   this.#remove = renderLoader(this, this.statusEl, 'overlay', {
@@ -232,18 +439,49 @@ window.components.renderLoadingCallback = null;     // a non-function reads as u
                 <code>&lt;style&gt;</code>, so <code>@import url(…)</code> works. <code>createCustomStyles()</code> does this for a
                 component, together with the page-wide layer in PG05. Only C changes here; D shows the shared sheet.
             </p>
-            <div class="controls">
-                <button id="pg04-c-css">Set C.customStyles = thick green</button>
-                <button id="pg04-c-cb">Set C.getCustomStylesCallback = by tone</button>
-                <button id="pg04-c-clear">Clear both on C</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="controls">
+                    <button type="button" id="pg04-c-css">Set C.customStyles = thick green</button>
+                    <button type="button" id="pg04-c-cb">Set C.getCustomStylesCallback = by tone</button>
+                    <button type="button" id="pg04-c-clear">Clear both on C</button>
+                </div>
                 <div class="field-row">
                     <core-demo-pg id="demo-pg-c" label="Instance C" tone="info"></core-demo-pg>
                     <core-demo-pg id="demo-pg-d" label="Instance D" tone="success"></core-demo-pg>
                 </div>
                 <div class="output mt-1"><pre id="pg04-readout"></pre></div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { describeCardStyles, onPageWideChange } from './examples-data/page-wide.js';
+
+                    const elementC = document.getElementById('demo-pg-c');
+                    const elementD = document.getElementById('demo-pg-d');
+
+                    const showStyles = () => Promise.all([elementC.whenSettled(), elementD.whenSettled()]).then(() => {
+                        document.getElementById('pg04-readout').innerHTML = [
+                            `<b>C.sheet[0] === D.sheet[0]</b> ${elementC.shadowRoot.adoptedStyleSheets[0] === elementD.shadowRoot.adoptedStyleSheets[0]} (one shared adopted sheet)`,
+                            describeCardStyles(elementC, 'C'),
+                            describeCardStyles(elementD, 'D'),
+                        ].join('\n');
+                    });
+
+                    document.getElementById('pg04-c-css').addEventListener('click', () => {
+                        elementC.customStyles = '.pg { border: 4px solid #16a34a; }';
+                        showStyles();
+                    });
+                    document.getElementById('pg04-c-cb').addEventListener('click', () => {
+                        // CSS from the component's context; wins over customStyles while set.
+                        elementC.getCustomStylesCallback = (ctx) => `.pg { background: ${ctx.tone === 'info' ? '#e0f2fe' : '#dcfce7'}; }`;
+                        showStyles();
+                    });
+                    document.getElementById('pg04-c-clear').addEventListener('click', () => {
+                        elementC.customStyles = null;
+                        elementC.getCustomStylesCallback = null;
+                        showStyles();
+                    });
+                    onPageWideChange(showStyles);
+                    showStyles();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>c.customStyles = '.pg { border: 4px solid #16a34a }';
 c.getCustomStylesCallback = (ctx) =&gt; `.pg { background: ${ctx.tone === 'info' ? '#e0f2fe' : '#dcfce7'} }`;   // wins
 
@@ -274,49 +512,113 @@ destroyCallback() { this.#styles.destroy(); }</code></pre></div>
                 so an instance still overrides it. Every <code>&lt;core-demo-pg&gt;</code> on this page reacts, the cards in
                 PG01, PG03 and PG04 too. <strong>Reset page-wide state</strong> (top) clears it.
             </p>
-            <div class="controls">
-                <button id="pg05-import">Set customStyles = "@import url('examples/pg-page-styles.css')"</button>
-                <span class="muted">One CSS file from the server for every card, fetched once: dotted purple borders everywhere.</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-add">+ Add a card</button>
-                <span class="muted">A card created now gets the page layer straight away.</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-cb">Set getCustomStylesCallback = background by tone</button>
-                <span class="muted">Runs once per card with that card's context: each card gets the background for its own tone (printed on the card). While it is set it <strong>replaces</strong> <code>customStyles</code>, so the file's dotted borders go away.</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-cb-null">Set getCustomStylesCallback = null</button>
-                <span class="muted">No callback any more: <code>customStyles</code> (the file) applies again.</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-override">Set G.customStyles = solid orange</button>
-                <span class="muted">G's own CSS comes after the page layer and overrides it, on G only.</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-bad">Set customStyles = 42</button>
-                <span class="muted">Not a string: a warning (see the log) and the previous value stays.</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-late">Call <code>window.components['core-demo-pg-late'].register()</code></button>
-                <span class="muted">The page set this tag's <code>customStyles</code> in an early <code>&lt;script&gt;</code>, before core loaded. <code>registerComponent()</code> kept it, so the card upgrades already styled (double orange border).</span>
-            </div>
-            <div class="controls">
-                <button id="pg05-clear" class="btn-danger">Clear the page layer</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="pg05-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-import">Set customStyles = "@import url('examples/pg-page-styles.css')"</button>
+                    <span class="muted">One CSS file from the server for every card, fetched once: dotted purple borders everywhere.</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-add">+ Add a card</button>
+                    <span class="muted">A card created now gets the page layer straight away.</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-cb">Set getCustomStylesCallback = background by tone</button>
+                    <span class="muted">Runs once per card with that card's context: each card gets the background for its own tone (printed on the card). While it is set it <strong>replaces</strong> <code>customStyles</code>, so the file's dotted borders go away.</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-cb-null">Set getCustomStylesCallback = null</button>
+                    <span class="muted">No callback any more: <code>customStyles</code> (the file) applies again.</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-override">Set G.customStyles = solid orange</button>
+                    <span class="muted">G's own CSS comes after the page layer and overrides it, on G only.</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-bad">Set customStyles = 42</button>
+                    <span class="muted">Not a string: a warning (see the log) and the previous value stays.</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-late">Call <code>window.components['core-demo-pg-late'].register()</code></button>
+                    <span class="muted">The page set this tag's <code>customStyles</code> in an early <code>&lt;script&gt;</code>, before core loaded. <code>registerComponent()</code> kept it, so the card upgrades already styled (double orange border).</span>
+                </div>
+                <div class="controls">
+                    <button type="button" id="pg05-clear" class="btn-danger">Clear the page layer</button>
+                </div>
                 <div class="field-row" id="pg05-stage">
                     <core-demo-pg id="demo-pg-e" label="Instance E" tone="info"></core-demo-pg>
                     <core-demo-pg id="demo-pg-f" label="Instance F"></core-demo-pg>
                     <core-demo-pg id="demo-pg-g" label="Instance G" tone="success"></core-demo-pg>
                     <core-demo-pg-late id="demo-pg-late" data-kmwc-undefined label="Late tag">core-demo-pg-late — not defined yet</core-demo-pg-late>
                 </div>
-                <div class="grid-2 mt-1">
-                    <div class="output"><pre id="pg05-readout"></pre></div>
-                    <div class="log-panel" id="pg05-log"></div>
-                </div>
-            </div>
+                <div class="output mt-1"><pre id="pg05-readout"></pre></div>
+                <div class="log-panel" id="pg05-log" data-empty="Each change and the console lines it produced show here"></div>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import { describeCardStyles, logConsoleOf, notifyPageWideChange, onPageWideChange } from './examples-data/page-wide.js';
+
+                    const registry = window.components;
+                    const pageEntry = registry['core-demo-pg'];
+                    const stage = document.getElementById('pg05-stage');
+                    const log = document.getElementById('pg05-log');
+                    const elementG = document.getElementById('demo-pg-g');
+                    const TONE_BACKGROUND = { neutral: '#f5f5f4', info: '#e0f2fe', success: '#dcfce7' };
+                    let addedCount = 0;
+
+                    const showStyles = () => Promise.all([...stage.children].map((element) => element.whenSettled?.()))
+                        // An @import loads asynchronously; read the styles once it has had a frame or two.
+                        .then(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))))
+                        .then(() => {
+                            document.getElementById('pg05-readout').innerHTML = [
+                                `<b>window.components['core-demo-pg'].customStyles</b> ${escapeHtml(JSON.stringify(pageEntry.customStyles ?? null))}`,
+                                `<b>… .getCustomStylesCallback</b> ${pageEntry.getCustomStylesCallback ? 'set' : 'null'}`,
+                                `<b>window.components['core-demo-pg-late'].customStyles</b> ${escapeHtml(JSON.stringify(registry['core-demo-pg-late'].customStyles ?? null))}`,
+                                ...[...stage.children].map((element) => describeCardStyles(element, `#${element.id}${element.tone ? ` (tone: ${element.tone})` : ''}`)),
+                            ].join('\n');
+                        });
+
+                    // Each button: the change, and any console line it produced (the warning for 42).
+                    const ACTIONS = {
+                        'pg05-import': [`customStyles = "@import url('examples/pg-page-styles.css');"`, () => {
+                            pageEntry.customStyles = "@import url('examples/pg-page-styles.css');";
+                        }],
+                        'pg05-add': ['+ Add a card', () => {
+                            const element = document.createElement('core-demo-pg');
+                            element.id = `demo-pg-added-${++addedCount}`;
+                            element.setAttribute('label', `Added ${addedCount}`);
+                            element.setAttribute('tone', addedCount % 2 ? 'neutral' : 'info');
+                            stage.insertBefore(element, document.getElementById('demo-pg-late'));
+                        }],
+                        'pg05-cb': ['getCustomStylesCallback = (ctx) => `.pg { background: ${TONE_BACKGROUND[ctx.tone]} }`', () => {
+                            // Fixed pale tones in both themes, so the text is fixed dark on purpose.
+                            pageEntry.getCustomStylesCallback = (ctx) => `/* kmwc-fixed-colors */ .pg { background: ${TONE_BACKGROUND[ctx.tone]}; color: #1c1917; }`;
+                        }],
+                        'pg05-cb-null': ['getCustomStylesCallback = null', () => { pageEntry.getCustomStylesCallback = null; }],
+                        'pg05-override': ["G.customStyles = '.pg { border: 3px solid #ea580c }'", () => { elementG.customStyles = '.pg { border: 3px solid #ea580c; }'; }],
+                        'pg05-bad': ['customStyles = 42', () => { pageEntry.customStyles = 42; }],
+                        'pg05-late': ["window.components['core-demo-pg-late'].register()", () => registry['core-demo-pg-late'].register()],
+                        'pg05-clear': ['clear the page layer (customStyles = null, getCustomStylesCallback = null)', () => {
+                            pageEntry.customStyles = null;
+                            pageEntry.getCustomStylesCallback = null;
+                            elementG.customStyles = null;
+                        }],
+                    };
+                    for (const [id, [text, fn]] of Object.entries(ACTIONS)) {
+                        document.getElementById(id).addEventListener('click', () => {
+                            logConsoleOf(log, text, fn);
+                            notifyPageWideChange(); // every <core-demo-pg> on the page reacts
+                        });
+                    }
+                    onPageWideChange(showStyles);
+                    showStyles();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>// any time — every &lt;core-demo-pg&gt; now and later
 window.components['core-demo-pg'].customStyles = "@import url('examples/pg-page-styles.css');";
 window.components['core-demo-pg'].getCustomStylesCallback = (ctx) =&gt;      // per instance; replaces customStyles
@@ -353,17 +655,70 @@ window.components['core-demo-pg'].customStyles = null;                    // cle
                 them one by one in any order: the winner is always the latest layer in the chain above, not the last
                 one you ticked. The readout lists the child's <code>&lt;style&gt;</code> slots in cascade order.
             </p>
-            <div class="controls">
-                <label><input type="checkbox" id="pg06-child-page"> child page: <code>window.components['core-demo-pg-child'].customStyles</code> (blue)</label>
-                <label><input type="checkbox" id="pg06-owner-page"> owner page: <code>window.components['core-demo-pg-owner'].customStyles</code> (purple)</label>
-                <label><input type="checkbox" id="pg06-owner"> owner instance: <code>owner.customStyles</code> (orange)</label>
-                <label><input type="checkbox" id="pg06-child"> child instance: <code>owner.child.customStyles</code> (green)</label>
-                <button id="pg06-reset" class="btn-danger">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Layers</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><input type="checkbox" id="pg06-child-page"> child page: <code>window.components['core-demo-pg-child'].customStyles</code> (blue)</label>
+                        <label><input type="checkbox" id="pg06-owner-page"> owner page: <code>window.components['core-demo-pg-owner'].customStyles</code> (purple)</label>
+                        <label><input type="checkbox" id="pg06-owner"> owner instance: <code>owner.customStyles</code> (orange)</label>
+                        <label><input type="checkbox" id="pg06-child"> child instance: <code>owner.child.customStyles</code> (green)</label>
+                    </div>
+                </div>
                 <core-demo-pg-owner id="demo-pg-owner"></core-demo-pg-owner>
                 <div class="output mt-1"><pre id="pg06-readout"></pre></div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { escapeHtml } from '@keenmate/web-components-core';
+                    import { onPageWideChange } from './examples-data/page-wide.js';
+
+                    const registry = window.components;
+                    const owner = document.getElementById('demo-pg-owner');
+
+                    // Each layer: a border colour and its name under the card text (the winner shows).
+                    const getLayerCss = (color, name) => `.pgc { border-color: ${color}; } .pgc-winner::after { content: "winner: ${name}"; color: ${color}; }`;
+                    const LAYERS = {
+                        'pg06-child-page': { css: getLayerCss('#2563eb', 'child page'), set: (css) => { registry['core-demo-pg-child'].customStyles = css; } },
+                        'pg06-owner-page': { css: getLayerCss('#9333ea', 'owner page'), set: (css) => { registry['core-demo-pg-owner'].customStyles = css; } },
+                        'pg06-owner': { css: getLayerCss('#ea580c', 'owner instance'), set: (css) => { owner.customStyles = css; } },
+                        'pg06-child': { css: getLayerCss('#16a34a', 'child instance'), set: (css) => { owner.child.customStyles = css; } },
+                    };
+
+                    const showSlots = () => {
+                        const child = owner.child;
+                        return Promise.all([owner.whenSettled(), child?.whenSettled()]).then(() => {
+                            const root = child?.shadowRoot;
+                            const card = root?.querySelector('.pgc');
+                            if (!card) return;
+                            const winner = getComputedStyle(root.querySelector('.pgc-winner'), '::after').content;
+                            const slots = [...root.querySelectorAll('style')].map((slot, index) => {
+                                const name = slot.textContent.match(/winner: ([^"]+)/)?.[1];
+                                return `   ${index + 1}. ${slot.className.padEnd(22)} ${name ? escapeHtml(name) : '(empty)'}`;
+                            });
+                            document.getElementById('pg06-readout').innerHTML = [
+                                `<b>child border</b> ${escapeHtml(getComputedStyle(card).borderTopColor)} · <b>::after</b> ${escapeHtml(winner)}`,
+                                "<b>the child's style slots, in cascade order</b>",
+                                ...slots,
+                            ].join('\n');
+                        });
+                    };
+
+                    owner.whenReady().then(() => {
+                        for (const [id, layer] of Object.entries(LAYERS)) {
+                            document.getElementById(id).addEventListener('change', (event) => {
+                                layer.set(event.target.checked ? layer.css : null);
+                                showSlots();
+                            });
+                        }
+                        onPageWideChange(showSlots);
+                        showSlots();
+                    });
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>// in the child: its custom CSS names the owner
 this.#customStyles = createCustomStyles(this, this.shadowRoot, {
   cssClass: 'pgc-custom',
@@ -408,41 +763,144 @@ owner.customStyles = '.pgc { border-color: #ea580c }';</code></pre></div>
                 The <code>&lt;i&gt;Ann&lt;/i&gt;</code> in the title is on purpose: the user name is DATA (<code>{ctx.user}</code>), so <code>.html()</code> escapes it and you see the tags as text — while the template's own
                 <code>&lt;b&gt;</code> around the count is markup and renders bold.
             </p>
-            <div>
-                <div class="controls"><strong class="muted">page locale</strong>
-                    <label><input type="radio" name="pg07-locale" value="" checked> unset (browser)</label>
-                    <label><input type="radio" name="pg07-locale" value="cs-CZ"> cs-CZ + Czech labels</label>
-                    <label><input type="radio" name="pg07-locale" value="en-US"> en-US, decimal <code>,</code></label>
-                    <label><input type="radio" name="pg07-locale" value="callback"> cs-CZ via <code>translateCallback</code></label>
+            <p class="muted">
+                Element B mixes on purpose: its WORDS come from the page dictionary (one app language — Czech here),
+                its NUMBERS and dates from its own <code>locale="de-DE"</code> — <code>12.345</code>, <code>DD.MM.YYYY</code>,
+                <i>November</i>. <code>locale</code> is a formatting preference, <code>labels</code> are the app's language.
+                A different language per element goes through <code>translateCallback</code>: it gets
+                <code>{ key, params, locale }</code> and can pick the text for that <code>locale</code>.
+            </p>
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Locale and labels</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend>Page locale</legend>
+                            <label><input type="radio" name="pg07-locale" id="pg07-locale-unset" value="" checked> unset (browser)</label>
+                            <label><input type="radio" name="pg07-locale" id="pg07-locale-cs" value="cs-CZ"> cs-CZ + Czech labels</label>
+                            <label><input type="radio" name="pg07-locale" id="pg07-locale-en" value="en-US"> en-US, decimal <code>,</code></label>
+                            <label><input type="radio" name="pg07-locale" id="pg07-locale-callback" value="callback"> cs-CZ via <code>translateCallback</code></label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Files (<code>ctx.count</code>)</legend>
+                            <label><input type="radio" name="pg07-count" id="pg07-count-1" value="1"> 1</label>
+                            <label><input type="radio" name="pg07-count" id="pg07-count-3" value="3" checked> 3</label>
+                            <label><input type="radio" name="pg07-count" id="pg07-count-5" value="5"> 5</label>
+                            <label><input type="radio" name="pg07-count" id="pg07-count-12345" value="12345"> 12345</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Security</legend>
+                            <label><input type="checkbox" id="pg07-escape"> <code>shouldEscapeLabels</code></label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Element C</legend>
+                            <label><input type="checkbox" id="pg07-own-callback" checked> its own <code>translateCallback</code></label>
+                        </fieldset>
+                    </div>
                 </div>
-                <div class="controls"><strong class="muted">files (<code>ctx.count</code>)</strong>
-                    <label><input type="radio" name="pg07-count" value="1"> 1</label>
-                    <label><input type="radio" name="pg07-count" value="3" checked> 3</label>
-                    <label><input type="radio" name="pg07-count" value="5"> 5</label>
-                    <label><input type="radio" name="pg07-count" value="12345"> 12345</label>
-                </div>
-                <div class="controls"><strong class="muted">security</strong>
-                    <label><input type="checkbox" id="pg07-escape"> <code>shouldEscapeLabels</code></label>
-                </div>
-                <div class="controls"><strong class="muted">element C</strong>
-                    <label><input type="checkbox" id="pg07-own-callback" checked> its own <code>translateCallback</code></label>
-                </div>
-            </div>
-            <div class="demo-area">
                 <div class="field-row">
                     <core-demo-pg-locale id="demo-pg-locale-a"></core-demo-pg-locale>
                     <core-demo-pg-locale id="demo-pg-locale-b" locale="de-DE" labels='{"buttons.remove":"Entfernen {ctx.name}"}'></core-demo-pg-locale>
                     <core-demo-pg-locale id="demo-pg-locale-c"></core-demo-pg-locale>
                 </div>
-                <p class="muted">
-                    Element B mixes on purpose: its WORDS come from the page dictionary (one app language — Czech here),
-                    its NUMBERS and dates from its own <code>locale="de-DE"</code> — <code>12.345</code>, <code>DD.MM.YYYY</code>,
-                    <i>November</i>. <code>locale</code> is a formatting preference, <code>labels</code> are the app's language.
-                    A different language per element goes through <code>translateCallback</code>: it gets
-                    <code>{ key, params, locale }</code> and can pick the text for that <code>locale</code>.
-                </p>
                 <div class="output"><pre id="pg07-readout"></pre></div>
-            </div>
+                <script type="module" data-kmwc-show="component">
+                    import { BlissElement, define, escapeHtml, toFunction, toInt, toObject, toText } from '@keenmate/web-components-core';
+                    import { createLabels, formatNumber, getMonthNames, resolveLocaleSettings } from '@keenmate/web-components-core/locale';
+
+                    // A component whose UI strings go through createLabels().
+                    class LocaleDemo extends BlissElement {
+                        static inputs = [
+                            { configKey: 'locale', attribute: 'locale', converter: toText({ default: 'auto' }), on: 'update' },
+                            { configKey: 'labels', attribute: 'labels', converter: toObject(), on: 'update' },
+                            { configKey: 'translateCallback', converter: toFunction(), on: 'update' },
+                            { configKey: 'fileCount', converter: toInt({ min: 0, default: 3 }), default: 3, on: 'update' },
+                        ];
+                        #labels = createLabels(this, { 'headers.title': 'Files: <b>{ctx.count}</b> · owner {ctx.user}', 'buttons.remove': 'Remove {ctx.name}' }, () => this.config.labels,
+                            { tag: 'core-demo-pg-locale', getLocale: () => this.config.locale });
+                        reinit() { this.#render(); }
+                        update() { this.#render(); }
+                        localeChanged() { this.#render(); }
+                        #render() {
+                            const settings = resolveLocaleSettings({ locale: this.config.locale });
+                            this.innerHTML = `<div class="card"><div class="pg07-title"></div>
+                                <div class="muted">${escapeHtml(getMonthNames(settings.locale)[10])} · ${escapeHtml(settings.dateFormat)} · ${settings.timeFormat} · week starts ${settings.weekStartDay} · ${escapeHtml(formatNumber(1234567.89, { locale: this.config.locale }))}</div>
+                                <button type="button"></button></div>`;
+                            // the label's context: ctx.count = the number the noun agrees with (the app pluralizes from it)
+                            this.querySelector('.pg07-title').innerHTML = this.#labels.html('headers.title', { ctx: { count: this.config.fileCount, user: '<i>Ann</i>' } });
+                            this.querySelector('button').textContent = this.#labels.text('buttons.remove', { ctx: { name: 'report.pdf' } });
+                        }
+                    }
+                    define('core-demo-pg-locale', LocaleDemo);
+                </script>
+                <script type="module" data-kmwc-show="page">
+                    import { escapeHtml } from '@keenmate/web-components-core';
+
+                    const registry = window.components;
+
+                    // A flat dictionary has no plurals — its wording avoids a noun after the number.
+                    const CZECH = {
+                        locale: 'cs-CZ',
+                        labels: { 'core-demo-pg-locale.headers.title': 'Soubory: <b>{ctx.count}</b> · vlastník {ctx.user}', 'core-demo-pg-locale.buttons.remove': 'Odebrat {ctx.name}' },
+                    };
+                    // The snippet's i18next setup without loading i18next: the same Czech plural forms, picked with Intl.PluralRules.
+                    const czechPlural = new Intl.PluralRules('cs');
+                    const czechNumber = new Intl.NumberFormat('cs-CZ');
+                    const CZECH_FORMS = {
+                        'core-demo-pg-locale.headers.title': { one: '<b>{n}</b> soubor pro {user}', few: '<b>{n}</b> soubory pro {user}', many: '<b>{n}</b> souboru pro {user}', other: '<b>{n}</b> souborů pro {user}' },
+                        'core-demo-pg-locale.buttons.remove': { other: 'Odebrat {name}' },
+                    };
+                    const CZECH_CALLBACK = {
+                        locale: 'cs-CZ',
+                        translateCallback: ({ key, params }) => {
+                            const forms = CZECH_FORMS[key];
+                            if (!forms) return null; // not mine → core's labels / English
+                            const ctx = params.ctx ?? {}; // strings already escaped when the label goes into HTML
+                            const form = forms[czechPlural.select(ctx.count ?? 0)] ?? forms.other;
+                            return form.replace('{n}', czechNumber.format(ctx.count ?? 0)).replace('{user}', ctx.user ?? '').replace('{name}', ctx.name ?? '');
+                        },
+                    };
+                    const PAGE_LOCALES = { 'cs-CZ': CZECH, callback: CZECH_CALLBACK, 'en-US': { locale: 'en-US', decimalSeparator: ',', thousandsSeparator: ' ' } };
+
+                    const showPageState = () => {
+                        const locale = registry.locale;
+                        document.getElementById('pg07-readout').innerHTML = [
+                            `<b>window.components.locale</b> ${escapeHtml(JSON.stringify(locale ?? null))}`,
+                            `<b>Object.isFrozen</b> ${locale ? Object.isFrozen(locale) : '—'} · <b>'locale' in Object.keys</b> ${Object.keys(registry).includes('locale')}`,
+                            `<b>security</b> ${escapeHtml(JSON.stringify(registry.security ?? null))}`,
+                        ].join('\n');
+                    };
+
+                    // Assigning the page object re-renders every live component (localeChanged()).
+                    for (const radio of document.querySelectorAll('input[name="pg07-locale"]')) {
+                        radio.addEventListener('change', () => {
+                            registry.locale = PAGE_LOCALES[radio.value] ?? null;
+                            showPageState();
+                        });
+                    }
+                    for (const radio of document.querySelectorAll('input[name="pg07-count"]')) {
+                        radio.addEventListener('change', () => {
+                            for (const element of document.querySelectorAll('core-demo-pg-locale')) element.fileCount = Number(radio.value);
+                        });
+                    }
+                    document.getElementById('pg07-escape').addEventListener('change', (event) => {
+                        registry.security = event.target.checked ? { shouldEscapeLabels: true } : null;
+                        showPageState();
+                    });
+                    // Element C's own i18n: only buttons.remove; null leaves the rest to the page / the default.
+                    const SLOVAK_CALLBACK = ({ key, params }) => (key === 'core-demo-pg-locale.buttons.remove' ? `Odstrániť ${params.ctx.name}` : null);
+                    const ownCallback = document.getElementById('pg07-own-callback');
+                    const setOwnCallback = () => { document.getElementById('demo-pg-locale-c').translateCallback = ownCallback.checked ? SLOVAK_CALLBACK : null; };
+                    ownCallback.addEventListener('change', setOwnCallback);
+                    setOwnCallback();
+                    showPageState();
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>// component side
 const DEFAULT_LABELS = { 'headers.title': 'Files: &lt;b&gt;{ctx.count}&lt;/b&gt; · owner {ctx.user}', 'buttons.remove': 'Remove {ctx.name}' };
 #labels = createLabels(this, DEFAULT_LABELS, () =&gt; this.config.labels, { tag: 'web-files' });   // tag = the key prefix
@@ -512,454 +970,39 @@ window.components.security = { shouldEscapeLabels: true };</code></pre></div>
             </table>
         </div>
 
-    <!-- The demo web components (<core-demo-pg>, <core-demo-pg-early>). -->
-    <script type="module" src="examples-page-card.ts"></script>
-
     <script type="module">
-        import { getConnectedTags, getInstances, getCoreLogging, escapeHtml, LOG_LEVELS } from '/src/index.ts';
-        import { pgLogging } from '/examples-page-card.ts';
-        await customElements.whenDefined('core-demo-pg');
+        // Reset page-wide state (the button at the top) and the same on pagehide.
+        import { getInstances } from '@keenmate/web-components-core';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
+        import { logAction, notifyPageWideChange } from './examples-data/page-wide.js';
 
-        const $ = (id) => document.getElementById(id);
-        /** One log line; `tone` is a kit log-line tone (ok / info / warn / err / muted / action). */
-        const log = (panel, text, tone = '') => {
-            const line = document.createElement('div');
-            line.className = tone ? `log-line log-line--${tone}` : 'log-line';
-            line.textContent = text;
-            panel.appendChild(line);
-            panel.scrollTop = panel.scrollHeight;
-        };
-        /** Console level → log-line tone (`log` stays untoned). */
-        const LEVEL_TONE = { debug: 'muted', info: 'info', warn: 'warn', error: 'err' };
-        const reg = window.components;
-        const elA = $('demo-pg-a');
-        const elB = $('demo-pg-b');
-        const early = $('demo-pg-early');
-
-        /** Run fn and collect every console line it produced (`%c` styling args stripped). */
-        const captureConsole = (fn) => {
-            const lines = [];
-            const methods = ['debug', 'info', 'warn', 'error', 'log'];
-            const originals = Object.fromEntries(methods.map((m) => [m, console[m]]));
-            for (const m of methods) {
-                console[m] = (...args) => {
-                    originals[m].apply(console, args);
-                    const [first, ...rest] = args;
-                    let text;
-                    if (typeof first === 'string' && first.includes('%c')) {
-                        const cssCount = first.split('%c').length - 1;
-                        text = `${first.replace(/%c/g, '')} ${rest.slice(cssCount).map((a) => (a instanceof Error ? a.message : String(a))).join(' ')}`;
-                    } else text = args.map(String).join(' ');
-                    lines.push({ level: m, text: text.trim() });
-                };
-            }
-            try { fn(); } finally { for (const m of methods) console[m] = originals[m]; }
-            return lines;
-        };
-
-        // ── PG01 · registry ──────────────────────────────────────────────────
-        const stage1 = $('pg01-stage');
-        let added = 0;
-        function render1() {
-            const entry = reg['core-demo-pg'];
-            const earlyEntry = reg['core-demo-pg-early'];
-            const ids = (list) => '[' + list.map((e) => '#' + e.id).join(', ') + ']';
-            $('pg01-readout').innerHTML = [
-                `<b>Object.keys(window.components)</b> ${escapeHtml(JSON.stringify(Object.keys(reg)))}`,
-                `<b>'logging' in</b> ${'logging' in reg} · <b>'renderLoadingCallback' in</b> ${'renderLoadingCallback' in reg}  (non-enumerable)`,
-                `<b>getConnectedTags()</b> ${escapeHtml(JSON.stringify(getConnectedTags()))}`,
-                `<b>['core-demo-pg'].version()</b> ${escapeHtml(entry.version())} · <b>config.name</b> ${escapeHtml(entry.config.name)} · <b>logging</b> ${entry.logging ? 'controls' : 'none'}`,
-                `<b>['core-demo-pg'].getInstances()</b> ${ids(entry.getInstances())}`,
-                `<b>early entry adopted</b> ${earlyEntry === window.__pgEarlyEntry} · <b>.note</b> ${escapeHtml(JSON.stringify(earlyEntry.note))} · <b>logging</b> ${earlyEntry.logging ? 'controls' : 'none'}`,
-                `<b>customElements.get('core-demo-pg-early')</b> ${customElements.get('core-demo-pg-early') ? 'defined' : 'undefined'} · <b>getInstances('core-demo-pg-early')</b> ${ids(getInstances('core-demo-pg-early'))}`,
-            ].join('\n');
-        }
-        $('pg01-add').addEventListener('click', () => {
-            const el = document.createElement('core-demo-pg');
-            el.id = `demo-pg-x${++added}`;
-            el.setAttribute('label', `Added ${added}`);
-            stage1.insertBefore(el, early);
-            render1();
-        });
-        $('pg01-remove').addEventListener('click', () => {
-            const list = [...stage1.querySelectorAll('core-demo-pg')].filter((e) => e !== elA && e !== elB);
-            list.at(-1)?.remove();
-            render1();
-        });
-        $('pg01-move').addEventListener('click', () => {
-            const first = stage1.querySelector('core-demo-pg');
-            if (first) stage1.insertBefore(first, early);
-            render1();
-        });
-        $('pg01-register').addEventListener('click', () => {
-            reg['core-demo-pg-early'].register();
-            render1();
-            render2();
-        });
-        render1();
-
-        // ── PG02 · logging ───────────────────────────────────────────────────
-        const panel2 = $('pg02-log');
-        const levelName = (n) => Object.keys(LOG_LEVELS).find((k) => LOG_LEVELS[k] === n)?.toLowerCase() ?? String(n);
-        function render2() {
-            const pg = pgLogging.LOGGING_CATEGORIES.map((c) => `${c} ${levelName(pgLogging.loggers[c].getLevel())}`).join(' · ');
-            const core = getCoreLogging().LOGGING_CATEGORIES.map((c) => `${c} ${levelName(getCoreLogging().loggers[c].getLevel())}`).join(' · ');
-            $('pg02-readout').innerHTML = [
-                `<b>PGDEMO</b> ${pg}`,
-                `<b>CORE</b>   ${core}`,
-                `<b>A.isLoggingEnabled</b> ${elA.isLoggingEnabled} · <b>B.isLoggingEnabled</b> ${elB.isLoggingEnabled}`,
-                `<b>logging.getCategories()</b> ${escapeHtml(JSON.stringify(reg.logging.getCategories()))}`,
-            ].join('\n');
-        }
-        const act2 = (id, text, fn) => $(id).addEventListener('click', () => {
-            log(panel2, `▶ ${text}`, 'action');
-            const lines = captureConsole(fn);
-            if (lines.length === 0) log(panel2, '(no console output)');
-            // The logger emits debug() through console.log (as loglevel does) — label it as debug.
-            for (const { level, text: t } of lines) {
-                const shown = level === 'log' ? 'debug' : level;
-                log(panel2, `${shown.padEnd(5)} ${t}`, LEVEL_TONE[shown]);
-            }
-            render2();
-        });
-        act2('pg02-sample-a', 'A.logSample()', () => elA.logSample());
-        act2('pg02-sample-b', 'B.logSample()', () => elB.logSample());
-        act2('pg02-core-a', "A.setAttribute('tone', 'nope')", () => elA.setAttribute('tone', 'nope'));
-        act2('pg02-core-early', "early.setAttribute('tone', 'nope')", () => {
-            if (!customElements.get('core-demo-pg-early')) {
-                log(panel2, 'not defined yet — press register() in PG01 first');
-                return;
-            }
-            early.setAttribute('tone', 'nope');
-        });
-        act2('pg02-g-enable', 'window.components.logging.enableLogging()', () => reg.logging.enableLogging());
-        act2('pg02-g-info', "window.components.logging.setLogLevel('info')", () => reg.logging.setLogLevel('info'));
-        act2('pg02-g-disable', 'window.components.logging.disableLogging()', () => reg.logging.disableLogging());
-        act2('pg02-g-reset', 'window.components.logging.resetLogging()', () => reg.logging.resetLogging());
-        act2('pg02-t-error', "window.components['core-demo-pg'].logging.setLogLevel('error')", () => reg['core-demo-pg'].logging.setLogLevel('error'));
-        act2('pg02-t-cat', "…logging.setCategoryLevel('PGDEMO:DATA', 'debug')", () => reg['core-demo-pg'].logging.setCategoryLevel('PGDEMO:DATA', 'debug'));
-        act2('pg02-t-reset', "window.components['core-demo-pg'].logging.resetLogging()", () => reg['core-demo-pg'].logging.resetLogging());
-        act2('pg02-i-enable', "A.enableLogging('debug')", () => elA.enableLogging('debug'));
-        act2('pg02-i-error', "A.enableLogging('error')", () => elA.enableLogging('error'));
-        act2('pg02-i-disable', 'A.disableLogging()', () => elA.disableLogging());
-        act2('pg02-i-reset', 'A.resetLogging()', () => elA.resetLogging());
-        render2();
-
-        // ── PG03 · loader ────────────────────────────────────────────────────
-        const panel3 = $('pg03-log');
-        const stage3 = $('pg03-stage');
-        const loadA = document.createElement('core-demo-pg');
-        loadA.id = 'demo-pg-load-a';
-        loadA.setAttribute('label', 'A — no instance hook');
-        const loadB = document.createElement('core-demo-pg');
-        loadB.id = 'demo-pg-load-b';
-        loadB.setAttribute('label', 'B — instance hook');
-        stage3.append(loadA, loadB);
-
-        const DOTS = '<svg data-hook="page" width="28" height="10" viewBox="0 0 28 10" aria-hidden="true" fill="currentColor">'
-            + [4, 14, 24].map((x, i) => `<circle cx="${x}" cy="5" r="3"><animate attributeName="opacity" values="1;.2;1" dur="1s" begin="${i * 0.2}s" repeatCount="indefinite"/></circle>`).join('')
-            + '</svg>';
-        const pageHook = ({ component, context, containerElement, label }) => {
-            log(panel3, `page hook ← { component: '${component}', context: '${context}', label: '${label}' }`);
-            containerElement.insertAdjacentHTML('beforeend', DOTS);
-        };
-        const barHook = ({ containerElement, label }) => {
-            log(panel3, 'B renderLoadingCallback ← drawing a progress bar');
-            const bar = document.createElement('span');
-            bar.dataset.hook = 'instance';
-            bar.style.cssText = 'display:inline-block;width:6rem;height:.45rem;border-radius:999px;background:color-mix(in srgb,currentColor 20%,transparent);overflow:hidden';
-            const fill = document.createElement('span');
-            fill.style.cssText = 'display:block;height:100%;width:0;background:currentColor;transition:width .1s';
-            bar.append(fill);
-            containerElement.append(bar, ` ${label}`);
-            let pct = 0;
-            const timer = setInterval(() => { pct = (pct + 7) % 107; fill.style.width = `${Math.min(pct, 100)}%`; }, 100);
-            return () => { clearInterval(timer); log(panel3, 'B cleanup ran (timer cleared)', 'ok'); };
-        };
-        const throwHook = () => { throw new Error('demo: hook failed'); };
-
-        const drawnBy = (el) => {
-            const s = el.statusElement;
-            if (!s || !el.isLoading) return '—';
-            if (s.querySelector('[data-hook="instance"]')) return 'instance hook';
-            if (s.querySelector('[data-hook="page"]')) return 'page hook';
-            if (s.querySelector('.pgd__loader')) return 'default <span class="pgd__loader">';
-            return '?';
-        };
-        function render3() {
-            const line = (el) => {
-                const s = el.statusElement;
-                return `#${el.id.padEnd(15)} <b>isLoading</b> ${el.isLoading} · <b>drawn by</b> ${escapeHtml(drawnBy(el))} · `
-                    + `<b>role</b> ${escapeHtml(JSON.stringify(s?.getAttribute('role')))} · <b>aria-label</b> ${escapeHtml(JSON.stringify(s?.getAttribute('aria-label')))} · <b>children</b> ${s?.childNodes.length}`;
-            };
-            $('pg03-readout').innerHTML = [
-                line(loadA), line(loadB),
-                `<b>typeof window.components.renderLoadingCallback</b> ${typeof reg.renderLoadingCallback} · <b>B.renderLoadingCallback</b> ${loadB.renderLoadingCallback ? 'ƒ' : 'null'}`,
-            ].join('\n');
-        }
-        const restart = () => {
-            const wasLoading = loadA.isLoading || loadB.isLoading;
-            if (!wasLoading) return;
-            loadA.stopLoading(); loadB.stopLoading();
-            start();
-        };
-        const start = () => {
-            const lines = captureConsole(() => { loadA.startLoading(); loadB.startLoading(); });
-            for (const { level, text } of lines) log(panel3, `${level} ${text}`, LEVEL_TONE[level]);
-        };
-        $('pg03-start').addEventListener('click', () => { log(panel3, '▶ start', 'action'); start(); render3(); });
-        $('pg03-stop').addEventListener('click', () => {
-            log(panel3, '▶ remove()', 'action');
-            loadA.stopLoading(); loadB.stopLoading();
-            render3();
-        });
-        $('pg03-page').addEventListener('change', (e) => {
-            reg.renderLoadingCallback = e.target.checked ? pageHook : null;
-            log(panel3, `▶ window.components.renderLoadingCallback = ${e.target.checked ? 'dots' : 'null'}`, 'action');
-            restart(); render3();
-        });
-        for (const radio of document.querySelectorAll('input[name="pg03-inst"]')) {
-            radio.addEventListener('change', () => {
-                loadB.renderLoadingCallback = { none: null, bar: barHook, throw: throwHook }[radio.value];
-                log(panel3, `▶ B.renderLoadingCallback = ${radio.value === 'none' ? 'null' : radio.value}`, 'action');
-                restart(); render3();
-            });
-        }
-        render3();
-        render1(); // PG03's instances count too
-
-        // ── PG04 · adoptStyles + instance custom CSS ─────────────────────────
-        const elC = $('demo-pg-c'), elD = $('demo-pg-d');
-        /** `name: border … · background … + its <style> slots, in order`. */
-        const styleLine = (el, name) => {
-            const root = el.shadowRoot;
-            const card = root?.querySelector('.pg');
-            if (!card) return `<b>${escapeHtml(name)}</b> (not upgraded)`;
-            const cs = getComputedStyle(card);
-            const slots = [...root.querySelectorAll('style')].map((st) => `${st.className}: ${st.textContent.trim()}`);
-            return `<b>${escapeHtml(name)}</b> border ${escapeHtml(`${cs.borderTopStyle} ${cs.borderTopWidth} ${cs.borderTopColor}`)} · background ${escapeHtml(cs.backgroundColor)}`
-                + `\n   style slots: ${escapeHtml(slots.length ? slots.join(' | ') : '(none)')}`;
-        };
-        async function render4() {
-            await Promise.all([elC.whenSettled(), elD.whenSettled()]);
-            $('pg04-readout').innerHTML = [
-                `<b>C.sheet[0] === D.sheet[0]</b> ${elC.shadowRoot.adoptedStyleSheets[0] === elD.shadowRoot.adoptedStyleSheets[0]} (one shared adopted sheet)`,
-                styleLine(elC, 'C'),
-                styleLine(elD, 'D'),
-            ].join('\n');
-        }
-        $('pg04-c-css').addEventListener('click', () => { elC.customStyles = '.pg { border: 4px solid #16a34a; }'; render4(); });
-        $('pg04-c-cb').addEventListener('click', () => {
-            elC.getCustomStylesCallback = (ctx) => `.pg { background: ${ctx.tone === 'info' ? '#e0f2fe' : '#dcfce7'}; }`;
-            render4();
-        });
-        $('pg04-c-clear').addEventListener('click', () => { elC.customStyles = null; elC.getCustomStylesCallback = null; render4(); });
-        render4();
-
-        // ── PG05 · page-wide custom CSS ──────────────────────────────────────
-        const pgEntry = reg['core-demo-pg'];
-        const stage5 = $('pg05-stage');
-        const panel5 = $('pg05-log');
-        const elG = $('demo-pg-g');
-        let added5 = 0;
-        async function render5() {
-            const cards = [...stage5.children];
-            await Promise.all(cards.map((el) => el.whenSettled?.()));
-            // An @import loads asynchronously; read the styles once it has had a frame or two.
-            await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-            const page = pgEntry.customStyles;
-            const cb = pgEntry.getCustomStylesCallback;
-            $('pg05-readout').innerHTML = [
-                `<b>window.components['core-demo-pg'].customStyles</b> ${escapeHtml(JSON.stringify(page ?? null))}`,
-                `<b>… .getCustomStylesCallback</b> ${cb ? 'set' : 'null'}`,
-                `<b>window.components['core-demo-pg-late'].customStyles</b> ${escapeHtml(JSON.stringify(reg['core-demo-pg-late'].customStyles ?? null))}`,
-                ...cards.map((el) => styleLine(el, `#${el.id}${el.tone ? ` (tone: ${el.tone})` : ''}`)),
-            ].join('\n');
-        }
-        const act5 = (text, fn) => {
-            log(panel5, `▶ ${text}`, 'action');
-            for (const { level, text: line } of captureConsole(fn)) log(panel5, `[${level}] ${line}`, LEVEL_TONE[level] ?? '');
-            render5();
-        };
-        $('pg05-import').addEventListener('click', () => act5(`customStyles = "@import url('examples/pg-page-styles.css');"`, () => {
-            pgEntry.customStyles = "@import url('examples/pg-page-styles.css');";
-        }));
-        $('pg05-add').addEventListener('click', () => act5('+ Add a card', () => {
-            const el = document.createElement('core-demo-pg');
-            el.id = `demo-pg-added-${++added5}`;
-            el.setAttribute('label', `Added ${added5}`);
-            el.setAttribute('tone', added5 % 2 ? 'neutral' : 'info');
-            stage5.insertBefore(el, $('demo-pg-late'));
-        }));
-        const TONE_BG = { neutral: '#f5f5f4', info: '#e0f2fe', success: '#dcfce7' };
-        $('pg05-cb').addEventListener('click', () => act5('getCustomStylesCallback = (ctx) => `.pg { background: ${TONE_BG[ctx.tone]} }`', () => {
-            // Fixed pale tones in both themes, so the text is fixed dark on purpose.
-            pgEntry.getCustomStylesCallback = (ctx) => `/* kmwc-fixed-colors */ .pg { background: ${TONE_BG[ctx.tone]}; color: #1c1917; }`;
-        }));
-        $('pg05-cb-null').addEventListener('click', () => act5('getCustomStylesCallback = null', () => {
-            pgEntry.getCustomStylesCallback = null;
-        }));
-        $('pg05-override').addEventListener('click', () => act5("G.customStyles = '.pg { border: 3px solid #ea580c }'", () => {
-            elG.customStyles = '.pg { border: 3px solid #ea580c; }';
-        }));
-        $('pg05-bad').addEventListener('click', () => act5('customStyles = 42', () => { pgEntry.customStyles = 42; }));
-        $('pg05-late').addEventListener('click', () => act5("window.components['core-demo-pg-late'].register()", () => {
-            reg['core-demo-pg-late'].register();
-        }));
-        const clearPageStyles = () => {
-            pgEntry.customStyles = null;
-            pgEntry.getCustomStylesCallback = null;
-        };
-        $('pg05-clear').addEventListener('click', () => act5('clear the page layer (customStyles = null, getCustomStylesCallback = null)', () => {
-            clearPageStyles();
-            elG.customStyles = null;
-        }));
-        render5();
-
-        // ── PG06 · managed child (getOwner) ──────────────────────────────────
-        await customElements.whenDefined('core-demo-pg-owner');
-        const owner = $('demo-pg-owner');
-        await owner.whenReady();
-        /** Each layer: a border colour and its name under the card text (the winner shows). */
-        const layerCss = (color, name) => `.pgc { border-color: ${color}; } .pgc-winner::after { content: "winner: ${name}"; color: ${color}; }`;
-        const LAYERS6 = {
-            'pg06-child-page': { css: layerCss('#2563eb', 'child page'), set: (css) => { reg['core-demo-pg-child'].customStyles = css; } },
-            'pg06-owner-page': { css: layerCss('#9333ea', 'owner page'), set: (css) => { reg['core-demo-pg-owner'].customStyles = css; } },
-            'pg06-owner': { css: layerCss('#ea580c', 'owner instance'), set: (css) => { owner.customStyles = css; } },
-            'pg06-child': { css: layerCss('#16a34a', 'child instance'), set: (css) => { owner.child.customStyles = css; } },
-        };
-        async function render6() {
-            const child = owner.child;
-            await Promise.all([owner.whenSettled(), child?.whenSettled()]);
-            const root = child?.shadowRoot;
-            const card = root?.querySelector('.pgc');
-            if (!card) return;
-            const winner = getComputedStyle(root.querySelector('.pgc-winner'), '::after').content;
-            const slots = [...root.querySelectorAll('style')].map((st, i) => {
-                const name = st.textContent.match(/winner: ([^"]+)/)?.[1];
-                return `   ${i + 1}. ${st.className.padEnd(22)} ${name ? escapeHtml(name) : '(empty)'}`;
-            });
-            $('pg06-readout').innerHTML = [
-                `<b>child border</b> ${escapeHtml(getComputedStyle(card).borderTopColor)} · <b>::after</b> ${escapeHtml(winner)}`,
-                '<b>the child\'s style slots, in cascade order</b>',
-                ...slots,
-            ].join('\n');
-        }
-        for (const [id, layer] of Object.entries(LAYERS6)) {
-            $(id).addEventListener('change', (e) => { layer.set(e.target.checked ? layer.css : null); render6(); });
-        }
-        $('pg06-reset').addEventListener('click', () => {
-            for (const [id, layer] of Object.entries(LAYERS6)) {
-                layer.set(null);
-                $(id).checked = false;
-            }
-            render6();
-        });
-        render6();
-
-        // ── PG07 · locale + labels ───────────────────────────────────────────
-        {
-            const { BlissElement, define, toObject, toText, toFunction, toInt } = await import('/src/index.ts');
-            const { createLabels, resolveLocaleSettings, getMonthNames, formatNumber } = await import('/src/locale/index.ts');
-            class LocaleDemo extends BlissElement {
-                static inputs = [
-                    { configKey: 'locale', attribute: 'locale', converter: toText({ default: 'auto' }), on: 'update' },
-                    { configKey: 'labels', attribute: 'labels', converter: toObject(), on: 'update' },
-                    { configKey: 'translateCallback', converter: toFunction(), on: 'update' },
-                    { configKey: 'fileCount', converter: toInt({ min: 0, default: 3 }), default: 3, on: 'update' },
-                ];
-                #labels = createLabels(this, { 'headers.title': 'Files: <b>{ctx.count}</b> · owner {ctx.user}', 'buttons.remove': 'Remove {ctx.name}' }, () => this.config.labels,
-                    { tag: 'core-demo-pg-locale', getLocale: () => this.config.locale });
-                reinit() { this.#render(); }
-                update() { this.#render(); }
-                localeChanged() { this.#render(); }
-                #render() {
-                    const s = resolveLocaleSettings({ locale: this.config.locale });
-                    this.innerHTML = `<div class="card"><div class="pg07-title"></div>
-                        <div class="muted">${escapeHtml(getMonthNames(s.locale)[10])} · ${escapeHtml(s.dateFormat)} · ${s.timeFormat} · week starts ${s.weekStartDay} · ${escapeHtml(formatNumber(1234567.89, { locale: this.config.locale }))}</div>
-                        <button type="button"></button></div>`;
-                    // the label's context: ctx.count = the number the noun agrees with (the app pluralizes from it)
-                    this.querySelector('.pg07-title').innerHTML = this.#labels.html('headers.title', { ctx: { count: this.config.fileCount, user: '<i>Ann</i>' } });
-                    const button = this.querySelector('button');
-                    button.textContent = this.#labels.text('buttons.remove', { ctx: { name: 'report.pdf' } }); // the text names the button
-                }
-            }
-            define('core-demo-pg-locale', LocaleDemo);
-            // a flat dictionary has no plurals — its wording avoids a noun after the number
-            const CS_DICT = { 'core-demo-pg-locale.headers.title': 'Soubory: <b>{ctx.count}</b> · vlastník {ctx.user}', 'core-demo-pg-locale.buttons.remove': 'Odebrat {ctx.name}' };
-            const CS = { locale: 'cs-CZ', labels: CS_DICT };
-            // the snippet's i18next setup without loading i18next: the same Czech plural forms picked with Intl.PluralRules
-            const csPlural = new Intl.PluralRules('cs');
-            const csNumber = new Intl.NumberFormat('cs-CZ');
-            const CS_FORMS = {
-                'core-demo-pg-locale.headers.title': { one: '<b>{n}</b> soubor pro {user}', few: '<b>{n}</b> soubory pro {user}', many: '<b>{n}</b> souboru pro {user}', other: '<b>{n}</b> souborů pro {user}' },
-                'core-demo-pg-locale.buttons.remove': { other: 'Odebrat {name}' },
-            };
-            const CS_CALLBACK = {
-                locale: 'cs-CZ',
-                translateCallback: ({ key, params }) => {
-                    const forms = CS_FORMS[key];
-                    if (!forms) return null;   // not mine → core's labels / English
-                    const ctx = params.ctx ?? {};   // strings already escaped when the label goes into HTML
-                    const form = forms[csPlural.select(ctx.count ?? 0)] ?? forms.other;
-                    return form.replace('{n}', csNumber.format(ctx.count ?? 0)).replace('{user}', ctx.user ?? '').replace('{name}', ctx.name ?? '');
-                },
-            };
-            for (const radio of document.querySelectorAll('input[name="pg07-count"]')) {
-                radio.addEventListener('change', () => {
-                    for (const el of document.querySelectorAll('core-demo-pg-locale')) el.fileCount = Number(radio.value);
-                });
-            }
-            const render7 = () => {
-                const loc = reg.locale;
-                $('pg07-readout').innerHTML = [
-                    `<b>window.components.locale</b> ${escapeHtml(JSON.stringify(loc ?? null))}`,
-                    `<b>Object.isFrozen</b> ${loc ? Object.isFrozen(loc) : '—'} · <b>'locale' in Object.keys</b> ${Object.keys(reg).includes('locale')}`,
-                    `<b>security</b> ${escapeHtml(JSON.stringify(reg.security ?? null))}`,
-                ].join('\n');
-            };
-            for (const radio of document.querySelectorAll('input[name="pg07-locale"]')) {
-                radio.addEventListener('change', () => {
-                    reg.locale = radio.value === 'cs-CZ' ? CS : radio.value === 'callback' ? CS_CALLBACK : radio.value === 'en-US' ? { locale: 'en-US', decimalSeparator: ',', thousandsSeparator: ' ' } : null;
-                    render7();
-                });
-            }
-            // element C's own i18n: only buttons.remove, null leaves the rest to the page / the default
-            const SK_CALLBACK = ({ key, params }) => (key === 'core-demo-pg-locale.buttons.remove' ? `Odstrániť ${params.ctx.name}` : null);
-            const setOwnCallback = () => { $('demo-pg-locale-c').translateCallback = $('pg07-own-callback').checked ? SK_CALLBACK : null; };
-            $('pg07-own-callback').addEventListener('change', setOwnCallback);
-            setOwnCallback();
-            $('pg07-escape').addEventListener('change', (e) => {
-                reg.security = e.target.checked ? { shouldEscapeLabels: true } : null;
-                render7();
-            });
-            render7();
-        }
-
-        // ── Reset page-wide state (also on pagehide) ─────────────────────────
+        const registry = window.components;
         const resetPageWide = () => {
-            reg.logging.resetLogging();             // no page level → the built-in warn
-            reg['core-demo-pg'].logging.resetLogging();
-            for (const el of getInstances('core-demo-pg')) el.resetLogging();
-            reg.renderLoadingCallback = null;
-            reg['core-demo-pg'].customStyles = null;
-            reg['core-demo-pg'].getCustomStylesCallback = null;
-            reg['core-demo-pg-child'].customStyles = null;
-            reg['core-demo-pg-owner'].customStyles = null;
-            reg.locale = null;
-            reg.security = null;
-            document.querySelector('input[name="pg07-locale"][value=""]').checked = true;
-            $('pg07-escape').checked = false;
-            document.querySelector('input[name="pg07-count"][value="3"]').checked = true;
-            for (const el of document.querySelectorAll('core-demo-pg-locale')) el.fileCount = 3;
+            registry.logging.resetLogging(); // no page level → the built-in warn
+            registry['core-demo-pg'].logging.resetLogging();
+            for (const element of getInstances('core-demo-pg')) element.resetLogging();
+            registry.renderLoadingCallback = null;
+            registry['core-demo-pg'].customStyles = null;
+            registry['core-demo-pg'].getCustomStylesCallback = null;
+            registry['core-demo-pg-child'].customStyles = null;
+            registry['core-demo-pg-owner'].customStyles = null;
+            registry.locale = null;
+            registry.security = null;
         };
-        $('pg-reset').addEventListener('click', () => {
+        /** The demos' page-wide switches back to their markup state; their own listeners follow. */
+        const PAGE_WIDE_CONTROLS = '#pg03-page, #pg06-child-page, #pg06-owner-page, input[name="pg07-locale"], input[name="pg07-count"], #pg07-escape';
+        document.getElementById('pg-reset').addEventListener('click', () => {
             resetPageWide();
-            $('pg03-page').checked = false;
-            restart();
-            $('pg06-child-page').checked = $('pg06-owner-page').checked = false;
-            render2(); render3(); render5(); render6();
-            log(panel2, '▶ page-wide state reset (page, type and instance levels cleared → warn)', 'action');
+            for (const control of document.querySelectorAll(PAGE_WIDE_CONTROLS)) {
+                if (control.checked === control.defaultChecked) continue;
+                control.checked = control.defaultChecked;
+                if (control.checked || control.type === 'checkbox') control.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            logAction(document.getElementById('pg02-log'), 'page-wide state reset (page, type and instance levels cleared → warn)');
+            notifyPageWideChange();
         });
         window.addEventListener('pagehide', resetPageWide);
+
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('page');
     </script>
