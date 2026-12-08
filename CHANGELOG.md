@@ -10,7 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Internal
 
 - Dev tooling: devkit `^1.0.0-rc23` and Vite 8 (devkit rc23 requires `vite ^8.4.1`; the examples image's fresh
-  `npm install` failed with ERESOLVE). `kmwc sync` adds `.github/workflows/release.yml` (a GitHub Release per
+  `npm install` failed with ERESOLVE); `allowScripts` dropped — Vite 8 no longer installs esbuild. `kmwc sync` adds `.github/workflows/release.yml` (a GitHub Release per
   pushed version tag).
 
 ## [1.1.1] - 2026-12-07
