@@ -56,15 +56,29 @@
                 <code>ping</code> stops at the shell's shadow root, while <code>ping-wide</code> reaches the shell
                 host and the document, reported with the shell as its <code>target</code> (the browser retargets it).
             </p>
-            <div class="controls">
-                <button id="do-ia01-fire"><code>el.controller.fire('ping')</code></button>
-                <button id="do-ia01-fire-wide"><code>el.controller.fire('ping-wide')</code></button>
-                <button id="do-ia01-inner">nested emitter: <code>ping</code></button>
-                <button id="do-ia01-inner-wide">nested emitter: <code>ping-wide</code></button>
-                <label><input type="checkbox" id="do-ia01-throw"> <code>onPing</code> twin throws</label>
-                <button id="do-ia01-reset" class="btn-danger">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Twin</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="do-ia01-reset" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><input type="checkbox" id="do-ia01-throw"> <code>onPing</code> twin throws</label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="demo-ia01-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="do-ia01-fire" data-kmwc-call="demo-ia01-emitter: fire('ping')"><code>el.fire('ping')</code></button>
+                    <button type="button" id="do-ia01-fire-wide" data-kmwc-call="demo-ia01-emitter: fire('ping-wide')"><code>el.fire('ping-wide')</code></button>
+                    <button type="button" id="do-ia01-inner">nested emitter: <code>ping</code></button>
+                    <button type="button" id="do-ia01-inner-wide">nested emitter: <code>ping-wide</code></button>
+                </div>
                 <div class="grid" style="--grid-min: 18rem; --grid-gap: 1rem">
                     <div class="ia-parent" id="demo-ia01-parent">
                         <div class="ia-parent-title">div#demo-ia01-parent (light DOM)</div>
@@ -74,7 +88,100 @@
                 </div>
                 <div class="css-readout" id="demo-ia01-readout"><span class="muted">Fire an event to inspect its detail.</span></div>
                 <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="demo-ia01-log"></div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { createPinger, createTimeline, describe } from './examples-data/interaction-timeline.js';
+
+                    const timeline = createTimeline('ia01');
+                    const el = document.getElementById('demo-ia01-emitter');
+                    const parent = document.getElementById('demo-ia01-parent');
+                    const shell = document.getElementById('demo-ia01-shell');
+                    const readout = document.getElementById('demo-ia01-readout');
+                    const shouldThrow = document.getElementById('do-ia01-throw');
+                    const card = readout.closest('.card');
+                    const ping = createPinger(); // each arrival pings its element, in order
+                    let twinDetail = null;
+
+                    // What the listener got, as the kit's .css-readout chips.
+                    const inspect = (event) => {
+                        const detail = event.detail;
+                        const facts = {
+                            type: event.type,
+                            bubbles: event.bubbles,
+                            composed: event.composed,
+                            'Object.keys(detail)': JSON.stringify(Object.keys(detail)),
+                            'JSON.stringify(detail)': JSON.stringify(detail),
+                            'detail.element === target': detail.element === event.target,
+                            'detail.controller === el.controller': detail.controller === event.target.controller,
+                            'detail.controller.count': detail.controller?.count,
+                        };
+                        readout.replaceChildren(...Object.entries(facts).map(([name, value]) => {
+                            const chip = document.createElement('code');
+                            chip.append(`${name} `, Object.assign(document.createElement('b'), { textContent: String(value) }));
+                            return chip;
+                        }));
+                    };
+
+                    // The twins: plain functions called with the detail, before any listener.
+                    el.onPing = (detail) => {
+                        twinDetail = detail;
+                        timeline.add('callback', el, 'onPing twin', `called with the detail ${describe(detail)}`);
+                        if (shouldThrow.checked) throw new Error('demo: onPing twin threw');
+                    };
+                    el.onPingWide = (detail) => {
+                        twinDetail = detail;
+                        timeline.add('callback', el, 'onPingWide twin', `called with the detail ${describe(detail)}`);
+                    };
+
+                    // Listeners, along the path the event takes.
+                    for (const name of ['ping', 'ping-wide']) {
+                        el.addEventListener(name, (event) => {
+                            timeline.add('event', el, 'listener on el', `${name} · e.detail === twin's detail: ${event.detail === twinDetail}`);
+                            ping(el);
+                            inspect(event);
+                        });
+                        parent.addEventListener(name, () => {
+                            timeline.add('event', parent, 'bubbled to parent div', name);
+                            ping(parent);
+                        });
+                        shell.addEventListener(name, (event) => {
+                            timeline.add('event', shell, 'listener on the outer host', `${name} (target: ${event.target.id})`);
+                            ping(shell);
+                        });
+                        document.addEventListener(name, (event) => {
+                            timeline.add('event', null, 'document listener', `${name} (target: ${event.target.id})`);
+                            ping(card);
+                        });
+                    }
+                    el.on('ping', () => timeline.add('event', el, 'el.on() listener', 'ping'));
+
+                    // Inside the shell: the nested emitter's twins + a listener on the shell's shadow root.
+                    customElements.whenDefined('core-demo-event-shell').then(() => {
+                        const wireInner = () => {
+                            const inner = shell.inner;
+                            if (!inner || inner.dataset.wired) return;
+                            inner.dataset.wired = 'true';
+                            inner.onPing = () => timeline.add('callback', inner, 'onPing twin (inner)');
+                            inner.onPingWide = () => timeline.add('callback', inner, 'onPingWide twin (inner)');
+                            for (const name of ['ping', 'ping-wide']) {
+                                shell.shadowRoot.addEventListener(name, (event) => {
+                                    timeline.add('event', shell, "listener on the shell's shadow root", name);
+                                    ping(shell.shadowRoot.querySelector('.shell'));
+                                    inspect(event);
+                                });
+                            }
+                        };
+                        wireInner();
+                        shell.whenReady().then(wireInner);
+                    });
+
+                    document.getElementById('do-ia01-inner').addEventListener('click', () => shell.inner.controller.fire('ping'));
+                    document.getElementById('do-ia01-inner-wide').addEventListener('click', () => shell.inner.controller.fire('ping-wide'));
+                    document.getElementById('do-ia01-reset').addEventListener('click', () => {
+                        twinDetail = null;
+                        readout.innerHTML = '<span class="muted">Fire an event to inspect its detail.</span>';
+                    });
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="ts"><pre><code>type Events = { ping: { count: number }; 'ping-wide': { count: number } };
 
 class Emitter extends BlissElement&lt;Events, EmitterController&gt; {
@@ -127,39 +234,106 @@ JSON.stringify(e.detail);                            // '{"count":1,"emittedBy":
                 <code>select() returned — el.selectedId = …</code>: with a sync hook it already shows the new id, with
                 an async one it still shows the old id and the <code>selected</code> line follows about 400 ms later.
             </p>
-            <div class="controls">
-                <label><code>beforeRenameCallback</code>
-                    <select id="do-ia02-rename-mode">
-                        <option value="unset">unset (null)</option>
-                        <option value="undefined">returns undefined (continue)</option>
-                        <option value="false">returns false (reject)</option>
-                        <option value="string">returns "Approved name" (replace)</option>
-                        <option value="async-false">async: false after 600 ms</option>
-                        <option value="async-string">async: "Checked name" after 600 ms</option>
-                        <option value="throw">throws</option>
-                    </select>
-                </label>
-                <label><code>beforeSelectCallback</code>
-                    <select id="do-ia02-select-mode">
-                        <option value="unset">unset (null)</option>
-                        <option value="sync-undefined">sync: undefined</option>
-                        <option value="sync-false">sync: false</option>
-                        <option value="sync-redirect">sync: "gamma" (redirect)</option>
-                        <option value="async-undefined">async: undefined after 400 ms</option>
-                        <option value="async-false">async: false after 400 ms</option>
-                    </select>
-                </label>
-            </div>
-            <div class="controls">
-                <button id="do-ia02-rename"><code>el.rename('alpha')</code></button>
-                <button id="do-ia02-select-beta"><code>el.select('beta')</code></button>
-                <button id="do-ia02-select-alpha"><code>el.select('alpha')</code></button>
-                <button id="do-ia02-reset" class="btn-danger">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Hooks</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="do-ia02-reset" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><code>beforeRenameCallback</code>
+                            <select id="do-ia02-rename-mode">
+                                <option value="unset">unset (null)</option>
+                                <option value="undefined">returns undefined (continue)</option>
+                                <option value="false">returns false (reject)</option>
+                                <option value="string">returns "Approved name" (replace)</option>
+                                <option value="async-false">async: false after 600 ms</option>
+                                <option value="async-string">async: "Checked name" after 600 ms</option>
+                                <option value="throw">throws</option>
+                            </select>
+                        </label>
+                        <label><code>beforeSelectCallback</code>
+                            <select id="do-ia02-select-mode">
+                                <option value="unset">unset (null)</option>
+                                <option value="sync-undefined">sync: undefined</option>
+                                <option value="sync-false">sync: false</option>
+                                <option value="sync-redirect">sync: "gamma" (redirect)</option>
+                                <option value="async-undefined">async: undefined after 400 ms</option>
+                                <option value="async-false">async: false after 400 ms</option>
+                            </select>
+                        </label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="demo-ia02-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="controls">
+                    <button type="button" id="do-ia02-rename"><code>el.rename('alpha')</code></button>
+                    <button type="button" id="do-ia02-select-beta"><code>el.select('beta')</code></button>
+                    <button type="button" id="do-ia02-select-alpha"><code>el.select('alpha')</code></button>
+                </div>
                 <core-demo-guarded id="demo-ia02-list" data-log="ia02"></core-demo-guarded>
                 <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="demo-ia02-log"></div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { createTimeline, delay, describe } from './examples-data/interaction-timeline.js';
+
+                    const timeline = createTimeline('ia02');
+                    const el = document.getElementById('demo-ia02-list');
+                    const renameMode = document.getElementById('do-ia02-rename-mode');
+                    const selectMode = document.getElementById('do-ia02-select-mode');
+
+                    // What each hook answers: false cancels, undefined continues, any other value replaces.
+                    const renameHooks = {
+                        unset: null,
+                        undefined: () => undefined,
+                        false: () => false,
+                        string: () => 'Approved name',
+                        'async-false': async () => { await delay(600); return false; },
+                        'async-string': async () => { await delay(600); return 'Checked name'; },
+                        throw: () => { throw new Error('demo: beforeRenameCallback threw'); },
+                    };
+                    const selectHooks = {
+                        unset: null,
+                        'sync-undefined': () => undefined,
+                        'sync-false': () => false,
+                        'sync-redirect': () => 'gamma',
+                        'async-undefined': async () => { await delay(400); return undefined; },
+                        'async-false': async () => { await delay(400); return false; },
+                    };
+                    // Each hook logs the ctx it got, then answers.
+                    const withLog = (name, hook, mode) => hook && ((ctx) => {
+                        timeline.add('callback', el, name, `ctx ${JSON.stringify(ctx)} · ctx.element === el: ${ctx.element === el} · mode "${mode}"`);
+                        return hook(ctx);
+                    });
+                    const setHooks = () => {
+                        el.beforeRenameCallback = withLog('beforeRenameCallback', renameHooks[renameMode.value], renameMode.value);
+                        el.beforeSelectCallback = withLog('beforeSelectCallback', selectHooks[selectMode.value], selectMode.value);
+                    };
+                    renameMode.addEventListener('change', setHooks);
+                    selectMode.addEventListener('change', setHooks);
+                    setHooks();
+
+                    el.addEventListener('item-rename', (event) => timeline.add('event', el, 'item-rename event', describe(event.detail)));
+                    el.addEventListener('item-select', (event) => timeline.add('event', el, 'item-select event', describe(event.detail)));
+
+                    document.getElementById('do-ia02-rename').addEventListener('click', () => {
+                        el.rename('alpha').then((isRenamed) => timeline.note(`rename() resolved ${isRenamed}`));
+                    });
+                    // A sync hook has selected by the time select() returns; an async one hasn't yet.
+                    const select = (id) => {
+                        const before = el.selectedId;
+                        el.select(id);
+                        timeline.note(`select() returned — el.selectedId = ${JSON.stringify(el.selectedId)} (was ${JSON.stringify(before)})`);
+                    };
+                    document.getElementById('do-ia02-select-beta').addEventListener('click', () => select('beta'));
+                    document.getElementById('do-ia02-select-alpha').addEventListener('click', () => select('alpha'));
+                    document.getElementById('do-ia02-reset').addEventListener('click', () => el.resetDemo());
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js"><pre><code>el.beforeRenameCallback = (ctx) =&gt; {        // ctx: { id, oldLabel, newLabel } + element / controller
   if (ctx.newLabel.length &gt; 20) return false;  // reject
   return ctx.newLabel.trim();                  // replace — or return nothing to continue unchanged
@@ -223,25 +397,107 @@ else apply(s);                             // sync hook (or unset): same tick</c
                 <em>async: continue after 800 ms</em> and double-click <em>+1</em>: the second click logs
                 <code>item is busy</code>.
             </p>
-            <div class="controls">
-                <label><code>beforeActionCallback</code>
-                    <select id="do-ia03-before-mode">
-                        <option value="unset">unset (null)</option>
-                        <option value="undefined">returns undefined (continue)</option>
-                        <option value="false">returns false (cancel)</option>
-                        <option value="async">async: continue after 800 ms</option>
-                        <option value="async-false">async: false after 800 ms</option>
-                    </select>
-                </label>
-                <label><input type="checkbox" id="do-ia03-click-throws"> <code>Say hello</code>'s <code>onClick</code> throws</label>
-                <button id="do-ia03-reset" class="btn-danger">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Hooks</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="do-ia03-reset" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <label><code>beforeActionCallback</code>
+                            <select id="do-ia03-before-mode">
+                                <option value="unset">unset (null)</option>
+                                <option value="undefined">returns undefined (continue)</option>
+                                <option value="false">returns false (cancel)</option>
+                                <option value="async">async: continue after 800 ms</option>
+                                <option value="async-false">async: false after 800 ms</option>
+                            </select>
+                        </label>
+                        <label><input type="checkbox" id="do-ia03-click-throws"> <code>Say hello</code>'s <code>onClick</code> throws</label>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="demo-ia03-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <core-demo-toolbar id="demo-ia03-bar" data-log="ia03">
                     <div><button type="button" class="btn-outline" data-action="custom" data-id="from-markup" data-row="42">Markup button</button></div>
                 </core-demo-toolbar>
-                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — press a button above." id="demo-ia03-log"></div>
-            </div>
+                <div class="log-panel log-panel--dark mt-1" style="--log-max-height: 19rem" data-empty="Timeline — click a toolbar button." id="demo-ia03-log"></div>
+                <script type="module" data-kmwc-show>
+                    import { createPinger, createTimeline, delay } from './examples-data/interaction-timeline.js';
+
+                    const timeline = createTimeline('ia03');
+                    const el = document.getElementById('demo-ia03-bar');
+                    const beforeMode = document.getElementById('do-ia03-before-mode');
+                    const doesClickThrow = document.getElementById('do-ia03-click-throws');
+                    let isBold = false;
+
+                    const logClick = (label, then) => (detail) => {
+                        timeline.add('callback', el, 'item onClick', `${label} · detail.count = ${detail.count}`);
+                        then?.(detail);
+                    };
+                    el.items = [
+                        { action: 'add', text: '+1', tooltip: 'built-in add', onClick: logClick('+1') },
+                        { action: 'reset', text: 'Reset', tooltip: 'built-in reset (disabled while count is 0)' },
+                        { id: 'hello', text: 'Say hello', onClick: logClick('Say hello', () => {
+                            if (doesClickThrow.checked) throw new Error('demo: onClick threw');
+                        }) },
+                        { id: 'bold', text: 'Bold', getIsToggledCallback: () => isBold, onClick: logClick('Bold', () => { isBold = !isBold; }) },
+                        { action: 'fail', text: 'Broken built-in', isDanger: true },
+                        { id: 'secret', text: 'Hidden', isVisible: false },
+                    ];
+
+                    const beforeHooks = {
+                        unset: null,
+                        undefined: () => undefined,
+                        false: () => false,
+                        async: async () => { await delay(800); },
+                        'async-false': async () => { await delay(800); return false; },
+                    };
+                    const setBeforeHook = () => {
+                        const hook = beforeHooks[beforeMode.value];
+                        el.beforeActionCallback = hook && ((detail) => {
+                            timeline.add('callback', el, 'beforeActionCallback',
+                                `action "${detail.action}" id ${JSON.stringify(detail.id)} · aria-busy="${detail.triggerElement?.getAttribute('aria-busy')}"`);
+                            return hook(detail);
+                        });
+                    };
+                    beforeMode.addEventListener('change', setBeforeHook);
+                    setBeforeHook();
+
+                    el.onAction = (detail) => timeline.add('event', el, 'onAction twin',
+                        `action "${detail.action}" id ${JSON.stringify(detail.id)} source "${detail.source}"`);
+                    const ping = createPinger();
+                    el.addEventListener('action', (event) => {
+                        const detail = event.detail;
+                        timeline.add('event', el, 'action event',
+                            `detail.count (at click) = ${detail.count} · el.count (now) = ${el.count} · dataset ${JSON.stringify(detail.dataset)}`);
+                        // The toolbar re-renders its buttons right after the click; ping the button that is there then.
+                        const label = detail.triggerElement?.textContent.trim();
+                        setTimeout(() => {
+                            const button = detail.triggerElement?.isConnected ? detail.triggerElement
+                                : [...el.shadowRoot.querySelectorAll('button')].find((b) => b.textContent.trim() === label);
+                            if (button) ping(button);
+                        });
+                    });
+
+                    // A marker for each press inside the toolbar (its own buttons + the markup button).
+                    el.addEventListener('pointerdown', (event) => {
+                        const button = event.composedPath().find((node) => node instanceof HTMLButtonElement);
+                        if (button && !button.disabled) timeline.action(`click "${button.textContent.trim()}"`);
+                    });
+
+                    document.getElementById('do-ia03-reset').addEventListener('click', () => {
+                        isBold = false;
+                        el.count = 0;
+                        el.refresh();
+                    });
+                </script>
+            </kmwc-demo>
             <div class="code-block" data-language="js" data-kmwc-snippet><pre><code>let isBold = false;
 el.items = [
   { action: 'add', text: '+1', onClick: (d) =&gt; log('onClick', d.count) },
@@ -333,38 +589,120 @@ await runAction({
                 <code>beforeActionCallback</code> box and pick <em>Delete</em>: the menu closes, the log shows
                 <code>→ false</code> and the file stays. <em>Actions ▾</em> opens the dropdown. From the keyboard, focus
                 a file and press <kbd>Shift+F10</kbd>, then the arrows or a shortcut (<kbd>F2</kbd> renames). A row an
-                action changed pings. Then set <code>presentation</code> to <code>sheet</code> and right-click a file:
+                action changed pings. Then set <code>menu-presentation</code> to <code>sheet</code> and right-click a file:
                 tap <em>Share</em> to drill in, <em>More</em> to go one level deeper, <em>Back</em> to come up again,
                 and close it with the ✕, the backdrop or <kbd>Esc</kbd>.
             </p>
-            <div class="controls">
-                <label><input type="checkbox" id="do-ia04-veto-delete"> <code>beforeActionCallback</code> rejects <code>delete</code></label>
-                <label><input type="checkbox" id="do-ia04-page-theme"> page-wide theme (<code>:root { --km-menu-* }</code>)</label>
-                <label><input type="checkbox" id="do-ia04-instance-theme"> this instance only (<code>--dfm-menu-bg</code>)</label>
-                <label><code>presentation</code>
-                    <select id="do-ia04-presentation">
-                        <option value="auto">auto (a sheet on a phone)</option>
-                        <option value="floating">floating</option>
-                        <option value="sheet">sheet (forced)</option>
-                        <option value="drawer">drawer (forced)</option>
-                    </select>
-                </label>
-                <label><code>side</code>
-                    <select id="do-ia04-side">
-                        <option value="start">start</option>
-                        <option value="end">end</option>
-                    </select>
-                </label>
-                <label><code>title</code>
-                    <input type="text" id="do-ia04-title" value="File actions" class="w-md"></label>
-                <button id="do-ia04-reset" class="btn-danger">↺ Reset demo</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
+                <div class="control-panel">
+                    <div class="control-panel__header">
+                        <h3 class="control-panel__title">Menus</h3>
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" id="do-ia04-reset" data-kmwc-reset>Reset</button>
+                        </div>
+                    </div>
+                    <div class="control-row">
+                        <fieldset class="control-group">
+                            <legend>Actions</legend>
+                            <label><input type="checkbox" id="do-ia04-veto-delete"> <code>beforeActionCallback</code> rejects <code>delete</code></label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Theme</legend>
+                            <label><input type="checkbox" id="do-ia04-page-theme"> page-wide (<code>:root { --km-menu-* }</code>)</label>
+                            <label><input type="checkbox" id="do-ia04-instance-theme"> this instance only (<code>--dfm-menu-bg</code>)</label>
+                        </fieldset>
+                        <fieldset class="control-group">
+                            <legend>Presentation</legend>
+                            <label><code>menu-presentation</code>
+                                <select id="do-ia04-presentation" data-kmwc-attribute="demo-ia04-files:menu-presentation">
+                                    <option value="auto">auto (a sheet on a phone)</option>
+                                    <option value="floating">floating</option>
+                                    <option value="sheet">sheet (forced)</option>
+                                    <option value="drawer">drawer (forced)</option>
+                                </select>
+                            </label>
+                            <label><code>menu-side</code>
+                                <select id="do-ia04-side" data-kmwc-attribute="demo-ia04-files:menu-side">
+                                    <option value="start">start</option>
+                                    <option value="end">end</option>
+                                </select>
+                            </label>
+                            <label><code>title</code>
+                                <input type="text" id="do-ia04-title" value="File actions" class="w-md"></label>
+                        </fieldset>
+                    </div>
+                    <div class="control-panel__footer">
+                        <div class="control-actions">
+                            <button type="button" class="btn-secondary btn-sm" data-kmwc-clear="demo-ia04-log">Clear log</button>
+                        </div>
+                    </div>
+                </div>
                 <core-demo-files id="demo-ia04-files" data-log="ia04"></core-demo-files>
                 <div class="css-readout mt-1" id="demo-ia04-reasons"><span class="muted"><code>onClose</code> reasons appear here.</span></div>
                 <!-- No height cap: a scroll anywhere outside the menu dismisses it (reason 'scroll'), so this log grows instead. -->
                 <div class="log-panel log-panel--dark mt-1" style="--log-max-height: none" data-empty="Timeline — right-click a file or press Actions ▾." id="demo-ia04-log"></div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    import { createPinger, createTimeline } from './examples-data/interaction-timeline.js';
+
+                    const timeline = createTimeline('ia04');
+                    const el = document.getElementById('demo-ia04-files');
+                    const isDeleteVetoed = document.getElementById('do-ia04-veto-delete');
+                    const pageTheme = document.getElementById('do-ia04-page-theme');
+                    const instanceTheme = document.getElementById('do-ia04-instance-theme');
+                    const title = document.getElementById('do-ia04-title');
+                    const reasons = document.getElementById('demo-ia04-reasons');
+
+                    el.beforeActionCallback = (detail) => {
+                        const isVetoed = isDeleteVetoed.checked && detail.action === 'delete';
+                        timeline.add('callback', el, 'beforeActionCallback', `action "${detail.action}" id ${JSON.stringify(detail.id)}${isVetoed ? ' → false' : ''}`);
+                        return isVetoed ? false : undefined;
+                    };
+                    el.onAction = (detail) => timeline.add('event', el, 'onAction twin',
+                        `action "${detail.action}" id ${JSON.stringify(detail.id)} source "${detail.source}" file ${JSON.stringify(detail.file?.name ?? null)}`);
+                    const ping = createPinger();
+                    el.addEventListener('action', (event) => {
+                        const detail = event.detail;
+                        timeline.add('event', el, 'action event',
+                            `${JSON.stringify(detail.id ?? detail.action)} · files now: ${el.files.map((file) => file.name).join(', ')}`);
+                        // The list re-renders after the built-in; ping the row it changed (the newest one for New file).
+                        const name = detail.action === 'new-file' ? el.files.at(-1)?.name : detail.file?.name;
+                        setTimeout(() => {
+                            const row = [...el.shadowRoot.querySelectorAll('li')].find((li) => li.dataset.name === name);
+                            if (row) ping(row);
+                        });
+                    });
+                    // A marker per gesture that opens a menu.
+                    el.addEventListener('contextmenu', (event) => {
+                        const row = event.composedPath().find((node) => node instanceof HTMLLIElement);
+                        if (row) timeline.action(`right-click "${row.dataset.name}"`);
+                    }, true);
+
+                    // menu-presentation / menu-side are attributes (the selects above); the sheet title is a property.
+                    const setTitle = () => { el.menuTitle = title.value.trim(); };
+                    title.addEventListener('input', setTitle);
+                    setTitle();
+
+                    el.onMenuClose = (reason) => {
+                        if (reasons.querySelector('.muted')) reasons.replaceChildren();
+                        reasons.append(Object.assign(document.createElement('code'), { textContent: JSON.stringify(reason) }));
+                    };
+
+                    pageTheme.addEventListener('change', () => document.documentElement.classList.toggle('ia-menu-theme', pageTheme.checked));
+                    instanceTheme.addEventListener('change', () => {
+                        if (instanceTheme.checked) {
+                            el.style.setProperty('--dfm-menu-bg', 'light-dark(#ecfeff, #083344)');
+                            el.style.setProperty('--dfm-menu-hover-bg', 'light-dark(#a5f3fc, #155e75)');
+                        } else {
+                            el.style.removeProperty('--dfm-menu-bg');
+                            el.style.removeProperty('--dfm-menu-hover-bg');
+                        }
+                    });
+                    document.getElementById('do-ia04-reset').addEventListener('click', () => {
+                        el.resetDemo();
+                        reasons.innerHTML = '<span class="muted"><code>onClose</code> reasons appear here.</span>';
+                    });
+                </script>
+            </kmwc-demo>
             <table class="reference-table mt-1">
                 <thead><tr><th>Key (while a menu is open)</th><th>Does</th></tr></thead>
                 <tbody>
@@ -456,397 +794,8 @@ core-demo-files.special { --dfm-menu-bg: #ecfeff; }</code></pre></div>
         </div>
 
     <script type="module">
-        import { setTraceSink } from '/examples-interaction-card.ts';
+        import { attachControlsPersistence } from '@keenmate/web-components-devkit/examples';
 
-        // ── timeline plumbing ────────────────────────────────────────────────
-        const timelines = new Map();
-        /** Timeline kind → kit log-line tone (callback / event: untoned, the name cell takes the kit name colour). */
-        const KIND_TONE = { action: 'action', note: 'muted', hook: 'info', error: 'err' };
-        let activeTl = null;
-        class Timeline {
-            constructor(id) {
-                this.id = id;
-                this.list = document.getElementById(`demo-${id}-log`);
-                this.seq = 0;
-                timelines.set(id, this);
-                // Errors core logs (console.error) go to the section the user last touched.
-                this.list.closest('.card').addEventListener('pointerdown', () => { activeTl = this; }, true);
-                this.list.closest('.card').addEventListener('keydown', () => { activeTl = this; }, true);
-            }
-            add(kind, el, what, detail = '') {
-                const li = document.createElement('div');
-                li.className = KIND_TONE[kind] ? `log-line log-line--${KIND_TONE[kind]}` : 'log-line';
-                const isMarker = kind === 'action' || kind === 'note';
-                // Kit timeline cells (no element → no source column); the LAST child is the detail
-                // (a marker's text is its detail).
-                const cells = [
-                    ['log-line__seq', `#${++this.seq}`],
-                    ...(el ? [['log-line__source', el.id]] : []),
-                    ...(isMarker ? [['', what]] : [['log-line__name', what], ['', detail]]),
-                ];
-                for (const [cls, text] of cells) {
-                    const span = document.createElement('span');
-                    if (cls) span.className = cls;
-                    span.textContent = text;
-                    li.append(span);
-                }
-                this.list.append(li);
-                this.list.scrollTop = this.list.scrollHeight;
-            }
-            action(text) { activeTl = this; this.add('action', null, `▶ ${text}`); }
-            note(text, el = null) { this.add('note', el, text); }
-        }
-        setTraceSink((el, kind, what, detail) => timelines.get(el.dataset.log)?.add(kind, el, what, detail));
-
-        const originalError = console.error;
-        console.error = (...args) => {
-            originalError.apply(console, args);
-            // A `%c` in the first argument consumes one CSS argument each; leave those out.
-            const styled = typeof args[0] === 'string' ? (args[0].match(/%c/g) ?? []).length : 0;
-            const text = [args[0], ...args.slice(1 + styled)].filter((a) => typeof a === 'string').join(' ').replace(/%c/g, '').trim();
-            const err = args.find((a) => a instanceof Error);
-            activeTl?.add('error', null, 'console.error', `${text}${err ? ` — ${err.message}` : ''}`);
-        };
-
-        function bind(id, tl, fn) {
-            const btn = document.getElementById(id);
-            btn.addEventListener('click', () => {
-                tl.action(btn.textContent.trim());
-                fn();
-            });
-        }
-        const delay = (ms) => new Promise((r) => setTimeout(r, ms));
-        const describe = (d) => (d && typeof d === 'object' ? JSON.stringify(d) : String(d));
-
-        /**
-         * A sonar ping on an element: a ring grows out of its edge and fades (1 s). Pings fired in quick
-         * succession from one pinger are staggered 250 ms apart, so a path reads in order.
-         */
-        const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
-        function createPinger() {
-            let hop = 0, lastHop = 0;
-            return (target) => {
-                const now = performance.now();
-                if (now - lastHop > 400) hop = 0;
-                lastHop = now;
-                target.animate([
-                    { outline: '3px solid #f59e0b', outlineOffset: '0px' },
-                    { outline: '1px solid transparent', outlineOffset: '12px' },
-                ], {
-                    duration: reduceMotion.matches ? 1 : 1000,
-                    delay: reduceMotion.matches ? 0 : hop++ * 250,
-                    easing: 'ease-out',
-                });
-            };
-        }
-
-        // ── IA01 · emit() ────────────────────────────────────────────────────
-        {
-            const tl = new Timeline('ia01');
-            const el = document.getElementById('demo-ia01-emitter');
-            const parent = document.getElementById('demo-ia01-parent');
-            const shell = document.getElementById('demo-ia01-shell');
-            const readout = document.getElementById('demo-ia01-readout');
-            const shouldThrow = document.getElementById('do-ia01-throw');
-            let twinDetail = null;
-            const card = readout.closest('.card');
-
-            const flash = createPinger();   // each arrival pings its element, in order
-
-            /** `<b>key</b> value · …` → the kit's `.css-readout` chips. */
-            const chips = (line) => line.split(' · ').map((part) => {
-                const m = part.match(/^\s*<b>(.*?)<\/b>\s*(.*)$/);
-                return m ? `<code>${m[1]} <b>${m[2]}</b></code>` : `<code>${part}</code>`;
-            }).join('');
-            const inspect = (e) => {
-                const d = e.detail;
-                readout.innerHTML = chips(
-                    `<b>type</b> ${e.type} · <b>bubbles</b> ${e.bubbles} · <b>composed</b> ${e.composed}`
-                    + ` · <b>Object.keys(detail)</b> ${JSON.stringify(Object.keys(d))}`
-                    + ` · <b>JSON.stringify(detail)</b> ${JSON.stringify(d)}`
-                    + ` · <b>detail.element === target</b> ${d.element === e.target}`
-                    + ` · <b>detail.controller === el.controller</b> ${d.controller === e.target.controller}`
-                    + ` · <b>detail.controller.count</b> ${d.controller?.count}`);
-            };
-
-            // The twins (plain functions called with the detail, before any listener)
-            el.onPing = (detail) => {
-                twinDetail = detail;
-                tl.add('callback', el, 'onPing twin', `called with the detail ${describe(detail)}`);
-                if (shouldThrow.checked) throw new Error('demo: onPing twin threw');
-            };
-            el.onPingWide = (detail) => {
-                twinDetail = detail;
-                tl.add('callback', el, 'onPingWide twin', `called with the detail ${describe(detail)}`);
-            };
-            // Listeners
-            for (const name of ['ping', 'ping-wide']) {
-                el.addEventListener(name, (e) => {
-                    tl.add('event', el, 'listener on el', `${name} · e.detail === twin's detail: ${e.detail === twinDetail}`);
-                    flash(el);
-                    inspect(e);
-                });
-                parent.addEventListener(name, () => {
-                    tl.add('event', parent, 'bubbled to parent div', name);
-                    flash(parent);
-                });
-                shell.addEventListener(name, (e) => {
-                    tl.add('event', shell, 'listener on the outer host', `${name} (target: ${e.target.id})`);
-                    flash(shell);
-                });
-                document.addEventListener(name, (e) => {
-                    tl.add('event', null, 'document listener', `${name} (target: ${e.target.id})`);
-                    flash(card);
-                });
-            }
-            el.on('ping', () => tl.add('event', el, 'el.on() listener', 'ping'));
-
-            // Inside the shell: the nested emitter's twins + a listener on the shell's shadow root.
-            customElements.whenDefined('core-demo-event-shell').then(() => {
-                const wire = () => {
-                    const inner = shell.inner;
-                    if (!inner || inner.dataset.wired) return;
-                    inner.dataset.wired = '1';
-                    inner.onPing = () => tl.add('callback', inner, 'onPing twin (inner)');
-                    inner.onPingWide = () => tl.add('callback', inner, 'onPingWide twin (inner)');
-                    for (const name of ['ping', 'ping-wide']) {
-                        shell.shadowRoot.addEventListener(name, (e) => {
-                            tl.add('event', shell, 'listener on the shell\'s shadow root', name);
-                            flash(shell.shadowRoot.querySelector('.shell'));
-                            inspect(e);
-                        });
-                    }
-                };
-                wire();
-                shell.whenReady().then(wire);
-            });
-
-            bind('do-ia01-fire', tl, () => el.controller.fire('ping'));
-            bind('do-ia01-fire-wide', tl, () => el.controller.fire('ping-wide'));
-            bind('do-ia01-inner', tl, () => shell.inner.controller.fire('ping'));
-            bind('do-ia01-inner-wide', tl, () => shell.inner.controller.fire('ping-wide'));
-            document.getElementById('do-ia01-reset').addEventListener('click', () => {
-                shouldThrow.checked = false;
-                twinDetail = null;
-                tl.list.replaceChildren();
-                tl.seq = 0;
-                readout.innerHTML = '<span class="muted">Fire an event to inspect its detail.</span>';
-            });
-        }
-
-        // ── IA02 · before-callbacks ──────────────────────────────────────────
-        {
-            const tl = new Timeline('ia02');
-            const el = document.getElementById('demo-ia02-list');
-            const renameMode = document.getElementById('do-ia02-rename-mode');
-            const selectMode = document.getElementById('do-ia02-select-mode');
-
-            const renameHooks = {
-                unset: null,
-                undefined: () => undefined,
-                false: () => false,
-                string: () => 'Approved name',
-                'async-false': async () => { await delay(600); return false; },
-                'async-string': async () => { await delay(600); return 'Checked name'; },
-                throw: () => { throw new Error('demo: beforeRenameCallback threw'); },
-            };
-            const selectHooks = {
-                unset: null,
-                'sync-undefined': () => undefined,
-                'sync-false': () => false,
-                'sync-redirect': () => 'gamma',
-                'async-undefined': async () => { await delay(400); return undefined; },
-                'async-false': async () => { await delay(400); return false; },
-            };
-            const wrap = (name, fn, mode) => fn && ((ctx) => {
-                tl.add('callback', el, name, `ctx ${JSON.stringify(ctx)} · ctx.element === el: ${ctx.element === el} · mode "${mode}"`);
-                return fn(ctx);
-            });
-            const apply = () => {
-                el.beforeRenameCallback = wrap('beforeRenameCallback', renameHooks[renameMode.value], renameMode.value);
-                el.beforeSelectCallback = wrap('beforeSelectCallback', selectHooks[selectMode.value], selectMode.value);
-            };
-            renameMode.addEventListener('change', apply);
-            selectMode.addEventListener('change', apply);
-            apply();
-
-            el.addEventListener('item-rename', (e) => tl.add('event', el, 'item-rename event', describe(e.detail)));
-            el.addEventListener('item-select', (e) => tl.add('event', el, 'item-select event', describe(e.detail)));
-
-            bind('do-ia02-rename', tl, () => {
-                el.rename('alpha').then((ok) => tl.note(`rename() resolved ${ok}`));
-            });
-            const select = (id) => () => {
-                const before = el.selectedId;
-                el.select(id);
-                tl.note(`select() returned — el.selectedId = ${JSON.stringify(el.selectedId)} (was ${JSON.stringify(before)})`);
-            };
-            bind('do-ia02-select-beta', tl, select('beta'));
-            bind('do-ia02-select-alpha', tl, select('alpha'));
-            document.getElementById('do-ia02-reset').addEventListener('click', () => {
-                renameMode.value = 'unset';
-                selectMode.value = 'unset';
-                apply();
-                el.resetDemo();
-                tl.list.replaceChildren();
-                tl.seq = 0;
-            });
-        }
-
-        // ── IA03 · /actions ──────────────────────────────────────────────────
-        {
-            const tl = new Timeline('ia03');
-            const el = document.getElementById('demo-ia03-bar');
-            const beforeMode = document.getElementById('do-ia03-before-mode');
-            const clickThrows = document.getElementById('do-ia03-click-throws');
-            let isBold = false;
-
-            const onClick = (label, extra) => (d) => {
-                tl.add('callback', el, 'item onClick', `${label} · detail.count = ${d.count}`);
-                extra?.(d);
-            };
-            el.items = [
-                { action: 'add', text: '+1', tooltip: 'built-in add', onClick: onClick('+1') },
-                { action: 'reset', text: 'Reset', tooltip: 'built-in reset (disabled while count is 0)' },
-                { id: 'hello', text: 'Say hello', onClick: onClick('Say hello', () => {
-                    if (clickThrows.checked) throw new Error('demo: onClick threw');
-                }) },
-                { id: 'bold', text: 'Bold', getIsToggledCallback: () => isBold, onClick: onClick('Bold', () => { isBold = !isBold; }) },
-                { action: 'fail', text: 'Broken built-in', isDanger: true },
-                { id: 'secret', text: 'Hidden', isVisible: false },
-            ];
-
-            const beforeHooks = {
-                unset: null,
-                undefined: () => undefined,
-                false: () => false,
-                async: async () => { await delay(800); },
-                'async-false': async () => { await delay(800); return false; },
-            };
-            const applyBefore = () => {
-                const fn = beforeHooks[beforeMode.value];
-                el.beforeActionCallback = fn && ((d) => {
-                    tl.add('callback', el, 'beforeActionCallback', `action "${d.action}" id ${JSON.stringify(d.id)} · aria-busy="${d.triggerElement?.getAttribute('aria-busy')}"`);
-                    return fn(d);
-                });
-            };
-            beforeMode.addEventListener('change', applyBefore);
-            applyBefore();
-
-            el.onAction = (d) => tl.add('event', el, 'onAction twin', `action "${d.action}" id ${JSON.stringify(d.id)} source "${d.source}"`);
-            const ping = createPinger();
-            el.addEventListener('action', (e) => {
-                const d = e.detail;
-                tl.add('event', el, 'action event',
-                    `detail.count (at click) = ${d.count} · el.count (now) = ${el.count} · dataset ${JSON.stringify(d.dataset)}`);
-                // The toolbar re-renders its buttons right after the click; ping the button that is there then.
-                const label = d.triggerElement?.textContent.trim();
-                setTimeout(() => {
-                    const btn = d.triggerElement?.isConnected ? d.triggerElement
-                        : [...el.shadowRoot.querySelectorAll('button')].find((b) => b.textContent.trim() === label);
-                    if (btn) ping(btn);
-                });
-            });
-
-            // A section-level marker for clicks inside the toolbar (shadow buttons + the markup button).
-            el.addEventListener('pointerdown', (e) => {
-                const path = e.composedPath();
-                const btn = path.find((n) => n instanceof HTMLButtonElement);
-                if (btn && !btn.disabled) tl.action(`click "${btn.textContent.trim()}"`);
-            });
-
-            document.getElementById('do-ia03-reset').addEventListener('click', () => {
-                beforeMode.value = 'unset';
-                applyBefore();
-                clickThrows.checked = false;
-                isBold = false;
-                el.count = 0;
-                el.refresh();
-                tl.list.replaceChildren();
-                tl.seq = 0;
-            });
-        }
-
-        // ── IA04 · /menu ─────────────────────────────────────────────────────
-        {
-            const tl = new Timeline('ia04');
-            const el = document.getElementById('demo-ia04-files');
-            const veto = document.getElementById('do-ia04-veto-delete');
-            const pageTheme = document.getElementById('do-ia04-page-theme');
-            const instanceTheme = document.getElementById('do-ia04-instance-theme');
-
-            el.beforeActionCallback = (d) => {
-                const isVetoed = veto.checked && d.action === 'delete';
-                tl.add('callback', el, 'beforeActionCallback', `action "${d.action}" id ${JSON.stringify(d.id)}${isVetoed ? ' → false' : ''}`);
-                return isVetoed ? false : undefined;
-            };
-            el.onAction = (d) => tl.add('event', el, 'onAction twin',
-                `action "${d.action}" id ${JSON.stringify(d.id)} source "${d.source}" file ${JSON.stringify(d.file?.name ?? null)}`);
-            const ping = createPinger();
-            el.addEventListener('action', (e) => {
-                const d = e.detail;
-                tl.add('event', el, 'action event',
-                    `${JSON.stringify(d.id ?? d.action)} · files now: ${el.files.map((f) => f.name).join(', ')}`);
-                // The list re-renders after the built-in; ping the row it changed (the newest one for New file).
-                const name = d.action === 'new-file' ? el.files.at(-1)?.name : d.file?.name;
-                setTimeout(() => {
-                    const row = [...el.shadowRoot.querySelectorAll('li')].find((li) => li.dataset.name === name);
-                    if (row) ping(row);
-                });
-            });
-
-            const presentation = document.getElementById('do-ia04-presentation');
-            const side = document.getElementById('do-ia04-side');
-            const title = document.getElementById('do-ia04-title');
-            const reasons = document.getElementById('demo-ia04-reasons');
-            const applySheet = () => {
-                // The standard menu-host inputs (core createMenuPresentationInputs()): attributes, properties, responsive rules.
-                el.setAttribute('menu-presentation', presentation.value);
-                el.setAttribute('menu-side', side.value);
-                el.menuTitle = title.value.trim();
-            };
-            presentation.addEventListener('change', applySheet);
-            side.addEventListener('change', applySheet);
-            title.addEventListener('input', applySheet);
-            applySheet();
-            const resetReasons = () => {
-                reasons.innerHTML = '<span class="muted"><code>onClose</code> reasons appear here.</span>';
-            };
-            el.onMenuClose = (reason) => {
-                if (reasons.querySelector('.muted')) reasons.replaceChildren();
-                const chip = document.createElement('code');
-                chip.textContent = JSON.stringify(reason);
-                reasons.append(chip);
-            };
-
-            pageTheme.addEventListener('change', () => document.documentElement.classList.toggle('ia-menu-theme', pageTheme.checked));
-            instanceTheme.addEventListener('change', () => {
-                if (instanceTheme.checked) {
-                    el.style.setProperty('--dfm-menu-bg', 'light-dark(#ecfeff, #083344)');
-                    el.style.setProperty('--dfm-menu-hover-bg', 'light-dark(#a5f3fc, #155e75)');
-                } else {
-                    el.style.removeProperty('--dfm-menu-bg');
-                    el.style.removeProperty('--dfm-menu-hover-bg');
-                }
-            });
-            document.getElementById('do-ia04-reset').addEventListener('click', () => {
-                for (const box of [veto, pageTheme, instanceTheme]) {
-                    if (!box.checked) continue;
-                    box.checked = false;
-                    box.dispatchEvent(new Event('change'));
-                }
-                presentation.value = 'auto';
-                title.value = 'File actions';
-                applySheet();
-                el.resetDemo();
-                resetReasons();
-                tl.list.replaceChildren();
-                tl.seq = 0;
-            });
-            // A marker per gesture that opens a menu.
-            el.addEventListener('contextmenu', (e) => {
-                const row = e.composedPath().find((n) => n instanceof HTMLLIElement);
-                if (row) tl.action(`right-click "${row.dataset.name}"`);
-            }, true);
-        }
+        // Last, so its replayed input / change events reach the demos' own listeners.
+        attachControlsPersistence('interaction');
     </script>
