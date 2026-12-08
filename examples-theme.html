@@ -46,35 +46,88 @@
                 observer count doesn't move. The page's own theme switch (top right) sets the same
                 <code>data-theme</code> on <code>&lt;html&gt;</code>, so it drives these cards too.
             </p>
-            <div class="controls">
-                <label>Signal on <code>&lt;html&gt;</code>:
-                    <select id="page-signal">
-                        <option value="">none (OS / inherited color-scheme)</option>
-                        <option value="class:dark">class="dark" (Tailwind)</option>
-                        <option value="class:light">class="light"</option>
-                        <option value="data-bs-theme:dark">data-bs-theme="dark" (Bootstrap 5.3)</option>
-                        <option value="data-theme:light">data-theme="light" (page theme switch: ☀)</option>
-                        <option value="data-theme:dark">data-theme="dark" (page theme switch: ☾)</option>
-                        <option value="data-theme:auto">data-theme="auto" (page theme switch: ◐ → not a scheme → ignored)</option>
-                        <option value="data-theme:corporate">data-theme="corporate" (not a scheme → ignored)</option>
-                    </select>
-                </label>
-                <button id="add-cards">Add 20 cards</button>
-                <button id="unrelated">Toggle an unrelated class on &lt;html&gt;</button>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
                 <div class="controls">
-                    <span class="pill">theme observers created:&nbsp;<b id="obs-created">0</b></span>
-                    <span class="pill">observing now:&nbsp;<b id="obs-live">0</b></span>
-                    <span class="pill">cards:&nbsp;<b id="card-count">0</b></span>
-                    <span class="pill">getThemeContext():&nbsp;<b id="page-context">null</b></span>
+                    <label>Signal on <code>&lt;html&gt;</code>
+                        <select id="th01-signal">
+                            <option value="">none (OS / inherited color-scheme)</option>
+                            <option value="class:dark">class="dark" (Tailwind)</option>
+                            <option value="class:light">class="light"</option>
+                            <option value="data-bs-theme:dark">data-bs-theme="dark" (Bootstrap 5.3)</option>
+                            <option value="data-theme:light">data-theme="light" (page theme switch: ☀)</option>
+                            <option value="data-theme:dark">data-theme="dark" (page theme switch: ☾)</option>
+                            <option value="data-theme:auto">data-theme="auto" (page theme switch: ◐ → not a scheme → ignored)</option>
+                            <option value="data-theme:corporate">data-theme="corporate" (not a scheme → ignored)</option>
+                        </select>
+                    </label>
+                    <button type="button" id="th01-add">Add 20 cards</button>
+                    <button type="button" id="th01-unrelated">Toggle an unrelated class on &lt;html&gt;</button>
                 </div>
-                <div class="card-grid" id="page-cards" style="--grid-min: 11rem; --grid-gap: 0.8rem">
+                <div class="card-grid" id="th01-cards" style="--grid-min: 11rem; --grid-gap: 0.8rem">
                     <theme-card label="Card A"></theme-card>
                     <theme-card label="Card B"></theme-card>
                     <theme-card label="Card C"></theme-card>
                 </div>
-            </div>
+                <div class="field-row">
+                    <span class="pill">theme observers created:&nbsp;<b id="th01-created">0</b></span>
+                    <span class="pill">observing now:&nbsp;<b id="th01-live">0</b></span>
+                    <span class="pill">cards:&nbsp;<b id="th01-count">0</b></span>
+                    <span class="pill">getThemeContext():&nbsp;<b id="th01-context">null</b></span>
+                </div>
+                <script type="module" data-kmwc-show>
+                    import { getThemeContext } from '@keenmate/web-components-core';
+
+                    const html = document.documentElement;
+                    const signal = document.getElementById('th01-signal');
+                    const cards = document.getElementById('th01-cards');
+
+                    // window.__themeObservers: a MutationObserver counter this page installs before core loads.
+                    const showStats = () => {
+                        document.getElementById('th01-created').textContent = window.__themeObservers.created;
+                        document.getElementById('th01-live').textContent = window.__themeObservers.live;
+                        document.getElementById('th01-count').textContent = document.querySelectorAll('theme-card').length;
+                        document.getElementById('th01-context').textContent = String(getThemeContext());
+                    };
+                    window.__themeObservers.onChange(showStats);
+                    customElements.whenDefined('theme-card').then(showStats);
+
+                    signal.addEventListener('change', () => {
+                        html.classList.remove('dark', 'light');
+                        html.removeAttribute('data-theme');
+                        html.removeAttribute('data-bs-theme');
+                        const [attribute, value] = signal.value.split(':');
+                        if (attribute === 'class') html.classList.add(value);
+                        else if (attribute) html.setAttribute(attribute, value);
+                        setTimeout(showStats); // after the observer's microtask
+                    });
+
+                    document.getElementById('th01-add').addEventListener('click', () => {
+                        const count = cards.children.length;
+                        for (let index = 1; index <= 20; index++) {
+                            const card = document.createElement('theme-card');
+                            card.setAttribute('label', `Card ${count + index}`);
+                            cards.append(card);
+                        }
+                        showStats();
+                    });
+
+                    document.getElementById('th01-unrelated').addEventListener('click', () => {
+                        html.classList.toggle('some-unrelated-class');
+                        setTimeout(showStats);
+                    });
+
+                    // The page's theme switch writes data-theme on <html> too — keep the select showing
+                    // the signal that is actually there.
+                    const showPageSignal = () => {
+                        const theme = html.getAttribute('data-theme');
+                        if (theme && signal.querySelector(`option[value="data-theme:${theme}"]`)) signal.value = `data-theme:${theme}`;
+                        else if (!theme && signal.value.startsWith('data-theme:')) signal.value = '';
+                        setTimeout(showStats);
+                    };
+                    new MutationObserver(showPageSignal).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
+                    showPageSignal();
+                </script>
+            </kmwc-demo>
             <div class="note">
                 <div class="note-title">Only real changes notify</div>
                 "Toggle an unrelated class" changes <code>&lt;html&gt;</code>'s <code>class</code> — the observer fires
@@ -93,12 +146,24 @@
                 TH01 signal picker has no effect. <code>auto</code> re-detects once and resumes. A page setting like
                 <code>motion</code>: it can be assigned before the components load.
             </p>
-            <div class="controls">
-                <label><input type="radio" name="mode" value="auto" checked> <code>auto</code></label>
-                <label><input type="radio" name="mode" value="dark"> <code>dark</code></label>
-                <label><input type="radio" name="mode" value="light"> <code>light</code></label>
-                <span class="pill">window.components.theme:&nbsp;<b id="mode-out">auto</b></span>
-            </div>
+            <kmwc-demo>
+                <div class="controls">
+                    <label><input type="radio" name="th02-mode" id="th02-mode-auto" value="auto" checked> <code>auto</code></label>
+                    <label><input type="radio" name="th02-mode" id="th02-mode-dark" value="dark"> <code>dark</code></label>
+                    <label><input type="radio" name="th02-mode" id="th02-mode-light" value="light"> <code>light</code></label>
+                </div>
+                <div class="field-row">
+                    <span class="pill">window.components.theme:&nbsp;<b id="th02-mode">auto</b></span>
+                </div>
+                <script type="module" data-kmwc-show>
+                    for (const radio of document.querySelectorAll('input[name="th02-mode"]')) {
+                        radio.addEventListener('change', () => {
+                            window.components.theme = radio.value; // 'auto' | 'dark' | 'light'
+                            document.getElementById('th02-mode').textContent = window.components.theme;
+                        });
+                    }
+                </script>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -111,13 +176,13 @@
                 <code>data-context-theme</code> rules, so it beats the page <em>and</em> a global force. Try
                 <code>dark</code> above: the first card stays light.
             </p>
-            <div class="demo-area">
+            <kmwc-demo>
                 <div class="card-grid" style="--grid-min: 11rem; --grid-gap: 0.8rem">
                     <theme-card label='data-theme="light"' data-theme="light"></theme-card>
                     <theme-card label='data-theme="dark"' data-theme="dark"></theme-card>
                     <theme-card label="no data-theme (follows context)"></theme-card>
                 </div>
-            </div>
+            </kmwc-demo>
         </div>
 
         <!-- ============================================================= -->
@@ -131,31 +196,29 @@
                 a <strong>selector</strong> (nearest matching ancestor, else first match in the document),
                 <code>closest</code> (nearest ancestor carrying a signal at connect), or an <code>Element</code>
                 (property). Components sharing a source share one cache and one observer; a source without a signal
-                falls back to the page.
+                falls back to the page. The last card sits outside the panel, pointed at it by selector.
             </p>
-            <div class="controls">
-                <label><code>data-bs-theme</code> on the panel:
-                    <select id="panel-signal">
-                        <option value="dark" selected>dark</option>
-                        <option value="light">light</option>
-                        <option value="">none (→ page)</option>
-                    </select>
-                </label>
-            </div>
-            <div class="demo-area">
-                <div class="demo-card" id="panel" data-bs-theme="dark" style="--demo-card-border: 2px dashed var(--kmwc-border-color-strong)">
-                    <div class="demo-label"><code id="panel-title">&lt;div id="panel" data-bs-theme="…"&gt;</code></div>
+            <kmwc-demo>
+                <div class="controls">
+                    <label><code>data-bs-theme</code> on the panel
+                        <select id="th04-signal" data-kmwc-attribute="th04-panel:data-bs-theme">
+                            <option value="dark" selected>dark</option>
+                            <option value="light">light</option>
+                            <option value="">none (→ page)</option>
+                        </select>
+                    </label>
+                </div>
+                <div class="demo-card" id="th04-panel" data-bs-theme="dark" style="--demo-card-border: 2px dashed var(--kmwc-border-color-strong)">
                     <div class="card-grid" style="--grid-min: 11rem; --grid-gap: 0.8rem">
                         <theme-card label='theme-source="closest"' theme-source="closest"></theme-card>
-                        <theme-card label='theme-source="#panel"' theme-source="#panel"></theme-card>
+                        <theme-card label='theme-source="#th04-panel"' theme-source="#th04-panel"></theme-card>
                         <theme-card label="no theme-source (page)"></theme-card>
                     </div>
                 </div>
-                <label class="demo-label mt-1">Outside the panel, pointed at it by selector:</label>
-                <div class="card-grid" style="--grid-min: 11rem; --grid-gap: 0.8rem">
-                    <theme-card label='theme-source="#panel" (outside)' theme-source="#panel"></theme-card>
+                <div class="card-grid mt-1" style="--grid-min: 11rem; --grid-gap: 0.8rem">
+                    <theme-card label='theme-source="#th04-panel" (outside)' theme-source="#th04-panel"></theme-card>
                 </div>
-            </div>
+            </kmwc-demo>
             <div class="note">
                 <div class="note-title">Why not walk every ancestor by default?</div>
                 That is what <code>:host-context()</code> did (in Chromium only). Watching arbitrary ancestors would mean
@@ -190,27 +253,37 @@
                 card's own <code>data-theme</code> to <code>dark</code>: the card turns dark and the panel (reopened, as
                 the theme is copied when it opens) follows it. <code>window.components.theme</code> in TH02 moves both together.
             </p>
-            <div class="controls">
-                <label>The card's own <code>data-theme</code>:
-                    <select id="th05-own-theme">
-                        <option value="" selected>none (follows its context: light)</option>
-                        <option value="dark">dark</option>
-                        <option value="light">light</option>
-                    </select>
-                </label>
-            </div>
-            <div class="demo-area">
+            <kmwc-demo>
                 <div class="controls">
-                    <span class="pill" id="th05-source" data-theme="light">theme-source target: <code>#th05-source[data-theme="light"]</code></span>
+                    <label>The card's own <code>data-theme</code>
+                        <select id="th05-own-theme">
+                            <option value="" selected>none (follows its context: light)</option>
+                            <option value="dark">dark</option>
+                            <option value="light">light</option>
+                        </select>
+                    </label>
                 </div>
+                <span class="pill" id="th05-source" data-theme="light">theme-source target: <code>#th05-source[data-theme="light"]</code></span>
                 <!-- The inline color-scheme stands in for the section rule a page theme (pure-css) ships for [data-theme="dark"]. -->
-                <div class="demo-card" id="th05-section" data-theme="dark" style="color-scheme: dark; --demo-card-border: 2px dashed var(--kmwc-border-color-strong)">
+                <div class="demo-card mt-1" id="th05-section" data-theme="dark" style="color-scheme: dark; --demo-card-border: 2px dashed var(--kmwc-border-color-strong)">
                     <div class="demo-label"><code>&lt;div data-theme="dark"&gt;</code> (a dark section)</div>
                     <div class="card-grid" style="--grid-min: 14rem; --grid-gap: 0.8rem">
                         <theme-panel-card id="th05-card" label='theme-source="#th05-source"' theme-source="#th05-source"></theme-panel-card>
                     </div>
                 </div>
-            </div>
+                <script type="module" data-kmwc-show>
+                    const card = document.getElementById('th05-card');
+
+                    document.getElementById('th05-own-theme').addEventListener('change', (event) => {
+                        if (event.target.value) card.setAttribute('data-theme', event.target.value);
+                        else card.removeAttribute('data-theme');
+                        card.repaint();
+                        // The theme is copied when the panel opens: reopen an open one.
+                        if (card.isPanelOpen) card.openPanel();
+                    });
+                </script>
+            </kmwc-demo>
+            <p>Inside the component (<code>examples-theme-card.ts</code>), the panel is a popover with the card as its theme source:</p>
             <div class="code-block" data-language="js"><pre><code>import { createPopover } from '@keenmate/web-components-core/positioning';
 
 const popover = createPopover({
@@ -270,84 +343,3 @@ getThemeContext();      // the effective page scheme: forced mode, else detected
     <!-- The demo web component (registers <theme-card>). -->
     <script type="module" src="examples-theme-card.ts"></script>
 
-    <script type="module">
-        import { getThemeContext } from '/src/index.ts';
-
-        const $ = (id) => document.getElementById(id);
-        const html = document.documentElement;
-
-        function refreshStats() {
-            $('obs-created').textContent = window.__themeObservers.created;
-            $('obs-live').textContent = window.__themeObservers.live;
-            $('card-count').textContent = document.querySelectorAll('theme-card').length;
-            $('page-context').textContent = String(getThemeContext());
-            $('mode-out').textContent = window.components.theme;
-        }
-        window.__themeObservers.onChange(refreshStats);
-
-        // TH01 — page signal
-        $('page-signal').addEventListener('change', (e) => {
-            html.classList.remove('dark', 'light');
-            html.removeAttribute('data-theme');
-            html.removeAttribute('data-bs-theme');
-            const [attr, value] = e.target.value.split(':');
-            if (attr === 'class') html.classList.add(value);
-            else if (attr) html.setAttribute(attr, value);
-            setTimeout(refreshStats); // after the observer's microtask
-        });
-        $('add-cards').addEventListener('click', () => {
-            const row = $('page-cards');
-            const n = row.children.length;
-            for (let i = 0; i < 20; i++) {
-                const card = document.createElement('theme-card');
-                card.setAttribute('label', `Card ${n + i + 1}`);
-                row.appendChild(card);
-            }
-            refreshStats();
-        });
-        $('unrelated').addEventListener('click', () => {
-            html.classList.toggle('some-unrelated-class');
-            setTimeout(refreshStats);
-        });
-
-        // TH02 — global mode
-        document.querySelectorAll('input[name="mode"]').forEach((radio) =>
-            radio.addEventListener('change', (e) => {
-                window.components.theme = e.target.value;
-                refreshStats();
-            }));
-
-        // TH04 — panel signal
-        $('panel-signal').addEventListener('change', (e) => {
-            const panel = $('panel');
-            if (e.target.value) panel.setAttribute('data-bs-theme', e.target.value);
-            else panel.removeAttribute('data-bs-theme');
-            $('panel-title').textContent =
-                e.target.value ? `<div id="panel" data-bs-theme="${e.target.value}">` : '<div id="panel">';
-        });
-
-        // TH05 — portaled panel
-        const th05 = $('th05-card');
-        $('th05-own-theme').addEventListener('change', async (e) => {
-            if (e.target.value) th05.setAttribute('data-theme', e.target.value);
-            else th05.removeAttribute('data-theme');
-            th05.repaint();
-            // The theme is copied when the panel opens: reopen an open one.
-            if (th05.isPanelOpen) th05.openPanel();
-        });
-
-        // The examples kit's theme switch writes data-theme on <html> too — keep the
-        // select showing whatever signal is actually there. (attributeFilter has no
-        // data-bs-theme, so this observer isn't counted as a theme observer above.)
-        function syncPageSignal() {
-            const theme = html.getAttribute('data-theme');
-            const select = $('page-signal');
-            if (theme && select.querySelector(`option[value="data-theme:${theme}"]`)) select.value = `data-theme:${theme}`;
-            else if (!theme && select.value.startsWith('data-theme:')) select.value = '';
-            setTimeout(refreshStats);
-        }
-        new MutationObserver(syncPageSignal).observe(html, { attributes: true, attributeFilter: ['data-theme'] });
-        syncPageSignal();
-
-        customElements.whenDefined('theme-card').then(refreshStats);
-    </script>
